@@ -10,7 +10,7 @@ export const Footer: React.FC<{ onHapus?: () => void }> = ({ onHapus }) => (
           developed by @hndx07
         </span>
         <p className="max-w-xl text-xs leading-relaxed text-neutral-400">
-          Rutusdev Edu PRO: satu akun untuk layanan terkelola guru Indonesia. <a href="/privacy/" className="underline text-neutral-300 hover:text-white">Kebijakan privasi</a>{onHapus && <> · <button type="button" onClick={onHapus} className="underline text-red-400 hover:text-red-300">Hapus akun</button></>}
+          Rutusdev Edu PRO: satu akun untuk layanan terkelola guru Indonesia. <a href="/privacy/" className="underline text-neutral-300 hover:text-white">Kebijakan privasi</a> · <a href="/terms/" className="underline text-neutral-300 hover:text-white">Ketentuan penggunaan</a>{onHapus && <> · <button type="button" onClick={onHapus} className="underline text-red-400 hover:text-red-300">Hapus akun</button></>}
         </p>
       </div>
     </div>

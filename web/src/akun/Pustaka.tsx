@@ -68,7 +68,7 @@ function Detail({ id, me, close, use, toggleFav, reload }: { id: string; me: Me;
       footer={it ? <div className="flex flex-wrap gap-2">
         {canUse && <button type="button" className="rt-btn rt-btn-primary" onClick={() => use(it)}>Gunakan karya ini</button>}
         {ac.active && it.status !== 'pending' && !mine && <button type="button" className="rt-btn" disabled={busy} onClick={async () => { setBusy(true); try { await toggleFav(id, !fav); } catch (e) { setMsg({ t: 'err', s: e instanceof Error ? e.message : String(e) }); } setBusy(false); }}>{fav ? 'Hapus dari favorit' : 'Simpan ke favorit'}</button>}
-        {(!it.status || it.status === 'published') && <a className="rt-btn" href={`/pustaka/${it.id}/`} target="_blank" rel="noopener">Halaman publik</a>}
+        {!isApp() && (!it.status || it.status === 'published') && <a className="rt-btn" href={`/pustaka/${it.id}/`} target="_blank" rel="noopener">Halaman publik</a>}
       </div> : undefined}>
       {it === undefined ? <Skeleton /> : it === null ? <p className="text-sm">Karya tidak ditemukan atau sudah ditarik pembuatnya.</p> : (
         <div className="space-y-4 text-sm">
@@ -78,7 +78,7 @@ function Detail({ id, me, close, use, toggleFav, reload }: { id: string; me: Me;
               <div key={k} className="min-w-0"><dt className="rt-label">{k}</dt><dd className="mt-0.5 break-words">{v}</dd></div>
             ))}
           </dl>
-          {it.source_item && <p className="text-neutral-700">Karya turunan dari <a className="underline" href={`/pustaka/${it.source_item}/`} target="_blank" rel="noopener">karya sumber</a>.</p>}
+          {it.source_item && <p className="text-neutral-700">Karya turunan dari {isApp() ? <a className="underline" href={`#pustaka/${it.source_item}`}>karya sumber</a> : <a className="underline" href={`/pustaka/${it.source_item}/`} target="_blank" rel="noopener">karya sumber</a>}.</p>}
           {it.preview && it.preview.length > 0 && (
             <section>
               <h3 className="font-semibold">Pratinjau {it.preview.length} dari {it.n} {it.unit}</h3>

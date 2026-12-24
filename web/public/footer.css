@@ -44,3 +44,5 @@ body{padding-bottom:0}
 .adbar b{display:block;margin-bottom:.3rem}.adbar p{margin:0 0 .8rem;font-size:.9rem;line-height:1.5;color:#4A5578}.adbar .row{display:flex;gap:.5rem;flex-wrap:wrap}
 @media(max-width:900px){.adbar{bottom:calc(84px + env(safe-area-inset-bottom))}}
 @media print{.adslot,.adbar,.ft-linkbtn{display:none!important}}
+.ft-app{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem}.ft-app a{display:inline-flex;align-items:center;min-height:44px;color:#C7D2E3;font-size:.9rem}.ft-app a:hover,.ft-app a[aria-current]{color:#fff}
+.app-doc{padding-bottom:0}.app-doc .ft{padding:1.6rem 0}

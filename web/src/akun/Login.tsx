@@ -153,6 +153,7 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
           {mode === 'masuk' && <>
             <p className="au-help center">atau</p>
             {gBtn}
+            <p className="au-help center">Dengan melanjutkan memakai Google, Anda menyetujui <a href="/terms/" target="_blank" rel="noopener">ketentuan penggunaan</a> dan <a href="/privacy/" target="_blank" rel="noopener">kebijakan privasi</a>.</p>
           </>}
           {mode === 'masuk' && <p className="au-link"><button type="button" onClick={() => go('lupa')}>Lupa kata sandi?</button></p>}
         </div>

@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+- **Hadir tidak kehilangan presensi dan nilai, dan aplikasi Android lebih siap untuk Play.**
+  - **Hadir:** presensi dan nilai yang gagal disimpan tetap ada di perangkat dan dikirim ulang otomatis, dengan bilah penanda di bawah layar. Nilai yang diisi di HP tidak lagi tertimpa halaman yang terbuka di laptop. Batasannya ditulis di `docs/HADIR.md`, bagian Antrean simpan.
+  - **Aplikasi Android:** kebijakan privasi, syarat, hapus akun, lapor, dan kontak tampil di dalam aplikasi tanpa menu web, tautan paket, atau donasi. Versi web tidak berubah.
+  - **Masuk:** di bawah tombol Google pada layar Masuk tertulis persetujuan ketentuan dan kebijakan privasi.
+  - **Privasi dan hapus akun:** menyebut cadangan database mingguan yang terenkripsi dan terhapus setelah 90 hari.
+  - **Uji emulator Android 16:** bagian izin ditolak dibuat tahan terhadap jeda sistem.
+  - **Beban server:** nilai memakai lebih sedikit permintaan tulis. Memuat ulang nilai saat jendela dibuka lagi menambah sedikit baca.
+  - Tanpa migrasi dan tanpa dependensi baru. **Deploy:** Worker dan web bersamaan. Formulir di aplikasi butuh `app.edu.rutusdev.com` di daftar hostname Turnstile. Uji: `npm run test:hadir:e2e`, `test:smoke`, `test:app`, `test:app:e2e`. Belum diuji di HP sungguhan.
 - **Perbaikan temuan audit: gelombang 1 dan 2.**
   - **Tagihan:** tab tagihan guru tampil lagi, lengkap dengan isi paket. Batas "hingga 200 murid terdaftar" disebut di kartu harga, keranjang, dan faktur.
   - **SADIRA Free** dan **Ruang Kelas Game Studio** (murid masuk dengan kode dari HP) berjalan lagi.

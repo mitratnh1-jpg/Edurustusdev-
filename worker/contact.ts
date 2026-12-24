@@ -1,7 +1,8 @@
 // Formulir kontak publik: POST /api/public/contact.
 // Lapisan pertahanan: Origin wajib sama → JSON saja + batas ukuran → rate limit per IP → honeypot → validasi allowlist →
 // Turnstile (verifikasi server-side) → batas harian global → INSERT terparameter. Tanpa IP/UA yang disimpan. Tidak ada email keluar.
-import { type Env, json, uuid, nowIso, originOf, clientIp, isLocal } from './util';
+import { type Env, json, uuid, nowIso, clientIp, isLocal } from './util';
+import { okOrigin } from './app-host';
 
 export const SERVICES: Record<string, string> = {
   konsultasi: 'Belum tahu, ingin konsultasi', kemitraan: 'Kemitraan', pelatihan: 'Pelatihan untuk sekolah', masukan: 'Masukan produk atau aplikasi', lainnya: 'Lainnya',
@@ -31,8 +32,8 @@ export const contactEnabled = (env: Env) => !!(env.TURNSTILE_SITE_KEY && env.TUR
 
 export async function handleContact(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (req.method !== 'POST') return err('method', 405);
-  const origin = originOf(env, req);
-  if (req.headers.get('Origin') !== origin) return err('origin', 403);
+  const origin = req.headers.get('Origin') || '';
+  if (!okOrigin(env, req, origin)) return err('origin', 403);
   if (!(req.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) return err('type', 415);
   if (!contactEnabled(env)) return err('unavailable', 503); // fail-closed: tanpa Turnstile, tidak menerima pesan di produksi
   if (Number(req.headers.get('Content-Length') || 0) > 8_000) return err('size', 413);

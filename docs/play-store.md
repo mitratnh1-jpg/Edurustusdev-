@@ -15,6 +15,8 @@ Host khusus aplikasi: `app.edu.rutusdev.com`. Situs web `edu.rutusdev.com` tidak
 - Tanpa tautan ke `rutusdev.com` di mode app (situs itu memuat daftar harga jasa): disembunyikan lewat `.edu-app` di `edu-head.css`, dan `edu-app.js` untuk halaman yang tidak memuat `edu-ruang.js`. Diuji `tests/app-no-purchase.mjs` di `/akun/` dan semua alat.
 - `/akun/` di host app tanpa chatbot Asisten: Worker membuang `bot-fab.js` dari HTML, dan skripnya juga berhenti sendiri di host app.
 - Semua respons Worker di host app diberi `X-Robots-Tag: noindex, nofollow`.
+- `/privacy/`, `/terms/`, `/hapus-akun/`, `/lapor/`, dan `/contact/` tampil di host app dengan kerangka ringkas (`layoutApp` di `worker/layout.ts`): isi sama dengan web, tanpa menu web, tautan paket, donasi, iklan, statistik, dan Asisten. Tautan ke halaman web lain di dalam isi diubah menjadi teks. Versi web tidak berubah. Formulirnya butuh hostname app di Turnstile (langkah manual nomor 3).
+- Pustaka Guru di app tidak menampilkan tombol **Halaman publik**, karena halaman itu memuat menu web.
 - Pemeriksaan Origin API Edu dan event menerima asal host app hanya bila permintaan memang datang ke host app.
 
 ### Di peramban (`web/src/lib/appMode.ts`, `isApp()`)
@@ -36,7 +38,7 @@ PRO Sekolah hanya dijual di web.
 
 ### Uji
 
-`npm run test:app` (tanpa peramban) memeriksa pengalihan, blokir, robots, noindex, Origin, manifest statis, dan logika `isApp()`, termasuk bahwa host web tidak berubah. `npm run test:app:e2e` menjalankan uji Chromium (`tests/app-no-purchase.mjs` dan uji e2e SADIRA); butuh `npx playwright install chromium` sekali.
+`npm run test:app` (tanpa peramban) memeriksa pengalihan, blokir, robots, noindex, Origin, manifest statis, dan logika `isApp()`, termasuk bahwa host web tidak berubah. `npm run test:app:e2e` menjalankan uji Chromium (`tests/app-no-purchase.mjs`, `tests/e2e-app-kebijakan.mjs`, dan uji e2e SADIRA); butuh `npx playwright install chromium` sekali.
 
 Beban server: tidak ada kueri baru. Mode app justru melewati pengambilan katalog harga.
 
@@ -70,6 +72,7 @@ Beban server: tidak ada beban rutin baru. Hapus akun memakai beberapa penghapusa
 Model monetisasi: **konsumsi-saja, lalu Google Play Billing** (lihat bagian Google Play Billing di bawah, mati secara bawaan). Tidak ada keranjang, harga web, upgrade web, atau tautan checkout web di host app; teks netral "Akses mengikuti paket akun Anda." tanpa tautan dan tanpa menyebut situs web, karena arahan mengelola atau membeli di luar app pun dapat dinilai ajakan ke metode pembayaran lain. `tests/app-no-purchase.mjs` memeriksa teks seperti "di situs web" atau "kelola langganan" tidak muncul saat Play Billing mati. Satu-satunya jalur beli di app adalah Google Play Billing.
 
 - Kebijakan privasi (`/privacy/`): target pengguna guru dewasa, data murid yang dimasukkan guru, pihak ketiga dan perannya, retensi per jenis data, dua jalur hapus akun, kontak, tanggal pembaruan.
+- Persetujuan: pendaftaran memakai kotak centang. Di layar Masuk, tombol Google bisa membuat akun baru, jadi di bawahnya tertulis bahwa melanjutkan berarti menyetujui ketentuan penggunaan dan kebijakan privasi, dengan tautan keduanya.
 - Matriks Data safety: `docs/data-safety.md`.
 - Pemberitahuan AI (`web/src/lib/aiNotice.ts`, hanya `isApp()`): jendela satu kali (tanda `edu.ai-notice` di localStorage) sebelum prompt AI pertama disalin di Lesson Planner (Prompt Induk, impor slide AI, panduan Excel) dan Assessment Studio. Fitur AI di app hanya menyalin prompt untuk ditempel guru ke layanan AI pilihannya; Asisten (Workers AI) hanya ada di situs web. X membatalkan tanpa menandai.
 - Tes tanpa jalur beli: `tests/app-no-purchase.mjs`, dijalankan oleh `npm run test:app:e2e` (lihat `docs/audit-play.md`).

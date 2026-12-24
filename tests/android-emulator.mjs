@@ -172,8 +172,16 @@ await ketuk('reminderClose');
 if (API >= 33) {
   sh(`pm clear ${PKG}`);
   sh(`pm revoke ${PKG} android.permission.POST_NOTIFICATIONS; pm clear-permission-flags ${PKG} android.permission.POST_NOTIFICATIONS user-set user-fixed`);
+  await jeda(3000);
+  ok(await tutup(), 'data aplikasi dihapus dan prosesnya selesai ditutup');
   waktu(Date.UTC(2027, 0, 4, 6, 0, 0) - 8 * 3600000);
-  buka(`d=${sandi(JADWAL)}`);
+  await jeda(2000);
+  for (let i = 1; i <= 3; i++) {
+    console.log(`buka pengingat, percobaan ${i}:`, buka(`d=${sandi(JADWAL)}`).trim().replace(/\s*\n\s*/g, ' | '));
+    if (await cari('reminderConfirm', '', 20)) break;
+    console.log('layar aktif:', sh('dumpsys activity activities | grep -E "ResumedActivity|mCurrentFocus"').trim(), '|', layar().map((n) => n.teks).filter(Boolean).slice(0, 12).join(' ; '));
+    foto(`belum-terbuka-${i}`);
+  }
   await ketuk('reminderConfirm');
   await ketuk('permission_deny_button');
   ok(!!(await cari('', 'Notifikasi aplikasi ini mati')), 'izin notifikasi ditolak: penjelasan tampil');

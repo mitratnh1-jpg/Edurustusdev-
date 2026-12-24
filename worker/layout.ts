@@ -46,6 +46,23 @@ export const orgLd = (origin: string, S: Settings) => {
 };
 
 export const BOT_ICON = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" focusable="false"><path d="M18 10V5" stroke="#1D4ED8" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="4" r="3" fill="#FFC400"/><path d="M4 14a4 4 0 0 1 4-4h22a14 14 0 0 1 14 14v14a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z" fill="#1D4ED8"/><rect x="11" y="19" width="6" height="9" rx="3" fill="#fff"/><rect x="23" y="19" width="6" height="9" rx="3" fill="#fff"/><path d="M12 35h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="29" y="30" width="11" height="11" rx="2.5" fill="#FFC400"/></svg>';
+const APP_LINK = /^\/(akun|privacy|terms|hapus-akun|lapor|contact)\//;
+export const appBody = (html: string): string => html
+  .replace(/<nav class="crumbs"[\s\S]*?<\/nav>/g, '')
+  .replace(/<a href="(\/[^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (m, href: string, text: string) => (APP_LINK.test(href) ? m : text));
+export function layoutApp(p: Page): string {
+  const link = (href: string, label: string) => `<a href="${href}"${p.path === href ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0369A1"><meta name="robots" content="noindex,nofollow"><meta name="format-detection" content="telephone=no">
+<title>${esc(p.title)}</title><meta name="description" content="${esc(p.desc)}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/edu.css?v=4"><link rel="stylesheet" href="/footer.css?v=5">
+</head><body class="app-doc">
+<a class="skip" href="#main">Lewati ke konten</a>
+<header class="hd"><div class="wrap hd-in"><a class="brand" href="/akun/" aria-label="${SITE}, ke halaman Akun">${LOGO()}</a><a class="btn btn-line hd-login" href="/akun/" aria-label="Kembali ke halaman Akun">Kembali</a></div></header>
+<main id="main">${appBody(p.body)}</main>
+<footer class="ft"><div class="wrap"><nav class="ft-app" aria-label="Kebijakan dan bantuan">${link('/privacy/', 'Kebijakan privasi')}${link('/terms/', 'Syarat penggunaan')}${link('/hapus-akun/', 'Hapus akun')}${link('/lapor/', 'Laporkan halaman')}${link('/contact/', 'Kontak')}</nav></div></footer>
+${(p.scripts || []).map(x => `<script src="${esc(x)}" defer></script>`).join('')}
+</body></html>`;
+}
 export function layout(env: Env, origin: string, S: Settings, p: Page): string {
   const waCh = channels(S).find(c => c.k === 'whatsapp'), bot = (cls: string, label: string) => `<button type="button" class="${cls}" data-bot data-wa="${esc(waCh ? waCh.href : 'https://wa.me/6283180270019')}" aria-haspopup="dialog" aria-label="Tanya Asisten Rutusdev Edu"><span class="bot-ico">${BOT_ICON}</span>${label}</button>`;
   const url = origin + p.path, nav = (k: string, href: string, label: string) => `<a href="${href}"${p.active === k ? ' aria-current="page"' : ''}>${label}</a>`;

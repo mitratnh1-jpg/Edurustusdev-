@@ -38,7 +38,7 @@
   .au-help.center { text-align: center; margin-top: 10px; }
   .au-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; }
   .au-check input { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 2px; accent-color: #0369a1; }
-  .au-check a, .au-link button { color: #075985; text-decoration: underline; }
+  .au-check a, .au-help a, .au-link button { color: #075985; text-decoration: underline; }
   .au-ts { display: flex; justify-content: center; margin-top: 16px; max-width: 100%; }
   .au-tsw { width: 100%; min-height: 65px; display: flex; justify-content: center; }
   .au-tsw iframe { max-width: 100%; }
