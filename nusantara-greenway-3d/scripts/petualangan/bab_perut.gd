@@ -72,8 +72,10 @@ func udara() -> Environment:
 func _buat_ruang() -> void:
 	perut = PerutBumi.new()
 	ruang = perut
+	ruang.visible = false
 	add_child(perut)
-	perut.bangun()
+	perut.cicil = cicil
+	await perut.bangun()
 	_kotak_di(float(perut.s["pulau"]) + 0.8)
 	_kotak_di(float(perut.s["hutan"]) + 1.0)
 	_kotak_di(float(perut.s["jembatan_a"]) - 3.5)

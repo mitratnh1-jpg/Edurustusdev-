@@ -38,7 +38,7 @@ func _process(_dt: float) -> bool:
 			cek(main.dunia_siap and main.langkah_dunia.is_empty(), "di luar web dunia dibangun sekaligus")
 			isi = _hitung()
 			_buka(true)
-			cek(main.menu != null and not main.dunia_siap and main.langkah_dunia.size() == 7, "di web menu siap sebelum babak petualangan dibangun")
+			cek(main.menu != null and not main.dunia_siap and main.langkah_dunia.size() == 10, "di web menu siap sebelum babak petualangan dibangun")
 		2:
 			if main.dunia_siap:
 				cek(bingkai >= 8, "babak dibangun satu per bingkai (%d bingkai)" % bingkai)

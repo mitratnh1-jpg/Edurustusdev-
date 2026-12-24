@@ -81,22 +81,36 @@ func bangun() -> void:
 	for n in ["runtuh1", "runtuh2"]:
 		lorong.gali(float(s[n]), float(s[n]) + PANJANG_JEMBATAN - 0.9, DALAM_RUNTUH)
 	_cahaya_kristal()
+	await _napas()
 	lorong.bangun_dinding(false)
+	await _napas()
 	for r: Array in [[4.0, float(s["gerbang1"]) - 5.0, 3.2], [float(s["arena_a"]), float(s["gerbang3"]) - 5.0, 3.4], [float(s["ruang_inti"]), float(s["gerbang4"]) - 6.0, 4.0], [float(s["lari_a"]) + 2.0, float(s["runtuh1"]) - 2.0, 2.4], [float(s["tanjak_a"]), float(s["tanjak_b"]), 2.4]]:
 		lorong.tumbuhkan(r[0], r[1], r[2])
+		await _napas()
 	lorong.tumbuhkan(float(s["inti_a"]), float(s["inti_b"]), 4.0, true, false)
+	await _napas()
 	_balai()
+	await _napas()
 	_lautan_inti()
+	await _napas()
 	for n in 4:
 		_pintu(float(s["gerbang%d" % (n + 1)]))
+		await _napas()
 	_arca()
+	await _napas()
 	_ruang_inti()
+	await _napas()
 	for n in ["runtuh1", "runtuh2"]:
 		s[n + "_b"] = _papan_rapuh(float(s[n]), PANJANG_JEMBATAN, DALAM_RUNTUH - 2.0)
+		await _napas()
 	_bongkah()
+	await _napas()
 	_ambruk()
+	await _napas()
 	_mulut()
+	await _napas()
 	lorong.pasang_pendar()
+	await _napas()
 	_cahaya_dasar()
 
 func di(kunci: String, d: Vector2, naik := 0.0) -> Vector3:

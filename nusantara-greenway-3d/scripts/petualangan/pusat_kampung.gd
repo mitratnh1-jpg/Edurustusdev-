@@ -133,15 +133,25 @@ func _padatkan_kampung() -> void:
 			jauh = maxf(jauh, kampung.titik(u, s).distance_squared_to(pusat))
 	jauh = maxf(jauh, 8100.0)
 	var tinggi := {}
-	var dekat := func(p: Vector3, q: Vector3, r: Vector3) -> bool:
-		if Vector2(p.x - pusat.x, p.z - pusat.z).length_squared() >= jauh:
-			return false
-		var petak := Vector2i((Vector2(p.x, p.z) / PETAK).floor())
-		if not tinggi.has(petak):
-			tinggi[petak] = trek.titik[trek.indeks_terdekat(p)].y + TINGGI_PADAT
-		return minf(p.y, minf(q.y, r.y)) < tinggi[petak]
+	var tengah := Vector2(pusat.x, pusat.z)
 	for mi: MeshInstance3D in [trek.lereng, kampung.get_node("Kayu"), kampung.get_node("Batu"), kampung.get_node("Ukiran"), kampung.get_node("Atap")]:
-		Penghalang.muka(badan_tipis, Penghalang.saring(mi.global_transform * mi.mesh.get_faces(), dekat))
+		var segi: PackedVector3Array = mi.global_transform * mi.mesh.get_faces()
+		var padat := PackedVector3Array()
+		for i in range(0, segi.size() - 2, 3):
+			var p := segi[i]
+			var datar := Vector2(p.x, p.z)
+			if datar.distance_squared_to(tengah) >= jauh:
+				continue
+			var petak := Vector2i((datar / PETAK).floor())
+			if not tinggi.has(petak):
+				tinggi[petak] = trek.titik[trek.indeks_terdekat(p)].y + TINGGI_PADAT
+			var q := segi[i + 1]
+			var r := segi[i + 2]
+			if minf(p.y, minf(q.y, r.y)) < tinggi[petak]:
+				padat.append(p)
+				padat.append(q)
+				padat.append(r)
+		Penghalang.muka(badan_tipis, padat)
 	var pohon := kampung.tanaman()
 	for jenis: String in pohon:
 		for t: Transform3D in pohon[jenis]:

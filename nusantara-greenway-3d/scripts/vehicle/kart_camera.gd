@@ -32,6 +32,16 @@ const TINGGI_JUARA := 1.9
 const JARAK_INTRO := 8.5
 const TINGGI_INTRO := 1.3
 const LENGKUNG_INTRO := 2.2
+const KEJAR := 12.1
+const KEJAR_ARAH := 4.35
+const PEGAS_TINGGI := 13.0
+const LOMPAT_JAUH := 8.0
+
+var tinggi_halus := INF
+var laju_tinggi := 0.0
+var pusat_y := 0.0
+var ideal_lalu := Vector3.INF
+var arah_lalu := 0.0
 
 func mulai_intro(durasi: float, pusat: Vector3, sudut_awal: float) -> void:
 	intro_total = durasi
@@ -98,11 +108,35 @@ func ikuti(kart: KartController) -> void:
 	yaw = kart.heading
 	if trek != null:
 		idx_trek = trek.indeks_terdekat(kart.global_position)
+	tinggi_halus = INF
+	ideal_lalu = Vector3.INF
 	global_position = _posisi_ideal()
 	_arahkan()
 
 func _pusat_kart() -> Vector3:
-	return target.visual.global_position
+	var p := target.visual.global_position
+	if tinggi_halus != INF:
+		p.y = tinggi_halus
+	return p
+
+func _ratakan_tinggi(dt: float) -> void:
+	var y := target.visual.global_position.y
+	if tinggi_halus == INF or absf(y - tinggi_halus) > LOMPAT_JAUH or dt <= 0.0:
+		tinggi_halus = y
+		laju_tinggi = 0.0
+	else:
+		var laju := (y - pusat_y) / dt
+		var bagi := ceili(dt / 0.017)
+		var h := dt / bagi
+		for i in bagi:
+			var tuju := pusat_y + laju * h * float(i + 1)
+			laju_tinggi += ((tuju - tinggi_halus) * PEGAS_TINGGI * PEGAS_TINGGI + (laju - laju_tinggi) * 2.0 * PEGAS_TINGGI) * h
+			tinggi_halus += laju_tinggi * h
+	pusat_y = y
+
+func _kejar(beda_lalu: float, geser: float, kuat: float, dt: float) -> float:
+	var tinggal := geser / maxf(kuat * dt, 0.0001)
+	return -tinggal + (beda_lalu + tinggal) * exp(-kuat * dt)
 
 func _posisi_ideal() -> Vector3:
 	var belakang := Vector3(sin(yaw), 0, cos(yaw))
@@ -120,7 +154,11 @@ func _jalan_di(p: Vector3) -> float:
 	if Vector2(p.x - a.x, p.z - a.z).length_squared() > JAUH_TREK * JAUH_TREK:
 		idx_trek = trek.indeks_terdekat(p)
 		return -INF
-	return a.y
+	var arah := trek.teruskan(idx_trek)
+	var datar := Vector2(arah.x, arah.z).normalized()
+	var maju := Vector2(p.x - a.x, p.z - a.z).dot(datar)
+	var b := trek.titik[posmod(idx_trek + (1 if maju >= 0.0 else -1), trek.jumlah)]
+	return lerpf(a.y, b.y, clampf(absf(maju) / maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.01), 0.0, 1.0))
 
 func _arahkan() -> void:
 	var maju := Vector3(-sin(yaw), 0, -cos(yaw))
@@ -130,6 +168,7 @@ func _arahkan() -> void:
 func _process(dt: float) -> void:
 	if target == null:
 		return
+	_ratakan_tinggi(dt)
 	if intro_sisa > 0.0:
 		intro_sisa = maxf(intro_sisa - dt, 0.0)
 		yaw = target.arah_tampil()
@@ -142,8 +181,18 @@ func _process(dt: float) -> void:
 	if juara_sisa > 0.0:
 		_pasang_juara(dt)
 		return
-	yaw = lerp_angle(yaw, target.arah_tampil(), 1.0 - exp(-4.2 * dt))
-	global_position = global_position.lerp(_posisi_ideal(), 1.0 - exp(-11.0 * dt))
+	var arah := target.arah_tampil()
+	if ideal_lalu == Vector3.INF:
+		arah_lalu = arah
+	yaw = arah + _kejar(angle_difference(arah_lalu, yaw), angle_difference(arah_lalu, arah), KEJAR_ARAH, dt)
+	arah_lalu = arah
+	var ideal := _posisi_ideal()
+	if ideal_lalu == Vector3.INF or ideal.distance_squared_to(ideal_lalu) > LOMPAT_JAUH * LOMPAT_JAUH:
+		ideal_lalu = ideal
+	var sisa := global_position - ideal_lalu
+	var geser := ideal - ideal_lalu
+	global_position = ideal + Vector3(_kejar(sisa.x, geser.x, KEJAR, dt), _kejar(sisa.y, geser.y, KEJAR, dt), _kejar(sisa.z, geser.z, KEJAR, dt))
+	ideal_lalu = ideal
 	_arahkan()
 	_terapkan_guncang(dt)
 	var rasio := clampf(target.kecepatan / target.stats.kecepatan_maks, 0.0, 1.5)

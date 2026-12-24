@@ -3,6 +3,7 @@ extends Node3D
 
 const UKURAN_LANDASAN := Vector3(3.6, 0.7, 3.4)
 const KAYU := Color("8a6238")
+const JATAH_CICIL := 30
 
 var lorong: LorongGua
 var pintu: Array[Dictionary] = []
@@ -11,8 +12,18 @@ var papan: Array[Dictionary] = []
 var bongkah: Array[Dictionary] = []
 var landasan: Array[Dictionary] = []
 var debu: CPUParticles3D
+var cicil := false:
+	set(ya):
+		cicil = ya
+		napas_lalu = Time.get_ticks_msec()
+var napas_lalu := 0
 var s := {}
 var rng := RandomNumberGenerator.new()
+
+func _napas() -> void:
+	if cicil and Time.get_ticks_msec() - napas_lalu > JATAH_CICIL:
+		await get_tree().process_frame
+		napas_lalu = Time.get_ticks_msec()
 
 func _cahaya_dasar() -> void:
 	lentera = OmniLight3D.new()

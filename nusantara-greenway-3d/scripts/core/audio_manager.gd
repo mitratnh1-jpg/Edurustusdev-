@@ -26,7 +26,8 @@ var efek_3d: Array[AudioStreamPlayer3D] = []
 var giliran_3d := 0
 var mesin_rival: Dictionary = {}
 var boost_rival: Dictionary = {}
-var simpanan: Dictionary = {}
+static var simpanan: Dictionary = {}
+static var sampel_siap := false
 var boost_lalu := false
 var putaran_lalu := 0
 var jumlah_bunyi := {}
@@ -44,7 +45,7 @@ static func siapkan_bus() -> void:
 		batas.ceiling_db = -1.0
 		AudioServer.add_bus_effect(0, batas)
 
-func _stream(nama: String, loop := false) -> AudioStream:
+static func _stream(nama: String, loop := false) -> AudioStream:
 	var kunci := nama + ("#loop" if loop else "")
 	if simpanan.has(kunci):
 		return simpanan[kunci]
@@ -75,12 +76,19 @@ func _pemutar(nama: String, bus: String) -> AudioStreamPlayer:
 	p.play()
 	return p
 
-func muat_semua() -> int:
+static func muat_semua() -> int:
 	for berkas in DirAccess.get_files_at(FOLDER):
 		var nama := berkas.trim_suffix(".remap").trim_suffix(".import")
 		if nama.ends_with(".wav") or nama.ends_with(".ogg"):
 			_stream(nama.get_basename())
 	return simpanan.size()
+
+static func siapkan_sampel() -> void:
+	if sampel_siap:
+		return
+	sampel_siap = true
+	daftarkan_sampel()
+	muat_semua()
 
 static func daftarkan_sampel() -> int:
 	if not OS.has_feature("web"):
@@ -98,8 +106,7 @@ static func daftarkan_sampel() -> int:
 
 func _ready() -> void:
 	siapkan_bus()
-	daftarkan_sampel()
-	muat_semua()
+	siapkan_sampel()
 	mesin = _pemutar("mesin", "Mesin")
 	gesekan = _pemutar("drift", "SFX")
 	angin = _pemutar("angin", "SFX")

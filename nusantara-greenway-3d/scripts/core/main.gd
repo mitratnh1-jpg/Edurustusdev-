@@ -8,7 +8,7 @@ const AJAR_LANJUTAN := [
 	"Pecahkan kotak pertanyaan. Jawaban yang langsung tepat memberi Tenaga Tambahan.",
 ]
 const PESAN_KAMPUNG := "Balapan selesai! Ada kabar: di Borobudur tersimpan petunjuk tentang peninggalan kuno. Turun dari kart dan ikuti jalan setapak untuk menyelidikinya."
-const FAKTOR_RIVAL := [1.0, 0.95, 0.9]
+const FAKTOR_RIVAL := [0.97, 0.907, 0.86]
 const JALUR_RIVAL := [3.5, 0.0, -3.5]
 const GRID_RIVAL := [12, 9, 5]
 
@@ -63,6 +63,7 @@ var udara_luar: Environment
 var matahari: DirectionalLight3D
 var tersembunyi: Array[Node3D] = []
 var sambungan := false
+var menuju_bawah := false
 var ulang_bab := false
 var catatan_balap: Dictionary = {}
 var teks_balap := ""
@@ -92,7 +93,7 @@ func _ready() -> void:
 	tabrakan.gesekan_kart.connect(func(_a: KartController, _b: KartController, titik: Vector3) -> void: efek.gesek(titik))
 	efek = EfekBenturan.new()
 	add_child(efek)
-	langkah_dunia = [_bangun_jalan_candi, _bangun_taman, _bangun_candi, _bangun_sungai, _bangun_pelayaran, _bangun_isi_pulau, _bangun_bab_akhir]
+	langkah_dunia = [_bangun_jalan_candi, _bangun_taman, _bangun_candi, _bangun_sungai, _bangun_pelayaran, _bangun_isi_pulau, _bangun_bab_akhir, AudioManager.siapkan_sampel, PemutarMusik.siapkan.bind(["balap"]), PemutarMusik.siapkan.bind(["kampung", "latar_hutan"])]
 	if not bertahap:
 		_tuntaskan_dunia()
 	_tampil_menu()
@@ -215,6 +216,8 @@ func _musik_babak() -> String:
 		return "jelajah"
 	if not mode_jalan:
 		return "kampung" if hud != null and hud.panel_hasil.visible else "balap"
+	if menuju_bawah:
+		return "gua"
 	if bab_bawah != null:
 		return bab_bawah.musik()
 	if pulang.aktif:
@@ -232,7 +235,7 @@ func _musik_babak() -> String:
 func _latar_babak() -> String:
 	if menu != null or not mode_jalan:
 		return ""
-	if bab_bawah != null:
+	if bab_bawah != null or menuju_bawah:
 		return "latar_gua"
 	if pelayaran.tahap != "mati" or babak_laut.tahap != "mati" or balap_sungai.tahap != "mati" or babak_sungai.tahap != "mati":
 		return ""
@@ -707,6 +710,7 @@ func _bersihkan_jalan() -> void:
 	kamera_jalan = null
 	layar = null
 	mode_jalan = false
+	menuju_bawah = false
 	if pulang != null:
 		pulang.berhenti()
 	if pusat != null:
@@ -817,6 +821,8 @@ func mulai_petualangan(loncat := "") -> void:
 		_loncat_ke(loncat)
 		if loncat != "ulang_sungai":
 			_ajari_jalan(1.5)
+		if menuju_bawah:
+			return
 		var tw3 := create_tween()
 		tw3.tween_method(layar.gelap, 1.0, 0.0, 0.6)
 		return
@@ -918,6 +924,7 @@ func _loncat_ke(babak: String) -> void:
 			if lanjutan != null and (babak != "pulau" or BabBawah.misi_tersimpan(petualangan, lanjutan.kunci()) in range(1, 5)):
 				_mulai_bawah(lanjutan)
 				return
+			PemutarMusik.siapkan(["pulau"])
 			karakter.batas = pulau.batasi
 			karakter.lantai_y = pulau.y_laut - 4.0
 			kamera_jalan.far = 2400.0
@@ -926,6 +933,7 @@ func _loncat_ke(babak: String) -> void:
 			jelajah_pulau.pulihkan()
 			_sambut_di_pulau()
 		_:
+			PemutarMusik.siapkan(["pulau"])
 			var hadap := atan2(-pulau.arah_dermaga.x, -pulau.arah_dermaga.z)
 			karakter.batas = pulau.batasi
 			karakter.lantai_y = pulau.y_laut - 4.0
@@ -1069,6 +1077,7 @@ func _mulai_pelayaran_dari_simpanan() -> void:
 	layar.umumkan(Istilah.bab("laut"), pelayaran.pesan_lanjut(), 5.5)
 
 func _naik_kapal() -> void:
+	PemutarMusik.siapkan(["laut", "badai", "pulau"])
 	karakter.set_physics_process(true)
 	karakter.visible = true
 	_atur_tampak("laut")
@@ -1142,6 +1151,7 @@ func _kembali_ke_pulau() -> void:
 		await _gelapkan()
 		if karakter == null:
 			return
+		PemutarMusik.siapkan(["pulau"])
 		bab_bawah.berhenti()
 		bab_bawah = null
 		_bawah_tanah(false)
@@ -1178,16 +1188,20 @@ func _bawah_tanah(ya: bool, env: Environment = null) -> void:
 	var luar: Array[Node3D] = [trek, lingkungan, jalur, taman, rintangan, jelajah, babak_sungai, balap_sungai, babak_laut, pelayaran, pelayaran.kapal, pelayaran.kapal.visual, jelajah_pulau, rintangan_pulau, rahasia_pulau]
 	for k in karts:
 		luar.append(k)
+	if lajur != null:
+		luar.append(lajur)
 	for n in luar:
 		if n.visible:
 			n.visible = false
 			tersembunyi.append(n)
 
 func _mulai_bawah(bab: BabBawah) -> void:
-	if karakter == null or layar == null:
+	if karakter == null or layar == null or menuju_bawah:
 		return
+	menuju_bawah = true
+	var pejalan := karakter
 	await _gelapkan(0.05 if layar.layar_hitam.color.a > 0.9 else 0.35)
-	if karakter == null or layar == null:
+	if karakter == null or layar == null or karakter != pejalan:
 		return
 	jelajah_pulau.berhenti()
 	rintangan_pulau.berhenti()
@@ -1195,19 +1209,32 @@ func _mulai_bawah(bab: BabBawah) -> void:
 	if bab_bawah != null:
 		bab_bawah.berhenti()
 		_bawah_tanah(false)
-	bab_bawah = bab
+	bab_bawah = null
+	karakter.set_physics_process(false)
 	for lain: BabBawah in [bab_gua, bab_perut, bab_jantung]:
 		if lain != bab:
 			lain.buang()
 	layar.tujuan("")
-	bab.bangun()
+	layar.memuat("Memasuki %s..." % Istilah.bab(bab.kunci()))
+	PemutarMusik.siapkan(["gua", "tegang", "latar_gua"])
+	bab.cicil = bertahap
+	await bab.bangun()
+	if karakter == null or layar == null or karakter != pejalan:
+		return
+	menuju_bawah = false
+	bab_bawah = bab
 	_bawah_tanah(true, bab.udara())
 	karakter.arah_paksa = Vector3.ZERO
 	karakter.set_physics_process(true)
 	bab.ruang.visible = true
 	_mulai_catatan(bab.kunci())
-	Pemanasan.jalankan(bab, kamera_jalan)
+	var hangat := Pemanasan.jalankan(bab, kamera_jalan, [], [karakter], true)
 	bab.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara)
+	if hangat != null and bertahap:
+		await hangat.selesai
+		if layar == null or karakter != pejalan:
+			return
+	layar.memuat("")
 	var tw := create_tween()
 	tw.tween_interval(0.1)
 	tw.tween_method(layar.gelap, 1.0, 0.0, 0.7)
@@ -1238,9 +1265,11 @@ func _dari_jantung() -> void:
 		_mulai_pulang()
 
 func _mulai_pulang() -> void:
+	PemutarMusik.siapkan(["pulau", "laut", "kampung"])
 	pulang.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara)
 
 func _mulai_kampung(sambutan: bool) -> void:
+	PemutarMusik.siapkan(["kampung"])
 	pusat.mulai(karakter, kamera_jalan as KameraPerahu, layar, petualangan, suara, sambutan)
 
 func buka_bab(id: String) -> void:
@@ -1269,7 +1298,7 @@ func _arahkan(cari: Callable) -> void:
 		layar.penunjuk(ke)
 
 func _process(dt: float) -> void:
-	if not mode_jalan or karakter == null or layar == null or jalur == null:
+	if not mode_jalan or menuju_bawah or karakter == null or layar == null or jalur == null:
 		return
 	if petualangan != null and not PengawasInput.sibuk() and not layar.panel_akhir.visible:
 		petualangan.tambah_waktu(dt)

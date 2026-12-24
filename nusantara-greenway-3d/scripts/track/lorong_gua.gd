@@ -300,19 +300,21 @@ func _tutup(k: int) -> void:
 	Rakit.pasang(self, st, BahanGua.batu()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func pasang_batu(st: SurfaceTool, pahat := false, induk: Node3D = null) -> MeshInstance3D:
-	var mesh := Rakit.selesai(st)
-	if mesh.get_surface_count() == 0:
+	st.index()
+	var arr := st.commit_to_arrays()
+	if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
 		return null
-	var arr := mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	if v.is_empty():
+		return null
 	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var c: PackedColorArray = arr[Mesh.ARRAY_COLOR]
-	var kotak := mesh.get_aabb()
+	var kotak := st.get_aabb()
 	var dekat := lampu_dekat(kotak.get_center(), kotak.size.length() * 0.5)
 	for i in v.size():
 		if not n[i].is_finite() or n[i].length_squared() < 0.25:
 			n[i] = Vector3.UP
-		c[i] = cahaya(v[i], n[i], dekat) * c[i]
+		c[i] = cahaya(v[i], n[i], dekat) * c[i].clamp()
 	arr[Mesh.ARRAY_COLOR] = c
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_TEX_UV] = null
@@ -324,27 +326,50 @@ func pasang_batu(st: SurfaceTool, pahat := false, induk: Node3D = null) -> MeshI
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(induk if induk != null else self as Node3D).add_child(mi)
 	if induk == null:
-		_padatkan(baru)
+		_padatkan(v, arr[Mesh.ARRAY_INDEX], kotak)
 	return mi
 
-func _padatkan(mesh: ArrayMesh) -> void:
-	var kotak := mesh.get_aabb()
+func _padatkan(v: PackedVector3Array, ix: PackedInt32Array, kotak: AABB) -> void:
 	var ingat := terakhir
 	_cari(kotak.get_center(), 0, pos.size() - 2)
 	var jangkau := int(kotak.size.length() * 0.5 / JARAK) + 3
 	var dari := maxi(terakhir - jangkau, 0)
 	var ke := mini(terakhir + jangkau, pos.size() - 2)
-	var segi := mesh.get_faces()
-	Penghalang.muka(_tipis(), Penghalang.saring(segi, _setinggi.bind(dari, ke, BATU_RENDAH, BATU_TINGGI)))
+	var alas_bawah := INF
+	var alas_atas := -INF
+	for k in range(dari, ke + 1):
+		alas_bawah = minf(alas_bawah, pos[k].y)
+		alas_atas = maxf(alas_atas, pos[k].y)
+	var rendah := PackedVector3Array()
+	var tinggi_batu := PackedVector3Array()
+	for i in range(0, ix.size() - 2, 3):
+		var a := v[ix[i]]
+		var b := v[ix[i + 1]]
+		var c := v[ix[i + 2]]
+		var puncak := maxf(a.y, maxf(b.y, c.y))
+		var kaki := minf(a.y, minf(b.y, c.y))
+		if puncak <= alas_bawah + BATU_RENDAH or kaki >= alas_atas + TINGGI_KAMERA:
+			continue
+		var alas := alas_bawah
+		if _bergantung(puncak - BATU_RENDAH, alas_bawah, alas_atas) or _bergantung(puncak - BATU_TINGGI, alas_bawah, alas_atas) or _bergantung(kaki - BATU_TINGGI, alas_bawah, alas_atas) or _bergantung(kaki - TINGGI_KAMERA, alas_bawah, alas_atas):
+			_cari((a + b + c) / 3.0, dari, ke)
+			alas = pos[terakhir].y
+		if puncak > alas + BATU_RENDAH and kaki < alas + BATU_TINGGI:
+			rendah.append(a)
+			rendah.append(b)
+			rendah.append(c)
+		if puncak > alas + BATU_TINGGI and kaki < alas + TINGGI_KAMERA:
+			tinggi_batu.append(a)
+			tinggi_batu.append(b)
+			tinggi_batu.append(c)
+	Penghalang.muka(_tipis(), rendah)
 	if badan_atas == null:
 		badan_atas = Penghalang.badan(self, Penghalang.LAPIS_KAMERA)
-	Penghalang.muka(badan_atas, Penghalang.saring(segi, _setinggi.bind(dari, ke, BATU_TINGGI, TINGGI_KAMERA)))
+	Penghalang.muka(badan_atas, tinggi_batu)
 	terakhir = ingat
 
-func _setinggi(a: Vector3, b: Vector3, c: Vector3, dari: int, ke: int, rendah: float, atas: float) -> bool:
-	_cari((a + b + c) / 3.0, dari, ke)
-	var alas := pos[terakhir].y
-	return maxf(a.y, maxf(b.y, c.y)) > alas + rendah and minf(a.y, minf(b.y, c.y)) < alas + atas
+func _bergantung(ambang: float, bawah: float, atas: float) -> bool:
+	return ambang > bawah - 0.001 and ambang < atas + 0.001
 
 func _tipis() -> StaticBody3D:
 	if badan_tipis == null:

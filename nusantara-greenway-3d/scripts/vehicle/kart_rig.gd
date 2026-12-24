@@ -52,6 +52,7 @@ var bahan: Dictionary = {}
 var yaw_visual := 0.0
 var kemudi_visual := 0.0
 var basis_halus := Basis.IDENTITY
+var basis_antara := Basis.IDENTITY
 var ekspresi := "fokus"
 var waktu_kejut := 0.0
 var kerlip := 0.0
@@ -385,7 +386,9 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 	var depan := (maju - atas * maju.dot(atas)).normalized()
 	var kanan := depan.cross(atas).normalized()
 	var target_basis := Basis(kanan, atas, -depan).orthonormalized()
-	basis_halus = basis_halus.orthonormalized().slerp(target_basis, 1.0 - exp(-12.0 * dt))
+	var ikut := 1.0 - exp(-24.0 * dt)
+	basis_antara = basis_antara.orthonormalized().slerp(target_basis, ikut)
+	basis_halus = basis_halus.orthonormalized().slerp(basis_antara, ikut)
 	akar.global_basis = basis_halus
 	badan.rotation.y = PI - yaw_visual
 	var miring := kemudi_visual * MIRING_MAKS * (1.45 if drift else 1.0)
@@ -394,9 +397,11 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 		percepatan = lerpf(percepatan, clampf((kecepatan - laju_lalu) / dt, -30.0, 30.0), 1.0 - exp(-8.0 * dt))
 	laju_lalu = kecepatan
 	angguk_badan = lerpf(angguk_badan, clampf(-percepatan * 0.0035, -0.05, 0.07), 1.0 - exp(-7.0 * dt))
-	var tarik := -turun_badan * 260.0 - laju_turun * 18.0
-	laju_turun += tarik * dt
-	turun_badan = clampf(turun_badan + laju_turun * dt, -0.09, 0.07)
+	laju_turun = (laju_turun - turun_badan * 150.0 * dt) / (1.0 + 20.0 * dt)
+	turun_badan += laju_turun * dt
+	if turun_badan < -0.09 or turun_badan > 0.07:
+		turun_badan = clampf(turun_badan, -0.09, 0.07)
+		laju_turun = 0.0
 	var ayun_posisi := Vector3(0, turun_badan + 0.004 * sin(fase_getar) * clampf(absf(kecepatan) / 10.0, 0.0, 1.0), 0)
 	var ayun_putar := Vector3(angguk_badan, 0, miring_badan)
 	fase_getar = fposmod(fase_getar + dt * 47.0, TAU)
@@ -443,7 +448,7 @@ func perbarui(dt: float, kemudi: float, drift: bool, arah_drift: float, kecepata
 		_terapkan_ekspresi(ekspresi, dt)
 
 func hentak(kuat: float) -> void:
-	laju_turun -= clampf(kuat, 0.0, 1.0) * 2.4
+	laju_turun -= clampf(kuat, 0.0, 1.0) * 1.9
 
 func ukur_tanah(ruang: PhysicsDirectSpaceState3D, posisi: Vector3, melayang: bool, roda_teliti: bool) -> void:
 	di_tanah = not melayang
