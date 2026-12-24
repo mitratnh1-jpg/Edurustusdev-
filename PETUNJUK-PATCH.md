@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Tombol masuk Google tidak terpotong.** Tepi kanannya kini utuh dan sejajar dengan kolom isian, termasuk setelah tablet diputar.
 - **Kecepatan, papan ketik, dan hasil murid per halaman.**
   - **Lebih cepat dibuka:** Lesson Planner, Assessment Studio, Hadir, dan Game Studio tidak lagi memuat pustaka Excel saat dibuka. Isi halaman juga tidak meloncat saat memuat.
   - **Hasil murid:** dikirim per halaman, jadi pengumpul dengan ribuan kiriman besar tidak membebani memori server. Tampilan dan ekspor tetap memuat semuanya.
