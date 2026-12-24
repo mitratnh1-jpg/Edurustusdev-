@@ -12,7 +12,7 @@ export const signOut = () => location.assign(`/cdn-cgi/access/logout?returnTo=${
 
 async function call(url: string, init: RequestInit = {}): Promise<Response> {
   const h = new Headers(init.headers); h.set('X-Requested-With', 'XMLHttpRequest');
-  const r = await fetch(url, { ...init, headers: h, credentials: 'same-origin', cache: 'no-store' });
+  const r = await fetch(url, { ...init, headers: h, credentials: 'same-origin', cache: 'no-store' }).catch(() => { throw new Error('Koneksi terputus sebelum jawaban server diterima. Periksa internet, lalu tekan tombol yang sama sekali lagi.'); });
   if (r.status === 401) { onExpire(); throw new Error('Sesi Cloudflare Access berakhir. Muat ulang dan login kembali.'); }
   return r;
 }

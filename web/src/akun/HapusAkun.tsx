@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { api, clearHint, db, exportData, type Me } from './lib';
+import { api, clearHint, db, type Me } from './lib';
+import TombolEkspor from './Ekspor';
 
 export function AkunTerhapus() {
   return (
@@ -41,7 +42,8 @@ export default function HapusAkun({ me, close, onDone }: { me: Me | null; close:
         </ul>
         {paid && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Hak akses berbayar yang masih aktif ikut berakhir tanpa pengembalian dana.</p>}
         {owner && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Anda pemilik paket sekolah. Kursi guru lain di sekolah itu ikut berakhir.</p>}
-        <button type="button" className="rt-btn rt-btn-sm mt-3" disabled={busy} onClick={() => exportData().catch(x => setErr(x instanceof Error ? x.message : String(x)))}>Unduh ekspor data dulu</button>
+        <p className="mt-3 text-sm text-neutral-700">Ekspor berisi data Hadir, isi cadangan cloud, jawaban murid, dan berkas unggahan dalam satu berkas ZIP. Tunggu sampai muncul tulisan Selesai.</p>
+        <div className="mt-2"><TombolEkspor label="Unduh ekspor data dulu" kelas="rt-btn rt-btn-sm" mati={busy} /></div>
         <label htmlFor="hapus-konfirmasi" className="mt-4 block text-sm font-medium">Ketik <b>HAPUS</b> untuk mengonfirmasi</label>
         <input id="hapus-konfirmasi" className="rt-input mt-1" autoComplete="off" value={txt} onChange={e => setTxt(e.target.value)} disabled={busy} />
         {err && <p role="alert" className="mt-2 text-sm text-red-800">{err}</p>}

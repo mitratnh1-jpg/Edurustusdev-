@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, apiJson, APP_NAMES, exportData, jam, tgl, ukuran, type Ent } from './lib';
+import { api, apiJson, APP_NAMES, jam, tgl, ukuran, type Ent } from './lib';
+import TombolEkspor from './Ekspor';
 import { Skeleton } from './Skel';
 
 type Doc = { app: string; slot: string; title: string; bytes: number; version: number; updated_at: string };
@@ -20,7 +21,7 @@ export default function Cadangan({ ent }: { ent: Ent }) {
           <li>Di perangkat lain, masuk dengan akun yang sama, buka studio yang sama, lalu tekan <b>Pulihkan</b>.</li>
         </ol>
         {ent.status !== 'active' && <p className="mt-2">Menyimpan ke cloud butuh paket PRO aktif. Setelah paket berakhir, cadangan masih bisa dipulihkan dan diekspor{ent.delete_at ? ` sampai ${tgl(ent.delete_at)}` : ''}.</p>}
-        <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => exportData().catch(e => setErr(e instanceof Error ? e.message : String(e)))}>Unduh ekspor data</button>{Object.entries(LINKS).map(([k, h]) => <a key={k} href={h} className="rt-btn rt-btn-sm">{APP_NAMES[k]}</a>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2"><TombolEkspor />{Object.entries(LINKS).map(([k, h]) => <a key={k} href={h} className="rt-btn rt-btn-sm">{APP_NAMES[k]}</a>)}</div>
       </section>
       {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
       {!docs ? <Skeleton /> : docs.length === 0 ? <p className="text-sm text-neutral-700">Belum ada cadangan cloud.</p> : (

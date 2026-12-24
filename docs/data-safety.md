@@ -27,6 +27,7 @@ Jawaban umum untuk formulir:
 | Jenis data | Kategori Play | Contoh kolom | Tujuan | Disimpan di | Wajib/opsional | Dibagikan | Transit terenkripsi | Bisa dihapus | Retensi |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Email guru | Info pribadi: Email | `auth.users.email`, `profiles.email` | Akun, masuk, komunikasi tagihan | SB | Wajib | Tidak | Ya | Ya, hapus akun | Selama akun ada |
+| Sidik email akun yang diblokir karena indikasi kecurangan | Info pribadi: Email (sidik SHA-256 dan petunjuk tersamar) | `edu.email_blokir` | Pencegahan penipuan, keamanan | SB | Hanya bila admin memblokir | Tidak | Ya | Dihapus saat blokir dibuka | Sampai blokir dibuka, termasuk setelah akun dihapus |
 | Nama guru, NIP, foto profil | Info pribadi: Nama, ID pengguna lain | `profiles.nama_lengkap`, `nip`, `avatar_url` | Fungsi aplikasi (kop cetak, jurnal) | SB | Opsional | Tidak | Ya | Ya | Selama akun ada |
 | Nama sekolah | Info pribadi: lainnya | `profiles.nama_sekolah`, `edu.schools` | Fungsi aplikasi, paket sekolah | SB | Opsional | Tidak | Ya | Ya | Selama akun ada |
 | Data murid (nama, NISN, nomor absen, jenis kelamin, kontak orang tua, catatan) | Info pribadi: Nama, Telepon, lainnya | `public.students` | Fungsi aplikasi (daftar kelas) | SB | Diisi guru | Tidak | Ya | Ya, hapus murid/kelas atau hapus akun | Selama akun ada |

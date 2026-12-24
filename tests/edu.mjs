@@ -240,6 +240,42 @@ r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'susp
 ok(r.status === 200 && !db.prepare('SELECT 1 FROM edu_ent WHERE uid = ?').get(U1), 'tangguhkan menyegarkan hak akses');
 r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'user_detail', args: { user_id: U1 } }); j = await r.json();
 ok(r.status === 200 && j.result.usage && typeof j.result.collectors === 'number', 'detail guru memuat pemakaian penyimpanan');
+{
+  const lama = globalThis.fetch, urut = []; let masuk = 200, basis = 200, admin = false; const S = 'a'.repeat(64);
+  env.ADMIN_EMAILS = 'bos@x.id'; let email = 'curang@x.id';
+  globalThis.fetch = async (u, init = {}) => {
+    if (String(u) === URLDB + '/auth/v1/admin/users/' + U1) { const d = JSON.parse(init.body).ban_duration; urut.push('masuk:' + d); return new Response('{}', { status: masuk }); }
+    if (String(u) === URLDB + '/rest/v1/rpc/server_edu_aturan') {
+      const b = JSON.parse(init.body); urut.push(b.p_action);
+      if (b.p_action === 'pemilik') return Response.json({ user_id: U1, email, admin });
+      if (b.p_action === 'blokir_daftar') return Response.json({ rows: [{ sidik: S }] });
+      return basis === 200 ? Response.json({ ok: true, users: [U1] }) : new Response('{"message":"gagal"}', { status: basis });
+    }
+    return lama(u, init);
+  };
+  const at = (action, args = {}) => E.handleEduAdmin(env, 'admin@x.id', 'POST', 'aturan', { action, args });
+  const simpan = () => db.prepare("INSERT OR REPLACE INTO edu_ent (uid, data, checked_at) VALUES (?, '{}', ?)").run(U1, Date.now()), ada = () => !!db.prepare('SELECT 1 FROM edu_ent WHERE uid = ?').get(U1);
+  ok((await at('blokir', { user_id: U1 })).status === 400 && !urut.length, 'blokir tanpa alasan ditolak');
+  ok((await at('blokir', { reason: 'akun ganda' })).status === 400, 'blokir tanpa akun ditolak');
+  simpan(); r = await at('blokir', { order_id: '33333333-3333-4333-8333-333333333333', reason: 'akun ganda' });
+  ok(r.status === 200 && urut.join() === 'pemilik,masuk:876000h,blokir' && !ada(), 'blokir mengunci halaman masuk, mencatat, dan menyegarkan hak akses');
+  urut.length = 0; masuk = 500; r = await at('blokir', { user_id: U1, reason: 'akun ganda' });
+  ok(r.status === 502 && !urut.includes('blokir'), 'blokir: layanan masuk gagal, tidak ada yang dicatat setengah');
+  urut.length = 0; masuk = 200; basis = 400; r = await at('blokir', { user_id: U1, reason: 'akun ganda' });
+  ok(r.status === 400 && urut.at(-1) === 'masuk:none', 'blokir: pencatatan gagal, kunci masuk dilepas lagi');
+  basis = 200; urut.length = 0; email = 'Bos@x.id';
+  ok((await at('blokir', { user_id: U1, reason: 'akun ganda' })).status === 400 && urut.join() === 'pemilik', 'email admin tidak bisa diblokir');
+  email = 'curang@x.id'; admin = true;
+  ok((await at('blokir', { user_id: U1, reason: 'akun ganda' })).status === 400, 'admin SADIRA tidak bisa diblokir');
+  admin = false; urut.length = 0; r = await at('buka_blokir', { sidik: S, reason: 'sudah dicek' });
+  ok(r.status === 200 && urut.join() === 'pemilik,masuk:none,buka_blokir', 'buka blokir membuka halaman masuk');
+  ok((await at('buka_blokir', { sidik: 'x', reason: 'sudah dicek' })).status === 400, 'buka blokir memvalidasi data');
+  urut.length = 0; r = await E.handleEduAdmin(env, 'admin@x.id', 'POST', undefined, { action: 'unsuspend', args: { user_id: U1, reason: 'uji buka' } });
+  ok(r.status === 200 && urut.join() === 'masuk:none', 'buka tangguhan juga membuka halaman masuk');
+  ok((await at('diskon_tahun', { bulan: 9, sekali: 1, reason: 'uji diskon' })).status === 400 && (await at('diskon_tahun', { bulan: 1, sekali: 1, reason: 'uji diskon' })).status === 200, 'potongan tahunan divalidasi');
+  ok((await (await at('blokir_daftar')).json()).result.rows.length === 1, 'daftar email diblokir');
+  delete env.ADMIN_EMAILS; globalThis.fetch = lama;
+}
 fetchUsers = null;
 ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0, suspended: true };
 await call('/api/edu/me?fresh=1', { headers: auth(T2) });

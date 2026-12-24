@@ -23,7 +23,7 @@ const MAX_DOC = 1_500_000, MAX_FILE = 5 * 1024 * 1024, MAX_IMG = 750 * 1024, MAX
 export const QUIZ_VERSION = '2.1.0';
 
 export type EduUser = { uid: string; email: string };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null; suspended?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null; suspended?: boolean; blocked?: boolean; delete_at?: string; items?: { plan: string; name: string; kind: string; features: string[]; ends_at: string; provisional: boolean }[] };
 const NONE: Ent = { status: 'none', plan: null, features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0 };
 
 const enc = new TextEncoder();
@@ -149,7 +149,7 @@ async function usage(env: Env, uid: string) {
 
 const bad = (detail: string, s = 400) => json({ error: 'invalid', detail }, s);
 const NAMES: Record<string, string> = { 'lesson-planner': 'Lesson Planner', 'quiz-studio': 'Quiz Studio', 'worksheet-studio': 'Worksheet Studio', 'assessment-studio': 'Assessment Studio', 'learning-media-studio': 'Learning Media Studio' };
-const need = (e: Ent, app?: string) => json({ error: 'plan', app: app || null, detail: e.suspended ? 'Akun ini sedang ditangguhkan. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : e.status === 'active' && app ? `Hak akses Anda belum mencakup ${NAMES[app] || app}. Tambahkan Lisensi PRO per Aplikasi untuk aplikasi ini atau pilih Paket PRO Terintegrasi di halaman Akun.` : 'Fitur ini bagian dari versi PRO. Aktifkan paket di halaman Akun.' }, 402);
+const need = (e: Ent, app?: string) => json({ error: 'plan', app: app || null, detail: e.blocked ? 'Email ini diblokir admin Rutusdev Edu.' : e.suspended ? 'Akun ini sedang ditangguhkan. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : e.status === 'grace' ? 'Masa aktif paket sudah berakhir. Data masih bisa dibuka dan diunduh selama masa tenggang; perpanjang paket di halaman Akun untuk menyimpan lagi.' : e.status === 'active' && app ? `Hak akses Anda belum mencakup ${NAMES[app] || app}. Tambahkan Lisensi PRO per Aplikasi untuk aplikasi ini atau pilih Paket PRO Terintegrasi di halaman Akun.` : 'Fitur ini bagian dari versi PRO. Aktifkan paket di halaman Akun.' }, 402);
 const canRead = (e: Ent) => !e.suspended && (e.status !== 'none' || !!e.delete_at);
 
 function sniff(b: Uint8Array, type: string): { ok: boolean; w?: number; h?: number } {
@@ -817,6 +817,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     const r = await sadiraCall(env, actor, act, act === 'list' ? { q, state, page: Number(page) } : {}, 'server_edu_users');
     return r.ok ? json({ ok: true, result: r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
   }
+  if (method === 'POST' && sub === 'aturan') return aturan(env, actor, payload, ctx);
   if (method === 'POST' && sub === 'pages') {
     const act = String(payload?.action || ''), g = (payload?.args && typeof payload.args === 'object' ? payload.args : {}) as Row, id = reportPageId(g.page), reason = clip(g.reason, 300).trim();
     if (act !== 'info' && act !== 'takedown') return json({ error: 'invalid', detail: 'Aksi tidak dikenal.' }, 400);
@@ -844,16 +845,13 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     if (!payload) return json({ error: 'invalid', detail: 'Payload tidak valid.' }, 400);
     const action = String(payload.action || ''), c = adminCheck(action, payload.args && typeof payload.args === 'object' ? payload.args : {});
     if ('err' in c) return json({ error: 'invalid', detail: c.err }, 400);
+    if (action === 'unsuspend' && !(await kunciMasuk(env, String(c.args.user_id), false))) return json({ error: 'upstream', detail: KUNCI_GAGAL }, 502);
     const r = await sadiraCall(env, actor, action, c.args, 'server_edu');
     if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
     const users = Array.isArray(r.data.users) ? (r.data.users as unknown[]).map(String).filter(x => UUID_RE.test(x)).slice(0, 100) : [];
-    forgetEnt();
-    if (users.length) await env.DB.prepare(`DELETE FROM edu_ent WHERE uid IN (${users.map(() => '?').join(',')})`).bind(...users).run();
+    await segarkan(env, users);
     if (action === 'plan_update') await env.DB.prepare('DELETE FROM edu_ent WHERE instr(data, ?) > 0').bind('"' + String(c.args.code) + '"').run();
-    if (action === 'plan_update' && typeof caches !== 'undefined') {
-      const p = (caches as unknown as { default: Cache }).default.delete(new Request(PLANS_KEY));
-      if (ctx) ctx.waitUntil(p); else await p;
-    }
+    if (action === 'plan_update') await lupaHarga(ctx);
     if (action === 'user_detail') {
       const uid = String(c.args.user_id), [col] = await env.DB.batch([env.DB.prepare('SELECT COUNT(*) AS n FROM edu_collectors WHERE uid = ?').bind(uid)]);
       return json({ ok: true, action, result: { ...r.data, usage: await usage(env, uid), collectors: Number((col.results?.[0] as Row)?.n) || 0 } });
@@ -947,6 +945,80 @@ export async function purgeUser(env: Env, uid: string, origin?: string): Promise
   } catch (e) {
     if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e;
   }
+}
+
+const BAN_LAMA = '876000h', KUNCI_GAGAL = 'Layanan masuk belum bisa dihubungi, jadi belum ada yang diubah. Coba lagi beberapa saat.';
+async function kunciMasuk(env: Env, uid: string, kunci: boolean): Promise<boolean> {
+  const cfg = sadiraConfig(env);
+  if (!cfg) return false;
+  const headers: Record<string, string> = { apikey: cfg.key, 'Content-Type': 'application/json' };
+  if (cfg.key.split('.').length === 3) headers.Authorization = 'Bearer ' + cfg.key;
+  for (const [k, v] of seen) if (v.uid === uid) seen.delete(k);
+  try {
+    const r = await fetch(cfg.url + '/auth/v1/admin/users/' + uid, { method: 'PUT', headers, body: JSON.stringify({ ban_duration: kunci ? BAN_LAMA : 'none' }), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) console.error('edu ban', r.status);
+    return r.ok || (r.status === 404 && !kunci);
+  } catch { return false; }
+}
+
+async function adminEmail(env: Env, email: string): Promise<boolean> {
+  const e = email.toLowerCase();
+  if ((env.ADMIN_EMAILS || '').split(',').some(x => x.trim().toLowerCase() === e)) return true;
+  return !!(await env.DB.prepare('SELECT 1 AS x FROM admin_users WHERE lower(email) = ? AND active = 1').bind(e).first<Row>().catch(() => null));
+}
+
+async function segarkan(env: Env, users: string[]): Promise<void> {
+  forgetEnt();
+  if (users.length) await env.DB.prepare(`DELETE FROM edu_ent WHERE uid IN (${users.map(() => '?').join(',')})`).bind(...users).run();
+}
+
+async function lupaHarga(ctx?: ExecutionContext): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  const p = (caches as unknown as { default: Cache }).default.delete(new Request(PLANS_KEY));
+  if (ctx) ctx.waitUntil(p); else await p;
+}
+
+async function aturan(env: Env, actor: string, payload: Row | null, ctx?: ExecutionContext): Promise<Response> {
+  const act = String(payload?.action || ''), g = (payload?.args && typeof payload.args === 'object' ? payload.args : {}) as Row, reason = clip(g.reason, 300).trim();
+  const panggil = (action: string, args: Row) => sadiraCall(env, actor, action, args, 'server_edu_aturan');
+  if (act === 'blokir_daftar') {
+    const r = await panggil(act, {});
+    return r.ok ? json({ ok: true, result: r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
+  }
+  if (reason.length < 5) return bad('Isi alasan minimal 5 karakter.');
+  if (act === 'blokir') {
+    const target: Row = uuidOf(g.user_id) ? { user_id: uuidOf(g.user_id) } : uuidOf(g.order_id) ? { order_id: uuidOf(g.order_id) } : {};
+    if (!target.user_id && !target.order_id) return bad('Akun tidak valid.');
+    const siapa = await panggil('pemilik', target);
+    if (!siapa.ok) return json({ error: 'upstream', detail: siapa.detail }, siapa.status);
+    const uid = uuidOf(siapa.data.user_id), email = String(siapa.data.email || '');
+    if (!uid || !email) return json({ error: 'notfound', detail: 'Akun tidak ditemukan.' }, 404);
+    if (siapa.data.admin === true || await adminEmail(env, email)) return bad('Email admin tidak bisa diblokir.');
+    if (!(await kunciMasuk(env, uid, true))) return json({ error: 'upstream', detail: KUNCI_GAGAL }, 502);
+    const r = await panggil('blokir', { user_id: uid, reason });
+    if (!r.ok) { await kunciMasuk(env, uid, false); return json({ error: 'upstream', detail: r.detail }, r.status); }
+    await segarkan(env, [uid]);
+    return json({ ok: true, result: { user_id: uid, email } });
+  }
+  if (act === 'buka_blokir') {
+    if (!/^[0-9a-f]{64}$/.test(String(g.sidik || ''))) return bad('Data blokir tidak valid.');
+    const siapa = await panggil('pemilik', { sidik: g.sidik });
+    if (!siapa.ok) return json({ error: 'upstream', detail: siapa.detail }, siapa.status);
+    const uid = uuidOf(siapa.data.user_id);
+    if (uid && !(await kunciMasuk(env, uid, false))) return json({ error: 'upstream', detail: KUNCI_GAGAL }, 502);
+    const r = await panggil('buka_blokir', { sidik: g.sidik, reason });
+    if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+    await segarkan(env, uid ? [uid] : []);
+    return json({ ok: true, result: { user_id: uid || null } });
+  }
+  if (act === 'diskon_tahun') {
+    if (!intIn(g.bulan, 0, 6) || !intIn(g.sekali, 0, 1)) return bad('Diskon harus 0 sampai 6 bulan.');
+    const r = await panggil('diskon_tahun', { bulan: g.bulan, sekali: g.sekali, reason });
+    if (!r.ok) return json({ error: 'upstream', detail: r.detail }, r.status);
+    await lupaHarga(ctx);
+    return json({ ok: true, result: r.data });
+  }
+  return bad('Aksi tidak dikenal.');
 }
 
 async function deleteAccount(req: Request, env: Env, user: EduUser): Promise<Response> {

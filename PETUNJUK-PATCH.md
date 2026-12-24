@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+- **Aturan paket: ditolak, blokir email, harga 12 bulan, dan ekspor.**
+  - **Ditolak:** akun yang pembayaran atau pengajuannya ditolak hanya mendapat batas PRO Gratis.
+  - **Indikasi kecurangan:** admin bisa memblokir email saat menolak atau dari detail pelanggan. Email itu tidak bisa masuk atau mendaftar lagi sampai blokirnya dibuka.
+  - **Harga 12 bulan:** 12 × harga bulanan, dengan potongan satu kali per akun (bawaan 1 bulan, bisa diubah di panel admin).
+  - **Perpanjangan admin:** menekan ulang sesudah koneksi putus tidak menambah masa aktif dua kali.
+  - **Ekspor data:** satu ZIP berisi data Hadir, isi cadangan, jawaban murid, dan berkas.
+  - **Migrasi database cloud:** `supabase/migrations/20270106000000_edu_blokir_diskon_tahun.sql`, sesudah `20270105000000_edu_perbaikan_tagihan.sql`. Cadangkan dulu. Situs tetap jalan sebelum migrasi dipasang; harga baru dan blokir baru aktif sesudahnya. Dokumen: `docs/EDU-PRO.md`. Uji: `npm run test:sql`, `test:edu`, `test:akun:e2e`.
 - **Studio tidak lagi membuang pekerjaan guru.**
   - **Lesson Planner:** mengganti identitas atau tabel tidak membuang suntingan RPP. Unggahan baru bertanya dulu dan bisa diurungkan. Berkas yang bukan rencana ditolak.
   - **Dua tab:** studio memberi tahu bila berkas yang sama diubah di tab lain, dan tidak saling menimpa.

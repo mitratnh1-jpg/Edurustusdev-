@@ -16,9 +16,9 @@ async function sha(s: string) {
 
 async function catalog(env: Env, ctx: ExecutionContext): Promise<{ v: number; text: string }> {
   try {
-    const d = await (await plans(env, ctx)).clone().json() as { plans?: { name?: string; kind?: string; monthly_price?: number; year_price?: number; seats?: number }[]; version?: number; sadira_price?: number };
+    const d = await (await plans(env, ctx)).clone().json() as { plans?: { name?: string; kind?: string; monthly_price?: number; year_price?: number; year_first_price?: number; seats?: number }[]; version?: number; sadira_price?: number };
     const list = (d.plans || []).filter(p => p && p.name && Number(p.monthly_price) > 0).slice(0, 16)
-      .map(p => `${p.name}${p.kind === 'app' ? ' (lisensi satu aplikasi)' : ''}${Number(p.seats) > 1 ? ` (${p.seats} kursi)` : ''}: ${rp(Number(p.monthly_price))}/bulan${Number(p.year_price) > 0 ? `, ${rp(Number(p.year_price))}/12 bulan` : ''}`);
+      .map(p => `${p.name}${p.kind === 'app' ? ' (lisensi satu aplikasi)' : ''}${Number(p.seats) > 1 ? ` (${p.seats} kursi)` : ''}: ${rp(Number(p.monthly_price))}/bulan${Number(p.year_price) > 0 ? `, ${rp(Number(p.year_price))}/12 bulan${Number(p.year_first_price) > 0 && Number(p.year_first_price) < Number(p.year_price) ? ` (pembayaran tahunan pertama ${rp(Number(p.year_first_price))})` : ''}` : ''}`);
     const sad = `SADIRA PRO (antrean rapor): ${rp(Number(d.sadira_price) || 20000)}/sesi; sesi pertama setiap guru gratis (juga pengguna Free) setelah guru diverifikasi admin`;
     return { v: Number(d.version) || 0, text: (list.length ? list.join('; ') + '; ' : '') + sad };
   } catch { return { v: 0, text: 'Rincian harga ada di halaman /akun/.' }; }
@@ -31,7 +31,7 @@ Fakta:
 - Game Studio: Paket Free tanpa akun membuka semua game 2D (Adventure Quest, Sort & Match, Mystery Escape, Quiz Racing); guru membagikan satu tautan, murid bermain di situs dan mengirim nilai lewat WhatsApp, email, atau Google Spreadsheet (Apps Script). PRO Terbatas (PRO Gratis) membuka 4 game 2D di server dengan kuota coba, tanpa ruang kelas. Paket PRO berbayar membuka semua game termasuk game 3D Mystery Island 3D dan Kart Racing, serta ruang kelas dengan kode tanpa akun murid. Paket Khusus Game (Solo dan Class) belum dijual.
 - Paket PRO terintegrasi di Akun Rutusdev Edu (/akun/): satu akun untuk semua aplikasi yang dibeli, cadangan cloud, ruang kerja, dan pengumpul jawaban murid. Hadir (absensi kelas) hanya tersedia di paket PRO.
 - PRO Gratis: akun baru di /akun/ yang belum pernah berlangganan mendapat ruang kerja PRO terintegrasi (lima studio dan Hadir) tanpa bayar setelah disetujui admin, dengan batas: kuota 30 murid untuk seluruh akun (sekali pakai, murid yang dihapus tidak mengembalikan kuota), 1 kelas Hadir, 20 sesi presensi, 10 jurnal, dan 30 catatan kas per bulan, 60 kiriman jawaban murid per bulan, 2 cadangan cloud, dan penyimpanan 20 MB. PRO Guru mencakup semua aplikasi dengan maksimal 200 murid terdaftar dan 1 GB; PRO Sekolah 20 untuk 20 guru. Bila batas penuh, data lama tetap bisa dibuka dan diekspor, tetapi menambah data baru dikunci sampai guru membeli paket berbayar. Harga dan checkout ada di dasbor setelah masuk.
-- Harga: ${prices}. Paket dibeli untuk 3, 6, atau 12 bulan; harga 12 bulan lebih hemat seperti tertera.
+- Harga: ${prices}. Paket dibeli untuk 3, 6, atau 12 bulan; harga 12 bulan dihitung dari harga bulanan, dan potongan pembayaran tahunan berlaku seperti tertera.
 - Cara bayar: masuk ke /akun/, pilih paket di dasbor, masukkan ke keranjang, checkout, transfer Bank Mandiri ke rekening admin Rutusdev Edu sesuai nominal tagihan, lalu tekan "Saya sudah transfer". Akses sementara 7 hari langsung terbuka sampai admin memverifikasi.
 - Panduan belajar di /learn/, artikel di /articles/, donasi sukarela di /donasi/.`;
 

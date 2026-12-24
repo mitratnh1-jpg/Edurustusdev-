@@ -15,14 +15,14 @@ insert into hasil select 'awal tanpa paket', public.edu_me() -> 'entitlement' ->
 insert into hasil select 'harga semester studio 234000', (select (p ->> 'semester_price')::int = 234000 from jsonb_array_elements(public.edu_me() -> 'plans') p where p ->> 'code' = 'studio');
 select public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'complete', 'period', 'year')), 'edu-key-00000000001') as o1 \gset
 select :'o1'::jsonb ->> 'order_id' as oid, (:'o1'::jsonb ->> 'total_amount')::int as tot \gset
-insert into hasil select 'kode unik 500-999', (:'o1'::jsonb ->> 'unique_code')::int between 500 and 999 and :tot = 690000 + (:'o1'::jsonb ->> 'unique_code')::int;
+insert into hasil select 'kode unik 500-999', (:'o1'::jsonb ->> 'unique_code')::int between 500 and 999 and :tot = 759000 + (:'o1'::jsonb ->> 'unique_code')::int;
 insert into hasil select 'idempoten', (x ->> 'order_id') = :'oid' and x ->> 'replayed' = 'true' from public.edu_checkout(jsonb_build_array(jsonb_build_object('plan', 'studio', 'period', 'semester')), 'edu-key-00000000001') x;
-insert into public.classes (user_id, nama_kelas) values ('00000000-0000-0000-0000-0000000000e1', 'K1'), ('00000000-0000-0000-0000-0000000000e1', 'K2');
+insert into public.classes (user_id, nama_kelas) values ('00000000-0000-0000-0000-0000000000e1', 'K1');
 do $$ begin
   begin
     insert into public.classes (user_id, nama_kelas) values ('00000000-0000-0000-0000-0000000000e1', 'K3');
-    insert into hasil values ('kelas ke-3 gratis ditolak', false);
-  exception when others then insert into hasil values ('kelas ke-3 gratis ditolak', sqlerrm like 'Versi Free Hadir maksimal 2 kelas%');
+    insert into hasil values ('kelas ke-2 tanpa paket ditolak', false);
+  exception when others then insert into hasil values ('kelas ke-2 tanpa paket ditolak', sqlerrm like 'Batas PRO Gratis 1 kelas%');
   end;
 end $$;
 insert into hasil select 'kirim konfirmasi', public.edu_order_submit(:'oid', 'Guru A', (now() at time zone 'Asia/Jakarta')::date) ->> 'status' = 'submitted';

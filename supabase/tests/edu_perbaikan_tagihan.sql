@@ -6,6 +6,7 @@ grant execute on function public.edu_order_create(text, text, uuid, text, text) 
 grant truncate, references, trigger on all tables in schema public to authenticated, anon;
 \ir ../migrations/20270105000000_edu_perbaikan_tagihan.sql
 \ir ../migrations/20270105000000_edu_perbaikan_tagihan.sql
+\ir ../migrations/20270106000000_edu_blokir_diskon_tahun.sql
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'f1@x.id') on conflict do nothing;
 do $$ begin if to_regprocedure('public.edu_order_create(text, text, uuid, text, text)') is not null then raise exception 'fungsi pembelian lama masih ada'; end if; end $$;
 do $$ declare r record; begin
@@ -20,7 +21,7 @@ do $$ declare c jsonb; m jsonb; begin
   c := public.edu_checkout('[{"plan":"guru","period":"year"}]', 'uji-tagihan-0000000001');
   if jsonb_typeof(c -> 'items') is distinct from 'array' or jsonb_array_length(c -> 'items') <> 1 then raise exception 'tagihan tanpa daftar isi: %', c; end if;
   m := public.edu_me();
-  if jsonb_array_length(m -> 'orders' -> 0 -> 'items') <> 1 or (m -> 'orders' -> 0 -> 'items' -> 0 ->> 'amount')::int <> 249000 then raise exception 'isi tagihan di halaman akun salah: %', m -> 'orders'; end if;
+  if jsonb_array_length(m -> 'orders' -> 0 -> 'items') <> 1 or (m -> 'orders' -> 0 -> 'items' -> 0 ->> 'amount')::int <> 319000 then raise exception 'isi tagihan di halaman akun salah: %', m -> 'orders'; end if;
   if not exists (select 1 from jsonb_array_elements(m -> 'plans') p where p ->> 'code' = 'guru' and (p ->> 'students_cap')::int = 200) then raise exception 'batas murid PRO Guru tidak dikirim ke halaman harga'; end if;
   if not exists (select 1 from jsonb_array_elements(m -> 'plans') p where p ->> 'code' = 'hadir' and p -> 'students_cap' = 'null'::jsonb) then raise exception 'Lisensi Hadir seharusnya tanpa batas murid'; end if;
 end $$;

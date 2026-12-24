@@ -17,9 +17,12 @@ export function db(): SupabaseClient {
   return client;
 }
 
+export const BLOKIR = 'Akun dengan email ini diblokir admin dan tidak bisa dipakai masuk. Bila menurut Anda keliru, hubungi admin Rutusdev Edu.';
 export function friendly(msg: string): string {
   const m = (msg || '').toLowerCase();
   if (m.includes('captcha')) return 'Verifikasi keamanan gagal. Muat ulang verifikasi lalu coba lagi.';
+  if (m.includes('banned') || m.includes('diblokir')) return BLOKIR;
+  if (m.includes('database error saving new user')) return 'Email ini tidak bisa dipakai mendaftar. Hubungi admin Rutusdev Edu.';
   if (m.includes('invalid login')) return 'Email atau kata sandi salah.';
   if (m.includes('email not confirmed')) return 'Email belum dikonfirmasi. Buka tautan konfirmasi di kotak masuk Anda.';
   if (m.includes('already registered')) return 'Email sudah terdaftar. Silakan masuk.';
@@ -44,11 +47,6 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
     throw new Error(d?.detail || 'Permintaan gagal (' + r.status + ').');
   }
   return r;
-}
-export async function exportData(): Promise<void> {
-  const b = await (await api('export')).blob(), u = URL.createObjectURL(b), a = document.createElement('a');
-  a.href = u; a.download = 'rutusdev-edu-ekspor-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 export const daysLeft = (iso?: string | null) => iso ? Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5)) : Infinity;
 
@@ -93,17 +91,17 @@ export const APP_NAMES: Record<string, string> = {
 };
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null };
-export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; students_cap?: number | null };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; blocked?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null };
+export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; year_first_price?: number; year_discount_months?: number; year_discount_once?: boolean; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; students_cap?: number | null };
 export type Period = 'quarter' | 'semester' | 'year';
-export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; school_id: string | null; school_name: string | null };
+export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; discount?: number; school_id: string | null; school_name: string | null };
 export type Order = { order_id: string; reference: string; items: OrderItem[]; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; submitted_at: string | null; review_note: string | null; created_at: string; expires_at: string };
 export type School = { school_id: string; name: string; capacity: number; seats: { email: string; owner: boolean }[]; invites: string[] };
 export type Sadira = { status: 'active' | 'pending' | 'suspended' | 'admin' | 'none'; price: number };
-export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira; hadir_students?: number; trial?: Trial | null };
+export type Me = { email: string; entitlement: Ent; plans: Plan[]; orders: Order[]; schools: School[]; memberships: string[]; sadira?: Sadira; hadir_students?: number; trial?: Trial | null; year_discount_months?: number };
 export type TrialCaps = { classes: number; attendance_sessions: number; journals: number; finances: number };
 export type Trial = TrialCaps & { students_used: number; students_cap: number; caps: TrialCaps };
-export const rapikanMe = (m: Me): Me => ({ ...m, orders: (m.orders || []).map(o => ({ ...o, items: o.items || [] })) });
+export const rapikanMe = (m: Me): Me => ({ ...m, plans: (m.plans || []).map(p => m.year_discount_months === undefined ? p : { ...p, year_first_price: p.year_price - p.monthly_price * m.year_discount_months }), orders: (m.orders || []).map(o => ({ ...o, items: o.items || [] })) });
 export const batasMurid = (p: Pick<Plan, 'features' | 'students_cap' | 'seats'>): string => {
   if (!p.features.includes('hadir')) return '';
   if (p.students_cap === null) return 'Kelas dan murid tanpa batas';
@@ -164,9 +162,16 @@ export function setCart(items: CartItem[]) {
   window.dispatchEvent(new Event('edu-cart'));
 }
 export const PERIODS: { id: Period; label: string; mult: number; months: number }[] = [
-  { id: 'quarter', label: '3 bulan', mult: 3, months: 3 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan (hemat)', mult: 10, months: 12 },
+  { id: 'quarter', label: '3 bulan', mult: 3, months: 3 }, { id: 'semester', label: '6 bulan', mult: 6, months: 6 }, { id: 'year', label: '12 bulan', mult: 12, months: 12 },
 ];
-export const priceOf = (p: Plan, per: Period) => (per === 'year' ? p.year_price : per === 'semester' ? p.semester_price : per === 'quarter' ? p.quarter_price : 0) || p.monthly_price * (PERIODS.find(x => x.id === per)?.mult || 1);
+export const priceOf = (p: Plan, per: Period) => (per === 'year' ? p.year_first_price || p.year_price : per === 'semester' ? p.semester_price : per === 'quarter' ? p.quarter_price : 0) || p.monthly_price * (PERIODS.find(x => x.id === per)?.mult || 1);
+export const potonganTahun = (p: Plan, per: Period) => per === 'year' && p.year_first_price ? Math.max(0, p.year_price - p.year_first_price) : 0;
+export const ketTahunan = (plans: Plan[], me?: Me | null): string => {
+  const n = plans[0]?.year_discount_months || 0, sekali = plans[0]?.year_discount_once;
+  if (!n) return 'Harga 12 bulan sama dengan 12 kali harga bulanan.';
+  if (me && !me.year_discount_months) return 'Harga 12 bulan sama dengan 12 kali harga bulanan. Potongan pembayaran tahunan untuk akun ini sudah dipakai.';
+  return `Pembayaran 12 bulan dipotong ${n} kali harga bulanan${sekali ? ', berlaku satu kali untuk setiap akun' : ''}.`;
+};
 export function saving(plans: Plan[], cart: CartItem[]): { bundle: Plan; apps: Plan[]; diff: number } | null {
   const inCart = cart.map(i => plans.find(x => x.code === i.plan)).filter((x): x is Plan => !!x);
   if (inCart.some(x => x.kind === 'bundle')) return null;
@@ -217,5 +222,7 @@ export type Catalog = { plans: Plan[]; sadira_price: number };
 export async function catalog(): Promise<Catalog> {
   const r = await fetch('/api/edu/plans');
   if (!r.ok) throw new Error('Daftar paket belum bisa dimuat. Coba lagi.');
-  return r.json();
+  const d = await r.json();
+  if (!Array.isArray(d?.plans)) throw new Error('Daftar paket belum bisa dimuat. Coba lagi.');
+  return d;
 }

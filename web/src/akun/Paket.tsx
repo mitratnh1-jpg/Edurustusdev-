@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { batasMurid, PERIODS, rp, rpc, tgl, type Cloud, type Me, type Order } from './lib';
+import { batasMurid, ketTahunan, PERIODS, rp, rpc, tgl, type Cloud, type Me, type Order } from './lib';
 import { Pay, STATUS } from './Bayar';
 import { Catalog } from './Cart';
 import Sadira from './Sadira';
@@ -40,7 +40,7 @@ export default function Paket({ me, reload, pick, onPaid }: { me: Me; cloud: Clo
 
       <section aria-labelledby="pilih" className="space-y-3">
         <h2 id="pilih" className="text-lg font-semibold">{e.status === 'none' || e.trial ? 'Pilih paket berbayar' : 'Tambah, perpanjang, atau ganti paket'}</h2>
-        <p className="text-sm text-neutral-700">Masukkan paket ke keranjang, pilih periode 3, 6, atau 12 bulan (12 bulan lebih hemat), lalu checkout dan bayar sekali lewat transfer bank. Perpanjangan menambah masa aktif dari tanggal berakhir paket yang sama.</p>
+        <p className="text-sm text-neutral-700">Masukkan paket ke keranjang, pilih periode 3, 6, atau 12 bulan, lalu checkout dan bayar sekali lewat transfer bank. {ketTahunan(me.plans, me)} Perpanjangan menambah masa aktif dari tanggal berakhir paket yang sama.</p>
         <Catalog plans={me.plans} pick={pick} ent={e} sadiraLabel="Ke bagian SADIRA PRO" sadiraPrice={me.sadira?.price} onSadira={() => document.getElementById('sadira')?.scrollIntoView({ behavior: 'smooth' })} />
       </section>
 

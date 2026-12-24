@@ -12,7 +12,7 @@ Acuan: *Rancangan Arsitektur Integrasi Rutusdev Edu × Supabase* (PDF).
   - Tabel Hadir ada di skema `public` dan dilindungi RLS per guru.
   - Fungsi dan nama tabel kedua produk tidak bertabrakan.
 - Paket Edu PRO, tagihan, dan hak akses ada di skema `edu` pada proyek yang sama (lihat `docs/EDU-PRO.md`), jadi tidak perlu sinkronisasi hak akses.
-  - **Hadir gratis untuk 2 kelas.** Trigger `hadir_class_limit` pada `public.classes` menolak kelas ke-3 bila guru tidak punya fitur `hadir`, dengan pesan "Hadir gratis maksimal 2 kelas…".
+  - **Tanpa paket aktif** (belum berlangganan, pengajuan atau pembayaran ditolak, atau paket sudah berakhir) Hadir memakai batas **PRO Gratis**: kelas, murid, sesi presensi, jurnal, dan kas dihitung dengan aturan yang sama (`edu.batas_gratis`). Data lama tetap bisa dibuka dan diubah. Paket aktif yang tidak mencakup Hadir dan masa tenggang tetap maksimal 2 kelas (trigger `hadir_class_limit`).
   - Paket ketengan Hadir (Rp50.000/bulan), PRO Guru Complete, PRO Sekolah 10, dan PRO Sekolah 30 membuka kelas tanpa batas. Pengguna berbayar membuka Hadir di ruang kerja `/akun/#app/hadir`. Kelas yang sudah ada tidak dihapus saat paket berakhir.
 - SSO lintas produk ditunda. Login cukup memakai sesi database cloud yang sama.
 

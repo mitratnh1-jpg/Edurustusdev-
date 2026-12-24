@@ -3,6 +3,7 @@ import { api, errMsg, type Row } from './api';
 import { useLoad } from './util';
 import { SkelTable } from './Skel';
 import { Icon } from './icons';
+import { blokir, CentangBlokir } from './Blokir';
 
 const trial = (action: string, args: Row) => api('edu/trial', { method: 'POST', json: { action, args } });
 
@@ -70,14 +71,14 @@ type Wait = { user_id: string; email: string; name: string; created_at: string; 
 
 function Pending({ onDone }: { onDone: (m: string) => void }) {
   const d = useLoad<{ users: Wait[] }>(() => trial('pending', {}), []);
-  const [rej, setRej] = useState(''), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [curang, setCurang] = useState(false), [rej, setRej] = useState(''), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const list = d.data?.users || [];
   const act = async (kind: 'approve' | 'reject', w: Wait) => {
     setErr('');
     if (kind === 'reject' && why.trim().length < 5) { setErr('Isi alasan penolakan minimal 5 karakter.'); return; }
-    if (kind === 'reject' && !confirm(`Tolak PRO Gratis untuk ${w.email}? Akun tetap bisa membeli paket berbayar.`)) return;
+    if (kind === 'reject' && !confirm(curang ? `Tolak dan blokir ${w.email}? Email ini tidak bisa masuk atau mendaftar lagi sampai blokirnya dibuka admin.` : `Tolak PRO Gratis untuk ${w.email}? Akun masih bisa masuk dan membeli paket berbayar.`)) return;
     setBusy(true);
-    try { await trial(kind, { user_id: w.user_id, reason: why.trim() }); setRej(''); setWhy(''); d.reload(); onDone(kind === 'approve' ? `PRO Gratis ${w.email} disetujui.` : `PRO Gratis ${w.email} ditolak.`); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    try { await trial(kind, { user_id: w.user_id, reason: why.trim() }); const pesan = kind === 'reject' && curang ? await blokir({ user_id: w.user_id }, why.trim()) : ''; setRej(''); setCurang(false); setWhy(''); d.reload(); onDone(pesan || (kind === 'approve' ? `PRO Gratis ${w.email} disetujui.` : `PRO Gratis ${w.email} ditolak.`)); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   };
   if (d.err) return <p className="err" role="alert">{d.err}</p>;
   if (!d.data) return <SkelTable cols={3} rows={2} />;
@@ -85,10 +86,11 @@ function Pending({ onDone }: { onDone: (m: string) => void }) {
     <h4>Menunggu persetujuan ({list.length.toLocaleString('id-ID')}{list.length >= 100 ? '+' : ''})</h4>
     {!list.length ? <p className="dim">Tidak ada pendaftar yang menunggu.</p> : <div className="tbl"><table><thead><tr><th>Akun</th><th>Daftar</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
       {list.map(w => <tr key={w.user_id}><td><b>{w.email}</b>{w.name && <span className="dim"> · {w.name}</span>}</td><td className="mono">{new Date(w.created_at).toLocaleDateString('id-ID')}</td>
-        <td><div className="acts"><button type="button" className="btn pri" disabled={busy} onClick={() => void act('approve', w)}>Setujui</button><button type="button" className="btn danger" disabled={busy} onClick={() => { setRej(rej === w.user_id ? '' : w.user_id); setWhy(''); setErr(''); }}>Tolak</button></div>
+        <td><div className="acts"><button type="button" className="btn pri" disabled={busy} onClick={() => void act('approve', w)}>Setujui</button><button type="button" className="btn danger" disabled={busy} onClick={() => { setRej(rej === w.user_id ? '' : w.user_id); setWhy(''); setCurang(false); setErr(''); }}>Tolak</button></div>
           {rej === w.user_id && <form className="form" onSubmit={e => { e.preventDefault(); void act('reject', w); }}>
             <div className="fld wide"><label htmlFor={'rj-' + w.user_id}>Alasan penolakan (wajib, tercatat di audit)</label><input id={'rj-' + w.user_id} maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /></div>
-            <div className="foot"><button className="btn danger" disabled={busy}>Tolak PRO Gratis</button></div>
+            <CentangBlokir id={'cb-' + w.user_id} nilai={curang} ubah={setCurang} />
+            <div className="foot"><button className="btn danger" disabled={busy}>{curang ? 'Tolak dan blokir' : 'Tolak PRO Gratis'}</button></div>
           </form>}</td></tr>)}
     </tbody></table></div>}
     {err && <p className="err" role="alert">{err}</p>}

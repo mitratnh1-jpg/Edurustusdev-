@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { api, appByPath, APPS, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, exportData, friendly, getCart, isPro, rapikanMe, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
+import TombolEkspor from './Ekspor';
+import { api, appByPath, APPS, BLOKIR, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, friendly, getCart, isPro, rapikanMe, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
 import { Frame, MenuAkun, Ruang, type MenuNav } from './Ruang';
@@ -63,6 +64,7 @@ export default function App() {
   const [back, setBack] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(false);
+  const [tutup, setTutup] = useState('');
   const cart = useCart();
   const urlErr = new URLSearchParams(window.location.search).get('error_description') || new URLSearchParams(window.location.hash.slice(1)).get('error_description') || '';
 
@@ -83,6 +85,7 @@ export default function App() {
     setErr('');
     try {
       const [m, c] = await Promise.all([rpc<Me>('edu_me'), api('me' + (fresh ? '?fresh=1' : '')).then(r => r.json() as Promise<Cloud>).catch(() => null)]);
+      if (m.entitlement?.blocked) { setTutup(BLOKIR); clearHint(); await db().auth.signOut({ scope: 'local' }).catch(() => undefined); return; }
       setMe(rapikanMe(m)); setCloud(c); saveHint(m.entitlement);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   }, []);
@@ -116,7 +119,7 @@ export default function App() {
   if (gone) return <Suspense fallback={null}><AkunTerhapus /></Suspense>;
   if (!configured) return <main className="max-w-xl mx-auto p-6"><h1 className="text-2xl font-semibold">Akun Rutusdev Edu</h1><p className="mt-3 text-neutral-700">Layanan akun belum dihubungkan. Coba lagi nanti.</p></main>;
   if (session === undefined || leaving) return <main className="max-w-5xl mx-auto p-6" aria-busy="true"><Skeleton /></main>;
-  if (!session) return <Hub flow={flow} notice={urlErr ? friendly(urlErr) : undefined} info={route === 'hapus-akun' ? 'Masuk dengan akun yang ingin dihapus. Jendela Hapus akun terbuka setelah masuk.' : undefined} />;
+  if (!session) return <Hub flow={flow} notice={tutup || (urlErr ? friendly(urlErr) : undefined)} info={route === 'hapus-akun' ? 'Masuk dengan akun yang ingin dihapus. Jendela Hapus akun terbuka setelah masuk.' : undefined} />;
 
   const e = me?.entitlement, pro = isPro(e);
   const menuPages = TABS.filter(t => t.id === 'pengumpul' || t.id === 'cadangan' || t.id === 'berkas');
@@ -158,7 +161,7 @@ export default function App() {
         <p>{app ? appHero : heroTxt}</p>
       </section>
 
-      {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">PRO Gratis tidak tersedia untuk akun ini. {app ? APP_NOTE : 'Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket & tagihan.'}</p>}
+      {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Pengajuan PRO Gratis akun ini ditolak admin. Hadir hanya bisa dipakai dengan batas PRO Gratis, tanpa penyimpanan cloud. {app ? APP_NOTE : 'Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket & tagihan.'}</p>}
       {me && <Kuota me={me} cloud={cloud} toPaket={app ? undefined : () => go('paket')} ringkas={app || tab !== 'ruang'} />}
 
       {back && !pro && !app && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{SERVICES[back]} versi PRO dibuka di Hadir Guru setelah paketnya dibayar. <a className="underline font-semibold" href={back} onClick={() => setBack('')}>Pakai {SERVICES[back]} versi Free</a></p>}
@@ -166,7 +169,7 @@ export default function App() {
         <div role="alert" className={`mt-4 rounded-lg border px-3 py-2 text-sm ${left <= 7 ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           <p>Data cloud akun ini (cadangan, berkas, dan pengumpul hasil) dihapus otomatis pada <b>{tgl(e.delete_at)}</b>, {left} hari lagi. Unduh ekspor data{app ? `. ${APP_NOTE}` : ' atau perpanjang paket agar data tetap tersimpan.'}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" onClick={() => exportData().catch(x => setErr(x instanceof Error ? x.message : String(x)))}>Unduh ekspor data</button>
+            <TombolEkspor />
             <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('cadangan')}>Lihat cadangan</button>
             {!app && <button type="button" className="rt-btn rt-btn-sm" onClick={() => go('paket')}>Perpanjang paket</button>}
           </div>
