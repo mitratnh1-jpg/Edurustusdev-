@@ -413,9 +413,9 @@ export async function handleEdu(req: Request, env: Env, ctx: ExecutionContext, p
     if (m === 'GET' && seg[2] === 'results') {
       const par = new URL(req.url).searchParams, ref = clip(par.get('ref'), 100), saring = par.get('semua') === '1' ? "status <> 'void'" : "status NOT IN ('issued', 'void')";
       const r = await (ref
-        ? env.DB.prepare(`SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND ${saring} ORDER BY created_at DESC LIMIT 3000`).bind(id, ref)
-        : env.DB.prepare(`SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at FROM edu_attempts WHERE collector = ? AND ${saring} ORDER BY created_at DESC LIMIT 3000`).bind(id)).all<Row>();
-      return json({ results: (r.results || []).map(x => ({ ...x, result: x.result ? JSON.parse(x.result) : null })) });
+        ? env.DB.prepare(`SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at, name_key, token_hash FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND ${saring} ORDER BY created_at DESC LIMIT 3000`).bind(id, ref)
+        : env.DB.prepare(`SELECT id, kind, quiz_id, version, title, name, cls, num, status, result, created_at, name_key, token_hash FROM edu_attempts WHERE collector = ? AND ${saring} ORDER BY created_at DESC LIMIT 3000`).bind(id)).all<Row>();
+      return json({ results: tandaiKembar(r.results || []).map(x => ({ ...x, result: x.result ? JSON.parse(x.result) : null })) });
     }
     if (m === 'POST' && seg[2] === 'ulang') {
       const d = await readJson(req, 500), at = s(d?.id, 100);
@@ -492,6 +492,20 @@ function cleanAnswers(raw: unknown, keyList: KeyItem[]): Record<string, string[]
   return out;
 }
 
+const MAKS_SENAMA = 3;
+const sidikPerangkat = async (v: unknown): Promise<string> => typeof v === 'string' && /^[a-z0-9]{24,64}$/.test(v) ? sha256('perangkat|' + v) : '';
+export function tandaiKembar(rows: Row[]): Row[] {
+  const grup = new Map<string, { n: number; alat: Set<string> }>(), kunci = (x: Row) => [x.kind, x.quiz_id, x.name_key].join('\u0000'), selesai = (x: Row) => x.status !== 'issued' && x.status !== 'void';
+  for (const x of rows) if (selesai(x)) {
+    const g = grup.get(kunci(x)) || { n: 0, alat: new Set<string>() };
+    g.n++; g.alat.add(x.kind === 'quiz' ? String(x.token_hash || '').split('.')[1] || '' : String(x.token_hash || '')); grup.set(kunci(x), g);
+  }
+  return rows.map(({ name_key: _n, token_hash: _t, ...x }) => {
+    const g = selesai(x) ? grup.get(kunci({ ...x, name_key: _n })) : undefined;
+    return g && (x.kind === 'quiz' ? g.alat.size > 1 : g.n > 1) ? { ...x, kembar: true } : x;
+  });
+}
+
 const nilaiSah = (v: unknown): number | null => { const n = v == null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(100, n)) * 100) / 100 : null; };
 const bulat = (v: unknown, maks: number): number => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(maks, n)) : 0; };
 
@@ -553,27 +567,37 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
   if (over) return qfail('busy', 'Server sedang sibuk. Coba lagi sebentar.');
   const uid = String(c.uid);
 
-  const sudah = async (kind: string, ref: string, nk: string) => {
-    const r = await env.DB.prepare("SELECT 1 AS ada FROM edu_attempts WHERE collector = ? AND kind = ? AND quiz_id = ? AND name_key = ? AND status <> 'void' LIMIT 1").bind(id, kind, ref, nk).first<Row>();
-    return r ? { score: null, correct: 0, wrong: 0, pending: 0, tercatat: true } : null;
+  const perangkat = await sidikPerangkat(d.kunci);
+  const TERCATAT = { score: null, correct: 0, wrong: 0, pending: 0, tercatat: true };
+  const senama = async (kind: string, ref: string, nk: string) => {
+    const r = (await env.DB.prepare("SELECT token_hash FROM edu_attempts WHERE collector = ? AND kind = ? AND quiz_id = ? AND name_key = ? AND status <> 'void' LIMIT ?").bind(id, kind, ref, nk, MAKS_SENAMA).all<Row>()).results || [];
+    return { ada: r.length > 0, penuh: r.length >= MAKS_SENAMA, sendiri: !!perangkat && r.some(x => x.token_hash === perangkat) };
+  };
+  const simpanKiriman = (kind: 'worksheet' | 'materi', x: { aid: string; ref: string; versi: number; judul: string; nk: string; nama: string; kelas: string; hasil: string }) => {
+    const now = Date.now();
+    return env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, token_hash, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) SELECT ?,?,?,?,?,?,?,?,?,?,'',?,?,'submitted',?,? WHERE (SELECT COUNT(*) FROM edu_attempts WHERE collector = ? AND kind = ? AND quiz_id = ? AND name_key = ? AND status <> 'void') < ?")
+        .bind(x.aid, id, kind, x.ref, x.versi, x.judul, perangkat || null, x.nk, x.nama, x.kelas, now, now, x.hasil, nowIso(), id, kind, x.ref, x.nk, MAKS_SENAMA),
+      ...bump(env, uid),
+    ]);
   };
   if (d.format === 'rutus-worksheet-check') {
     if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
     const name = s(d.student?.name, 80).trim(), cls = s(d.student?.['class'], 40).trim();
     if (!name) return qfail('invalid', 'Nama belum diisi.');
-    const got = await sudah('worksheet', s(d.worksheet?.id || 'lembar', 80), norm(name) + '|' + norm(cls));
-    if (got) return qok({ already: true, result: got });
+    const got = await senama('worksheet', s(d.worksheet?.id || 'lembar', 80), norm(name) + '|' + norm(cls));
+    if (got.ada && (!perangkat || got.sendiri || got.penuh)) return qok({ already: true, result: TERCATAT });
     const why = await ownerOk(env, uid, 'worksheet-studio'); if (why) return qfail('inactive', why);
-    return qok({ already: false });
+    return qok({ already: false, ada: got.ada });
   }
   if (d.format === 'rutus-materi-check') {
     if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
     const name = s(d.nama, 80).trim(), cls = s(d.kelas, 40).trim();
     if (!name) return qfail('invalid', 'Nama belum diisi.');
-    const got = await sudah('materi', s(d.ref, 80) || 'materi', norm(name) + '|' + norm(cls));
-    if (got) return qok({ already: true, result: got });
+    const got = await senama('materi', s(d.ref, 80) || 'materi', norm(name) + '|' + norm(cls));
+    if (got.ada && (!perangkat || got.sendiri || got.penuh)) return qok({ already: true, result: TERCATAT });
     const why = await ownerOk(env, uid, d.app === 'learning-media-studio' ? 'learning-media-studio' : 'lesson-planner'); if (why) return qfail('inactive', why);
-    return qok({ already: false });
+    return qok({ already: false, ada: got.ada });
   }
   if (d.format === 'rutus-worksheet-submit') {
     if (!c.active) return qfail('disabled', 'Pengumpulan hasil dinonaktifkan oleh guru.');
@@ -581,16 +605,12 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const aid = 'ws-' + (await sha256(id + '|' + s(d.attempt, 200))).slice(0, 32);
     if (await env.DB.prepare('SELECT 1 FROM edu_attempts WHERE id = ?').bind(aid).first()) return qok({ duplicate: true });
     const why = await ownerOk(env, uid, 'worksheet-studio', 1.1); if (why) return qfail('inactive', why);
-    const r = d.result as Row, name = s(d.student.name, 80).trim(), cls = s(d.student['class'], 40).trim(), now = Date.now();
-    const prev = await sudah('worksheet', s(d.worksheet.id || 'lembar', 80), norm(name) + '|' + norm(cls));
-    if (prev) return qok({ duplicate: true, already: true, result: prev });
+    const r = d.result as Row, name = s(d.student.name, 80).trim(), cls = s(d.student['class'], 40).trim(), ref = s(d.worksheet.id || 'lembar', 80), nk = norm(name) + '|' + norm(cls);
+    const prev = await senama('worksheet', ref, nk);
+    if (prev.sendiri || prev.penuh) return qok({ duplicate: true, already: true, result: TERCATAT });
     const result = { score: nilaiSah(r.score), correct: bulat(r.correct, 500), wrong: bulat(r.wrong, 500), pending: bulat(r.pending, 500), answered: bulat(r.answered, 500) + '/' + bulat(r.questions, 500), duration_seconds: bulat(d.duration_sec, 30 * 86400), finished_at: s(d.finished_at, 40), warnings: bulat(d.guard?.violations, 9999), rows: (d.rows as Row[]).slice(0, 200).map(x => ({ n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 5000), g: s(x?.g, 40) })) };
-    await env.DB.batch([
-      env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'worksheet',?,?,?,?,?,?,'',?,?,'submitted',?,?)")
-        .bind(aid, id, s(d.worksheet.id || 'lembar', 80), Math.max(1, bulat(d.worksheet.version, 1e6)), s(d.worksheet.title, 120), norm(name) + '|' + norm(cls), name || 'Tanpa nama', cls, now, now, fitResult(result), nowIso()),
-      ...bump(env, uid),
-    ]);
-    return qok({});
+    await simpanKiriman('worksheet', { aid, ref, versi: Math.max(1, bulat(d.worksheet.version, 1e6)), judul: s(d.worksheet.title, 120), nk, nama: name || 'Tanpa nama', kelas: cls, hasil: fitResult(result) });
+    return qok({ kembar: prev.ada });
   }
 
   if (d.format === 'rutus-materi-submit') {
@@ -600,21 +620,17 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const app = d.app === 'learning-media-studio' ? 'learning-media-studio' : 'lesson-planner';
     const aid = 'mt-' + (await sha256(id + '|' + raw)).slice(0, 32);
     if (await env.DB.prepare('SELECT 1 FROM edu_attempts WHERE id = ?').bind(aid).first()) return qok({ duplicate: true });
-    const prev = await sudah('materi', s(d.ref, 80) || 'materi', norm(name) + '|' + norm(cls));
-    if (prev) return qok({ duplicate: true, already: true, result: prev });
+    const ref = s(d.ref, 80) || 'materi', nk = norm(name) + '|' + norm(cls), prev = await senama('materi', ref, nk);
+    if (prev.sendiri || prev.penuh) return qok({ duplicate: true, already: true, result: TERCATAT });
     const why = await ownerOk(env, uid, app, 1.1); if (why) return qfail('inactive', why);
     const list = (v: unknown, n: number) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : []).map(x => s(x, 400)).filter(x => x.trim()).slice(0, n);
-    const pg = bulat(d.soal, 500), bn = Math.min(pg, bulat(d.benar, 500)), ur = list(d.uraian, 50), rf = list(d.refleksi, 20), now = Date.now();
+    const pg = bulat(d.soal, 500), bn = Math.min(pg, bulat(d.benar, 500)), ur = list(d.uraian, 50), rf = list(d.refleksi, 20);
     const JENIS: Record<string, string> = { u: 'Perlu dicek guru', r: 'Refleksi', k: 'Interaksi Kelas' };
     const baris = Array.isArray(d.baris) ? (d.baris as Row[]).slice(0, 150).map(x => ({ j: s(x?.j, 1), n: s(x?.n, 10), q: s(x?.q, 300), a: s(x?.a, 2000) })).filter(x => JENIS[x.j] && x.q.trim()) : null;
     const rows = baris ? baris.map(x => ({ n: x.n, q: x.q, a: x.a, g: JENIS[x.j] })) : [...ur.map(x => ({ n: '', q: 'Uraian', a: x, g: 'Perlu dicek guru' })), ...rf.map(x => ({ n: '', q: 'Refleksi', a: x, g: '' }))];
     const result = { score: nilaiSah(d.nilai), correct: bn, wrong: pg - bn, pending: baris ? baris.filter(x => x.j === 'u').length : ur.length, answered: s(bn + '/' + pg, 20), duration_seconds: 0, rows };
-    await env.DB.batch([
-      env.DB.prepare("INSERT OR IGNORE INTO edu_attempts (id, collector, kind, quiz_id, version, title, name_key, name, cls, num, started_ms, expires_ms, status, result, created_at) VALUES (?,?,'materi',?,1,?,?,?,?,'',?,?,'submitted',?,?)")
-        .bind(aid, id, s(d.ref, 80) || 'materi', s(d.materi, 120) || 'Materi', norm(name) + '|' + norm(cls), name, cls, now, now, fitResult(result), nowIso()),
-      ...bump(env, uid),
-    ]);
-    return qok({});
+    await simpanKiriman('materi', { aid, ref, versi: 1, judul: s(d.materi, 120) || 'Materi', nk, nama: name, kelas: cls, hasil: fitResult(result) });
+    return qok({ kembar: prev.ada });
   }
 
   const a = d.action;
@@ -649,14 +665,20 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     if (env.RATE_LIMITER_COLLECT_ALL && !(await env.RATE_LIMITER_COLLECT_ALL.limit({ key: 'qall:' + id })).success) return qfail('busy', 'Terlalu banyak murid memulai bersamaan. Coba lagi sebentar.');
     const why = await ownerOk(env, uid, 'quiz-studio', 1, true); if (why) return qfail('inactive', why);
     const nameKey = norm(name) + '|' + norm(kls), limit = Number(settings.attempt_limit) || 0, now = Date.now();
+    let maks = limit, ulang = false;
     if (limit > 0) {
-      const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void' AND (status <> 'issued' OR version = ?)").bind(id, qid, nameKey, ver).first<Row>();
-      if (Number(u?.n) >= limit) return qfail('attempt_limit', 'Batas percobaan untuk nama dan kelas ini sudah tercapai.');
+      const u = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN substr(token_hash, 66, 64) = ? THEN 1 ELSE 0 END) AS sendiri FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void' AND (status <> 'issued' OR version = ?)").bind(perangkat || '-', id, qid, nameKey, ver).first<Row>();
+      const n = Number(u?.n) || 0;
+      if (n >= limit) {
+        if (!perangkat || Number(u?.sendiri) >= limit || n >= limit + MAKS_SENAMA - 1) return qfail('attempt_limit', 'Batas percobaan untuk nama dan kelas ini sudah tercapai.');
+        if (!d.lanjut) return qfail('nama_terpakai', 'Nama dan kelas ini sudah dipakai di perangkat lain. Bila kamu sudah pernah mengerjakan, jangan mulai lagi. Bila belum, kamu boleh mulai dan gurumu akan memeriksa kedua pengerjaan.');
+        maks = limit + MAKS_SENAMA - 1; ulang = true;
+      }
     }
     const dur = Number(settings.duration_seconds) || 0, expires = now + (dur ? dur * 1000 : 6 * 3600_000) + 600_000;
     const aid = 'att-' + now.toString(36) + '-' + rid(8), token = rid(48);
     const catat = await env.DB.prepare("INSERT INTO edu_attempts (id, collector, kind, quiz_id, version, title, token_hash, name_key, name, cls, num, started_ms, expires_ms, status, created_at) SELECT ?,?,'quiz',?,?,?,?,?,?,?,?,?,?,'issued',? WHERE ? = 0 OR (SELECT COUNT(*) FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status <> 'void' AND (status <> 'issued' OR version = ?)) < ?")
-      .bind(aid, id, qid, ver, String(cfg.title), await sha256(token), nameKey, name, kls, s(d.student_number, 8), now, expires, nowIso(), limit, id, qid, nameKey, ver, limit).run();
+      .bind(aid, id, qid, ver, String(cfg.title), await sha256(token) + (perangkat ? '.' + perangkat + (ulang ? '.u' : '') : ''), nameKey, name, kls, s(d.student_number, 8), now, expires, nowIso(), limit, id, qid, nameKey, ver, maks).run();
     if (!catat.meta.changes) return qfail('attempt_limit', 'Batas percobaan untuk nama dan kelas ini sudah tercapai.');
     return qok({ attempt_id: aid, token, started_at_ms: now, now_ms: now, deadline_ms: dur ? now + dur * 1000 : 0, version: QUIZ_VERSION });
   }
@@ -665,11 +687,12 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     if (!ID_RE.test(aid) || token.length < 32 || token.length > 128) return qfail('invalid', 'Data pengiriman tidak valid.');
     const row = await env.DB.prepare('SELECT * FROM edu_attempts WHERE id = ? AND collector = ?').bind(aid, id).first<Row>();
     if (!row) { await noteMiss(env, req); return qfail('invalid', 'Sesi pengerjaan tidak ditemukan.'); }
-    if (!eq(String(row.token_hash), await sha256(token)) || row.quiz_id !== qid || Number(row.version) !== ver) { await noteMiss(env, req); return qfail('invalid', 'Token pengerjaan tidak cocok.'); }
+    const [sidikToken, alat = '', tanda = ''] = String(row.token_hash).split('.');
+    if (!eq(sidikToken, await sha256(token)) || row.quiz_id !== qid || Number(row.version) !== ver) { await noteMiss(env, req); return qfail('invalid', 'Token pengerjaan tidak cocok.'); }
     if (row.status !== 'issued') { const pr = JSON.parse(row.result || '{}'); delete pr.answers; delete pr.events; return qok({ duplicate: true, result: pr }); }
     const batas = Number(settings.attempt_limit) || 0;
     if (batas > 0 && !cfg.active) {
-      const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status NOT IN ('void', 'issued')").bind(id, qid, String(row.name_key)).first<Row>();
+      const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM edu_attempts WHERE collector = ? AND quiz_id = ? AND name_key = ? AND status NOT IN ('void', 'issued') AND (? = '' OR substr(token_hash, 66, 64) = ?)").bind(id, qid, String(row.name_key), alat, alat).first<Row>();
       if (Number(u?.n) >= batas) return qfail('attempt_limit', 'Kuis versi baru sudah dikumpulkan atas nama ini, jadi jawaban versi lama tidak dicatat lagi.');
     }
     const now = Date.now(); if (now > Number(row.expires_ms)) return qfail('expired', 'Waktu pengiriman sudah lewat. Hubungi guru untuk pengumpulan manual.');
@@ -684,7 +707,7 @@ export async function collector(req: Request, env: Env, id: string): Promise<Res
     const upd = await env.DB.prepare("UPDATE edu_attempts SET status = ?, result = ? WHERE id = ? AND status = 'issued'").bind(status, fitResult(result), aid).run();
     if (upd.meta.changes) await env.DB.batch(bump(env, uid));
     const out: Row = { ...result }; delete out.answers; delete out.events; delete out.active_seconds; delete out.warnings;
-    if (settings.show_explanation) out.review = g.review;
+    if (settings.show_explanation && tanda !== 'u') out.review = g.review;
     return qok({ result: out });
   }
   return qfail('invalid', 'Aksi tidak dikenal.');
