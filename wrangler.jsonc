@@ -19,8 +19,8 @@
   // Buat: npx wrangler d1 create rutusdev-edu → salin database_id → npm run d1:migrate
   "d1_databases": [{ "binding": "DB", "database_name": "rutusdev-edu", "database_id": "819aa97b-4d5c-48d0-b62f-c549ae92c63c", "migrations_dir": "migrations" }],
   "ai": { "binding": "AI" },
-  "durable_objects": { "bindings": [{ "name": "NOTIF_HUB", "class_name": "NotifHub" }, { "name": "LIVE_ROOM", "class_name": "LiveRoom" }] },
-  "migrations": [{ "tag": "v1-notif-hub", "new_sqlite_classes": ["NotifHub"] }, { "tag": "v2-live-room", "new_sqlite_classes": ["LiveRoom"] }],
+  "durable_objects": { "bindings": [{ "name": "NOTIF_HUB", "class_name": "NotifHub" }, { "name": "LIVE_ROOM", "class_name": "LiveRoom" }, { "name": "EKSPEDISI_ROOM", "class_name": "EkspedisiRoom" }] },
+  "migrations": [{ "tag": "v1-notif-hub", "new_sqlite_classes": ["NotifHub"] }, { "tag": "v2-live-room", "new_sqlite_classes": ["LiveRoom"] }, { "tag": "v3-ekspedisi-room", "new_sqlite_classes": ["EkspedisiRoom"] }],
   "ratelimits": [
     { "name": "RATE_LIMITER_PUBLIC", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
     { "name": "RATE_LIMITER_ADMIN", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
@@ -31,8 +31,6 @@
     { "name": "RATE_LIMITER_BOT", "namespace_id": "2007", "simple": { "limit": 6, "period": 60 } },
     { "name": "RATE_LIMITER_COLLECT_ALL", "namespace_id": "2008", "simple": { "limit": 3000, "period": 60 } },
     { "name": "RATE_LIMITER_PULSE", "namespace_id": "2009", "simple": { "limit": 300, "period": 60 } },
-    { "name": "RATE_LIMITER_GAME_TOKEN", "namespace_id": "2010", "simple": { "limit": 60, "period": 60 } },
-    { "name": "RATE_LIMITER_GAME_ROOM", "namespace_id": "2011", "simple": { "limit": 600, "period": 60 } },
     { "name": "RATE_LIMITER_MISS", "namespace_id": "2012", "simple": { "limit": 60, "period": 60 } },
     { "name": "RATE_LIMITER_LIVE", "namespace_id": "2013", "simple": { "limit": 600, "period": 60 } }
   ],

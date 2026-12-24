@@ -16,7 +16,7 @@ Rutusdev Edu Game Studio
 │       Mystery Island 3D · (rencana: 3D Puzzle · 3D Exploration)
 └── Layanan Bersama (tanpa server game terus menyala / tanpa Durable Objects)
     └── Cloudflare Worker (`worker/game.ts`) · D1 (`edu_game_*`) · R2 (untuk aset statis bila dibutuhkan)
-        Identitas guru, katalog template, materi, validasi jawaban server, ruang kelas, progres, laporan
+        Identitas guru, katalog template, materi, validasi jawaban server, Main Bersama, progres, laporan
 ```
 
 Prinsip inti:
@@ -31,7 +31,7 @@ Dependensi relevan yang **sudah terpasang** di `package.json`:
 - `react` `^18.3.1`, `react-dom` `^18.3.1`, `typescript` `^5`, `vite` `^6.4.6`, `tailwindcss` `^4.3.3`
 - `lucide-react` `^0.546.0` (ikon UI)
 - `three` `^0.187.0` & `@types/three` `^0.187.0` (rendering 3D)
-- `xlsx` (ekspor laporan) & `qrcode` (QR ruang kelas)
+- `xlsx` (ekspor laporan) & `qrcode` (QR kode Main Bersama)
 
 Peta modul di `web/src/game-studio/`:
 - **5 genre aktif**:

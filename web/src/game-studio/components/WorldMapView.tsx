@@ -44,8 +44,6 @@ interface WorldMapViewProps {
   game: GameRecord;
   progress: CampaignProgressState;
   playerName: string;
-  mode?: 'solo' | 'class';
-  roomCode?: string;
   appMode?: AppMode;
   avatarId?: AvatarId;
   previewMode?: boolean;
@@ -175,8 +173,6 @@ export function WorldMapView({
   game,
   progress,
   playerName,
-  mode = 'solo',
-  roomCode,
   appMode,
   avatarId = 'penjelajah',
   previewMode = false,

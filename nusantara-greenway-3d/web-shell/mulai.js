@@ -1,4 +1,5 @@
 (function () {
+	const RUANG = window.gwRuang || null;
 	const UKURAN = { 'index.pck': __PCK__, 'index.wasm': __WASM__ };
 	const BATAS_KANVAS = 2.4e6;
 	const JARAK_GAMBAR = [95, 28, 10.5, 12.6, 30, 10.5];
@@ -87,20 +88,28 @@
 	let balap = false;
 	let mengirim = false;
 	try { tugas = JSON.parse(sessionStorage.getItem(KUNCI_TUGAS) || 'null'); } catch (e) {}
-	if (!tugas || !/^[a-z0-9]{40}$/.test(tugas.token) || !Array.isArray(tugas.soal) || !tugas.soal.length || !tugas.dijawab) tugas = null;
+	if (RUANG || !tugas || !/^[a-z0-9]{40}$/.test(tugas.token) || !Array.isArray(tugas.soal) || !tugas.soal.length || !tugas.dijawab) tugas = null;
 	if (tugas && /^\/tools\/game-studio\/#tugas=[a-z0-9]{32}&versi=3d$/.test(tugas.kembali)) document.getElementById('keluar').href = tugas.kembali;
+	if (RUANG) document.getElementById('keluar').href = RUANG.alamat;
 	const KUNCI_HASIL = 'edu.greenway.hasil';
 	const HALAMAN_NILAI = '/tools/game-studio/#ekspedisi';
 	let tautanGuru = '';
 	let nilai = {};
-	try { tautanGuru = String((JSON.parse(sessionStorage.getItem('edu.greenway.kirim') || 'null') || {}).kembali || ''); } catch (e) {}
-	if (tugas || !/^\/tools\/game-studio\/#ekspedisi(=(z\.)?[A-Za-z0-9_-]{1,2000})?$/.test(tautanGuru)) tautanGuru = '';
+	let misiTautan = [];
+	let kunciTautan = '';
+	try {
+		const kiriman = JSON.parse(sessionStorage.getItem('edu.greenway.kirim') || 'null') || {};
+		tautanGuru = String(kiriman.kembali || '');
+		if (Array.isArray(kiriman.misi)) misiTautan = kiriman.misi;
+		kunciTautan = [kiriman.penuh, kiriman.nama, kiriman.kelas].join('|');
+	} catch (e) {}
+	if (RUANG || tugas || !/^\/tools\/game-studio\/#ekspedisi(=(z\.)?[A-Za-z0-9_-]{1,2000})?$/.test(tautanGuru)) tautanGuru = '';
 	if (tautanGuru) document.getElementById('keluar').href = tautanGuru;
 	try { nilai = JSON.parse(sessionStorage.getItem(KUNCI_HASIL) || 'null') || {}; } catch (e) {}
 	function bulat(n, maks) { return Math.min(maks, Math.max(0, Math.round(Number(n)) || 0)); }
 	let detik = bulat(nilai.detik, 86400);
 	function simpanNilai() {
-		if (tugas || nilai.tepat === undefined) return;
+		if (RUANG || tugas || nilai.tepat === undefined) return;
 		nilai.detik = bulat(detik, 86400);
 		try { sessionStorage.setItem(KUNCI_HASIL, JSON.stringify(nilai)); } catch (e) {}
 	}
@@ -112,9 +121,9 @@
 		simpanNilai();
 	};
 	gw.dariGuru = function () { return tautanGuru ? 1 : 0; };
-	gw.bisaKirim = function () { return tugas ? 0 : 1; };
+	gw.bisaKirim = function () { return RUANG || tugas ? 0 : 1; };
 	gw.kirimNilai = function () {
-		if (tugas) return;
+		if (RUANG || tugas) return;
 		simpanNilai();
 		location.assign(tautanGuru || HALAMAN_NILAI);
 	};
@@ -153,10 +162,20 @@
 		});
 	}
 	gw.hasilTugas = '';
+	function sidik(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
+	gw.misi = function () {
+		if (RUANG) return RUANG.misi();
+		const m = tugas ? tugas.misi : misiTautan;
+		return Array.isArray(m) && m.length ? JSON.stringify({ m: m, k: sidik(tugas ? tugas.token : kunciTautan) }) : '';
+	};
+	gw.misiTamat = function (bab) { if (RUANG) RUANG.misiTamat(String(bab)); };
+	gw.misiTuntas = function () { if (RUANG) RUANG.misiTuntas(); else tutupTugas(); };
 	gw.tugas = function () {
+		if (RUANG) return RUANG.tugas();
 		if (!tugas) return '';
 		return JSON.stringify({
 			judul: tugas.judul,
+			aturan: tugas.aturan || {},
 			mati: !!tugas.mati,
 			hasil: tugas.hasil || null,
 			soal: tugas.soal.map(function (s) { return Object.assign({ id: s.id, tanya: s.tanya, pilihan: s.pilihan, sudah: !!tugas.dijawab[s.id] }, tugas.dijawab[s.id] || {}); })
@@ -164,6 +183,7 @@
 	};
 	gw.jawabTugas = function (id, pilihan, ulang) {
 		gw.hasilTugas = '';
+		if (RUANG) return RUANG.jawab(id, pilihan);
 		if (!tugas) return;
 		mengirim = true;
 		kirim(ulang ? { type: 'answer', missionId: id, answerIndex: pilihan, ulang: true } : denganBantuan({ type: 'answer', missionId: id, answerIndex: pilihan, place: tugas.tempat, finish: !balap && habis(id) }), 1).then(function (h) {
@@ -283,14 +303,23 @@
 	}
 	function tutupGerbang() {
 		gerbang.style.display = 'none';
+		if (RUANG && RUANG.tahan()) return;
 		gw.jeda = 0;
 		gw.laju(LAJU_MAIN);
 		hidupkanKonteks();
 		const kanvas = document.getElementById('canvas');
 		if (kanvas) kanvas.focus();
 	}
+	function saatRuangTahan() {
+		if (!sudahMain || gerbang.style.display === 'flex') return;
+		if (!RUANG.tahan()) return tutupGerbang();
+		gw.jeda = 1;
+		hentikanUcap();
+		KONTEKS.forEach(function (c) { if (c.state === 'running') c.suspend().catch(function () {}); });
+	}
 	function siapMain() {
-		tampilGerbang('Siap balapan!', bisaPenuh ? 'Game dimainkan dalam layar penuh. Ketuk tombol untuk mulai.' : 'Putar HP ke posisi mendatar, lalu ketuk tombol untuk mulai.');
+		const m = JSON.parse(gw.misi() || '{"m":[]}').m;
+		tampilGerbang(m.length && m.indexOf('balap') < 0 ? 'Siap berpetualang!' : 'Siap balapan!', bisaPenuh ? 'Game dimainkan dalam layar penuh. Ketuk tombol untuk mulai.' : 'Putar HP ke posisi mendatar, lalu ketuk tombol untuk mulai.');
 	}
 	document.getElementById('gerbang-main').addEventListener('click', function () {
 		bukaSuara();
@@ -341,21 +370,25 @@
 		})();
 	}
 	const JUDUL = document.title;
-	engine.startGame({
-		onProgress: function (sekarang, total) {
-			if (sekarang > 0 && total > 0) {
-				progres.value = sekarang;
-				progres.max = total;
-				if (sekarang >= total) tahap('Membangun dunia Nusantara...');
+	function jalankan() {
+		engine.startGame({
+			onProgress: function (sekarang, total) {
+				if (sekarang > 0 && total > 0) {
+					progres.value = sekarang;
+					progres.max = total;
+					if (sekarang >= total) tahap('Membangun dunia Nusantara...');
+				}
 			}
-		}
-	}).then(function () {
-		tahap('Menyiapkan pemandangan...');
-		tungguSiap(function () {
-			document.title = JUDUL;
-			document.getElementById('-gd-engine-icon').href = '/favicon.svg';
-			status.remove();
-			siapMain();
-		});
-	}, function (e) { console.error(e); gagal('Game gagal dimuat: ' + (e && e.message ? e.message : e)); });
+		}).then(function () {
+			tahap('Menyiapkan pemandangan...');
+			tungguSiap(function () {
+				document.title = JUDUL;
+				document.getElementById('-gd-engine-icon').href = '/favicon.svg';
+				status.remove();
+				siapMain();
+			});
+		}, function (e) { console.error(e); gagal('Game gagal dimuat: ' + (e && e.message ? e.message : e)); });
+	}
+	if (RUANG) RUANG.siapkan(['index.pck', 'index.wasm.gz'], jalankan, saatRuangTahan, function (h) { gw.hasilTugas = JSON.stringify(h); });
+	else jalankan();
 })();

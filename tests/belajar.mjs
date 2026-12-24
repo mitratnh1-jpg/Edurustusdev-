@@ -135,11 +135,6 @@ const jawab = (questionId, correct, lain = {}) => M.recordQuestionAttempt({ game
   ok(l.topik[0].nama === 'Pecahan' && l.topik[0].bantuan === 6, 'topik yang sering butuh bantuan belajar berada di atas');
   ok(l.dampingi.length === 1 && l.dampingi[0].nama === 'Beni', 'murid di bawah 60 persen disarankan didampingi, murid dengan sedikit jawaban tidak dinilai');
   ok(M.susunLaporan(soal, []).persenTepat === 0 && M.lembarLaporan(M.susunLaporan(soal, [])).length === 0, 'laporan kosong tidak rusak');
-  const t = M.susunTurnamen([
-    [{ nama: 'Ani', skor: 300, selesai: true }, { nama: 'Beni', skor: 200, selesai: true }, { nama: 'Caca', skor: 500, selesai: false }],
-    [{ nama: 'beni ', skor: 400, selesai: true }, { nama: 'Ani', skor: 400, selesai: true }, { nama: 'Dodi', skor: 100, selesai: true }],
-  ]);
-  ok(t[0].nama === 'Ani' && t[0].poin === 20 && t[1].poin === 18 && t[1].ronde.join() === '2,1' && t[2].poin === 6 && t.length === 3, 'turnamen menjumlah poin antar ronde, nilai sama berbagi peringkat, yang belum selesai tidak dihitung');
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

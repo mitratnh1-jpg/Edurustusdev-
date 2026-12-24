@@ -13,7 +13,7 @@ body{background:#1d4ed8;color:#fff;overflow:hidden;touch-action:none;font-family
 #status-progress::-webkit-progress-bar{background:rgba(255,255,255,.18);border-radius:99px}
 #status-progress::-webkit-progress-value{background:#ffc400;border-radius:99px;transition:width .25s ease}
 #status-progress::-moz-progress-bar{background:#ffc400;border-radius:99px}
-#status-putar{display:block;width:clamp(52px,16vmin,84px);height:auto;margin:6px;animation:putar 1.8s linear infinite;will-change:transform}
+#status-putar,#ruang-putar{display:block;width:clamp(52px,16vmin,84px);height:auto;margin:6px;animation:putar 1.8s linear infinite;will-change:transform}
 @keyframes putar{to{transform:rotate(360deg)}}
 #status-notice{display:none;background:#5b2331;border:1px solid #c2566d;border-radius:18px;padding:14px 18px;max-width:90%}
 #keluar{position:fixed;top:calc(8px + var(--sat));left:50%;transform:translateX(-50%);z-index:7;background:#dc2626;color:#fff;border-radius:99px;padding:7px 16px;text-decoration:none;font-weight:700;font-size:14px;box-shadow:0 3px 10px rgba(0,8,30,.35);transition:transform .15s ease}
@@ -23,4 +23,26 @@ body.menu #keluar:active{transform:scale(.95)}
 #gerbang-main{font-family:inherit;background:#ffc400;color:#0a1f5c;border:0;border-radius:99px;padding:16px 34px;font-size:1.2rem;font-weight:800;cursor:pointer;box-shadow:0 5px 0 #c79400,0 14px 28px rgba(0,8,30,.3);transition:transform .15s ease,box-shadow .15s ease}
 #gerbang-main:active{transform:translateY(3px) scale(.98);box-shadow:0 2px 0 #c79400,0 6px 14px rgba(0,8,30,.3)}
 #gerbang-main:focus-visible,#keluar:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@media (prefers-reduced-motion:reduce){#gerbang-main,#keluar,#status-progress::-webkit-progress-value{transition:none}#status-putar{animation-duration:6s}}
+@media (prefers-reduced-motion:reduce){#gerbang-main,#keluar,#status-progress::-webkit-progress-value{transition:none}#status-putar,#ruang-putar{animation-duration:6s}#ruang-kabar{transition:none}}
+[hidden]{display:none!important}
+#ruang{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;gap:12px;padding:max(16px,var(--sat)) calc(16px + max(var(--sal),var(--sar))) max(16px,var(--sab));box-sizing:border-box;overflow-y:auto;text-align:center;touch-action:pan-y;background:radial-gradient(120% 120% at 50% 20%,#2f6df0 0,#2563eb 45%,#1d4ed8 100%)}
+#ruang>:first-child{margin-top:auto}
+#ruang>:last-child{margin-bottom:auto}
+#ruang h1{margin:0;max-width:100%;font-size:clamp(1.3rem,4.5vw,2rem);line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+#ruang p{margin:0;max-width:520px;line-height:1.5;overflow-wrap:anywhere}
+#ruang-isi{width:min(440px,100%)}
+.ruang-aksi{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.ruang-aksi button{min-height:48px;padding:10px 26px;border:0;border-radius:99px;font:inherit;font-weight:800;cursor:pointer}
+.ruang-aksi button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#ruang-keluar{background:#dc2626;color:#fff}
+#ruang-lagi{background:#ffc400;color:#0a1f5c}
+.ruang-papan{list-style:none;margin:0;padding:0;display:grid;gap:4px;text-align:left}
+.ruang-papan li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 12px;border-radius:12px;background:rgba(0,16,64,.45);font-size:14px}
+.ruang-papan li.saya{background:#ffc400;color:#0a1f5c;font-weight:800}
+.ruang-papan .nama{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ruang-papan .xp{font-variant-numeric:tabular-nums;white-space:nowrap}
+#ruang-kabar{position:fixed;z-index:5;top:calc(50px + var(--sat));left:50%;width:min(300px,80vw);box-sizing:border-box;padding:8px 10px;border-radius:16px;background:rgba(10,31,92,.92);font-size:14px;text-align:center;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-10px);transition:opacity .25s ease,transform .25s ease,visibility .25s}
+#ruang-kabar.tampil{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#ruang-kabar strong{display:block;margin-bottom:6px;color:#ffd84d}
+#ruang-kabar .ruang-papan li{padding:3px 8px;font-size:13px}
+#ruang-putus{position:fixed;z-index:7;bottom:calc(10px + var(--sab));left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#fde68a;color:#713f12;font-size:13px;font-weight:800}

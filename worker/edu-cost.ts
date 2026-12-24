@@ -1,5 +1,6 @@
 import { type Env, type Row, json, nowIso } from './util';
 import { liveCosts } from './live';
+import { ruangCosts } from './ekspedisi';
 
 const FILE_RE = /^[a-z0-9]{24}\.(png|jpg|webp|gif|pdf|mp3)$/;
 const GB = 1024 ** 3, DAY = 864e5;
@@ -104,7 +105,8 @@ export async function costsReport(env: Env, fresh = false): Promise<Response> {
   if (!top) { top = { rows: (await env.DB.prepare(TOP_SQL).all<Row>()).results || [] }; await kvSet(env, 'cost_top', top); }
   const used = now.r2_bytes + now.doc_bytes + (Number(now.attempt_bytes) || 0);
   const live = env.LIVE_ROOM ? await liveCosts(env, Date.now() - 30 * DAY).catch(() => null) : null;
-  return json({ ready: true, cached: !fresh && recent, cfg, now, estimate: estimate(now, cfg), history: hist, top: top.rows || [], live, per_user_bytes: now.users ? Math.round(used / now.users) : 0 });
+  const ruang = env.EKSPEDISI_ROOM ? await ruangCosts(env, Date.now() - 30 * DAY).catch(() => null) : null;
+  return json({ ready: true, cached: !fresh && recent, cfg, now, estimate: estimate(now, cfg), history: hist, top: top.rows || [], live, ruang, per_user_bytes: now.users ? Math.round(used / now.users) : 0 });
 }
 
 export async function setCostCfg(env: Env, d: Row): Promise<Response> {

@@ -1,13 +1,12 @@
+import type { KelasDaftar } from '../lib/daftarMurid';
+import type { IdMisi } from './misiNusantara';
 import type { BarisLaporan, SoalLaporan } from './laporan';
 import type {
   AnswerFeedback,
-  AvatarId,
   GameConfig,
   GameRecord,
   GameResult,
   GameTheme,
-  Participant,
-  RoomRecord,
   TeacherQuota,
 } from './types';
 
@@ -19,38 +18,6 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
     this.code = code;
-  }
-}
-
-const STUDENT_SESSION_KEY = 'rutusdev.game-studio.student.v1';
-
-export interface StoredStudentSession {
-  code: string;
-  token: string;
-  participantId: string;
-  nickname: string;
-  avatar: AvatarId;
-}
-
-export function saveStudentSession(sess: StoredStudentSession | null): void {
-  try {
-    if (!sess) sessionStorage.removeItem(STUDENT_SESSION_KEY);
-    else sessionStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(sess));
-  } catch {
-    return;
-  }
-}
-
-export function readStudentSession(code?: string): StoredStudentSession | null {
-  try {
-    const raw = sessionStorage.getItem(STUDENT_SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredStudentSession;
-    if (!parsed?.token || !parsed?.code) return null;
-    if (code && parsed.code.toUpperCase() !== code.toUpperCase()) return null;
-    return parsed;
-  } catch {
-    return null;
   }
 }
 
@@ -102,6 +69,8 @@ async function reqJson<T>(
   return data as T;
 }
 
+export const reqGuru = <T>(path: string, isi?: unknown): Promise<T> => reqJson<T>(path, isi === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(isi) }, readTeacherToken());
+
 export async function probeGameApi(): Promise<boolean> {
   try {
     const res = await fetch('/api/game/templates', { method: 'GET' });
@@ -122,11 +91,13 @@ export async function fetchTeacherQuota(): Promise<TeacherQuota> {
     limits: TeacherQuota['limits'];
     usage: TeacherQuota['usage'];
     active_games: number;
+    ruang_nusantara?: boolean;
     class_quota?: { limit: number; used: number; monthly_left: number; credits_left: number; remaining: number; credit_expires_at: string | null } | null;
   }>('me', { method: 'GET' }, token);
   const cq = data.class_quota;
   return {
     classQuota: cq ? { limit: cq.limit, used: cq.used, monthlyLeft: cq.monthly_left, creditsLeft: cq.credits_left, remaining: cq.remaining, creditExpiresAt: cq.credit_expires_at } : null,
+    ruangNusantara: Boolean(data.ruang_nusantara),
     tier: data.tier,
     limits: data.limits,
     usage: data.usage,
@@ -309,236 +280,6 @@ export async function fetchResultsApi(): Promise<GameResult[]> {
   }));
 }
 
-export async function createRoomApi(gameId: string, durationMin: number): Promise<RoomRecord> {
-  const token = readTeacherToken();
-  const d = await reqJson<{
-    id: string;
-    code: string;
-    title: string;
-    max_players: number;
-    duration_min: number;
-    expires_at: string;
-  }>('rooms', { method: 'POST', body: JSON.stringify({ gameId, duration_min: durationMin }) }, token);
-  return {
-    id: d.id,
-    code: d.code,
-    gameId,
-    title: d.title,
-    status: 'waiting',
-    maxPlayers: d.max_players,
-    durationMin: d.duration_min,
-    createdAt: new Date().toISOString(),
-    startedAt: null,
-    endedAt: null,
-    expiresAt: d.expires_at,
-    configSnapshot: { theme: 'hutan', worldWidth: 2200, missions: [], stars: [] },
-    participants: [],
-  };
-}
-
-export async function fetchRoomsApi(): Promise<{
-  id: string;
-  game_id: string;
-  code_hint: string;
-  title: string;
-  status: RoomRecord['status'];
-  max_players: number;
-  duration_min: number;
-  created_at: string;
-  expires_at: string;
-}[]> {
-  const token = readTeacherToken();
-  const data = await reqJson<{ rooms: {
-    id: string;
-    game_id: string;
-    code_hint: string;
-    title: string;
-    status: RoomRecord['status'];
-    max_players: number;
-    duration_min: number;
-    created_at: string;
-    expires_at: string;
-  }[] }>('rooms', { method: 'GET' }, token);
-  return data.rooms || [];
-}
-
-export async function fetchRoomPublicApi(code: string): Promise<{
-  code: string;
-  title: string;
-  status: RoomRecord['status'];
-  players: number;
-  active_players: number;
-  max_players: number;
-  duration_min: number;
-  expires_at: string;
-}> {
-  return reqJson(`rooms/${encodeURIComponent(code.toUpperCase())}`, { method: 'GET' });
-}
-
-export async function fetchRoomSnapshotApi(code: string): Promise<{
-  code: string;
-  title: string;
-  status: RoomRecord['status'];
-  max_players: number;
-  player_count: number;
-  active_players: number;
-  progress_pct: number;
-  leaderboard: Participant[];
-}> {
-  const d = await reqJson<{
-    code: string;
-    title: string;
-    status: RoomRecord['status'];
-    max_players: number;
-    player_count: number;
-    active_players: number;
-    progress_pct: number;
-    leaderboard: {
-      id: string;
-      nickname: string;
-      avatar: AvatarId;
-      status: Participant['status'];
-      score: number;
-      missions_done: number;
-      missions_total: number;
-      correct_count: number;
-      wrong_count: number;
-      last_seen_at?: string;
-    }[];
-  }>(`rooms/${encodeURIComponent(code.toUpperCase())}/snapshot`, { method: 'GET' });
-  return {
-    ...d,
-    leaderboard: (d.leaderboard || []).map(p => ({
-      id: p.id,
-      nickname: p.nickname,
-      avatar: p.avatar,
-      status: p.status,
-      score: Number(p.score),
-      missionsDone: Number(p.missions_done),
-      missionsTotal: Number(p.missions_total),
-      correctCount: Number(p.correct_count),
-      wrongCount: Number(p.wrong_count),
-      starsCollected: 0,
-      joinedAt: '',
-      lastSeenAt: p.last_seen_at || '',
-    })),
-  };
-}
-
-const KODE_RUANG = 'gs.kodeRuang';
-const KODE_UTUH = /^[A-HJ-NP-Z2-9]{8}$/;
-type KodeTersimpan = Record<string, { kode: string; habis: number }>;
-
-function bacaKode(): KodeTersimpan {
-  try {
-    const d = JSON.parse(localStorage.getItem(KODE_RUANG) || '{}') as KodeTersimpan;
-    return Object.fromEntries(Object.entries(d || {}).filter(([, v]) => v && KODE_UTUH.test(String(v.kode)) && Number(v.habis) > Date.now()));
-  } catch { return {}; }
-}
-
-export function simpanKodeRuang(id: string, kode: string, expiresAt: string): void {
-  try { localStorage.setItem(KODE_RUANG, JSON.stringify({ ...bacaKode(), [id]: { kode, habis: Date.parse(expiresAt) || Date.now() + 90 * 60_000 } })); } catch { return; }
-}
-
-export function kodeRuangTersimpan(id: string): string {
-  return bacaKode()[id]?.kode || '';
-}
-
-export function hapusKodeRuang(id: string): void {
-  try {
-    const d = bacaKode();
-    delete d[id];
-    if (Object.keys(d).length) localStorage.setItem(KODE_RUANG, JSON.stringify(d)); else localStorage.removeItem(KODE_RUANG);
-  } catch { return; }
-}
-
-export async function startRoomApi(id: string): Promise<void> {
-  const token = readTeacherToken();
-  await reqJson(`rooms/${encodeURIComponent(id)}/start`, { method: 'POST' }, token);
-}
-
-export async function finishRoomApi(id: string): Promise<void> {
-  const token = readTeacherToken();
-  await reqJson(`rooms/${encodeURIComponent(id)}/finish`, { method: 'POST' }, token);
-}
-
-export interface RoomReport {
-  room: { id: string; title: string; status: string; created_at: string };
-  soal: SoalLaporan[];
-  baris: BarisLaporan[];
-}
-
-export async function roomReportApi(id: string): Promise<RoomReport> {
-  const d = await reqJson<{
-    room: RoomReport['room'];
-    soal: SoalLaporan[];
-    participants: { nickname: string; status: string; score: number; missions_done: number; missions_total: number; duration_sec: number; jawaban: BarisLaporan['jawaban'] }[];
-  }>(`rooms/${encodeURIComponent(id)}/report`, { method: 'GET' }, readTeacherToken());
-  return {
-    room: d.room,
-    soal: d.soal || [],
-    baris: (d.participants || []).map(p => ({ nama: p.nickname, kelas: '', selesai: p.status === 'finished', skor: Number(p.score), dijawab: Number(p.missions_done), soal: Number(p.missions_total), detik: Number(p.duration_sec), jawaban: p.jawaban || {} })),
-  };
-}
-
-export async function kickParticipantApi(id: string, participantId: string): Promise<void> {
-  const token = readTeacherToken();
-  await reqJson(
-    `rooms/${encodeURIComponent(id)}/kick`,
-    { method: 'POST', body: JSON.stringify({ participantId }) },
-    token,
-  );
-}
-
-export async function joinRoomApi(
-  code: string,
-  nickname: string,
-  avatar: AvatarId,
-  resumeToken?: string,
-): Promise<{
-  resumed: boolean;
-  token: string;
-  participantId: string;
-  sessionId: string;
-  room: { code: string; title: string; status: RoomRecord['status']; duration_min: number; expires_at: string };
-  progress: { score: number; correct_count: number; wrong_count: number; stars_collected: number; answered_ids: string[] };
-  config: GameConfig;
-}> {
-  return reqJson(`rooms/${encodeURIComponent(code.toUpperCase())}/join`, {
-    method: 'POST',
-    body: JSON.stringify({ nickname, avatar, ...(resumeToken ? { resumeToken } : {}) }),
-  });
-}
-
-export async function heartbeatRoomApi(
-  code: string,
-  studentToken: string,
-): Promise<{ ok: boolean; status?: RoomRecord['status']; participant_status?: Participant['status'] }> {
-  return reqJson(
-    `rooms/${encodeURIComponent(code.toUpperCase())}/heartbeat`,
-    { method: 'POST' },
-    studentToken,
-  );
-}
-
-let lastActivityAt = 0;
-
-export const lastRoomActivity = () => lastActivityAt;
-
-export async function sendRoomProgressApi(
-  code: string,
-  studentToken: string,
-  payload: ProgressPayload,
-): Promise<ProgressResponse> {
-  const res = await kirimProgres(studentToken, payload, body => reqJson<ProgressResponse>(
-    `rooms/${encodeURIComponent(code.toUpperCase())}/progress`,
-    { method: 'POST', body },
-    studentToken,
-  ));
-  lastActivityAt = Date.now();
-  return res;
-}
-
 export async function fetchCatalogApi(): Promise<{ genres: { id: string; name: string; enabled: boolean }[] }> {
   return reqJson('catalog', { method: 'GET' });
 }
@@ -576,7 +317,7 @@ export interface LinkSessionRow {
 }
 
 export interface LinkReport {
-  link: { id: string; title: string; status: string; max_sessions: number; sessions_count: number; results_count: number; expires_at: string };
+  link: { id: string; title: string; status: string; max_sessions: number; sessions_count: number; results_count: number; expires_at: string; kelas?: string[]; misi?: IdMisi[] };
   monitor: { starts_10m: number; starts_1h: number; spike: boolean };
   soal?: SoalLaporan[];
   sessions: LinkSessionRow[];
@@ -597,7 +338,7 @@ export async function listLinksApi(): Promise<{ links: LinkRow[]; limits: { link
   return reqJson('links', { method: 'GET' }, readTeacherToken());
 }
 
-export async function createLinkApi(body: { gameId: string; days: number; max_sessions: number; access_code: string }): Promise<{ id: string; token: string; title: string; max_sessions: number; expires_at: string; has_code: boolean }> {
+export async function createLinkApi(body: { gameId: string; days: number; max_sessions: number; access_code: string; daftar?: KelasDaftar[]; misi?: IdMisi[] }): Promise<{ id: string; token: string; title: string; max_sessions: number; expires_at: string; has_code: boolean }> {
   return reqJson('links', { method: 'POST', body: JSON.stringify(body) }, readTeacherToken());
 }
 
@@ -609,12 +350,16 @@ export async function rotateLinkApi(id: string): Promise<{ ok: boolean; token: s
   return reqJson(`links/${encodeURIComponent(id)}/rotate`, { method: 'POST' }, readTeacherToken());
 }
 
+export async function linkDaftarApi(id: string, daftar: KelasDaftar[]): Promise<{ ok: boolean; kelas: string[]; murid: number }> {
+  return reqJson(`links/${encodeURIComponent(id)}/daftar`, { method: 'POST', body: JSON.stringify({ daftar }) }, readTeacherToken());
+}
+
 export async function linkReportApi(id: string): Promise<LinkReport> {
   return reqJson(`links/${encodeURIComponent(id)}/report`, { method: 'GET' }, readTeacherToken());
 }
 
-export async function linkInfoApi(token: string): Promise<{ title: string; genre: string; tasks: number; requires_code: boolean; expires_at: string; full: boolean }> {
-  return reqJson('t/info', { method: 'POST', body: JSON.stringify({ token }) });
+export async function linkInfoApi(token: string, code?: string): Promise<{ title: string; genre: string; tasks: number; requires_code: boolean; expires_at: string; full: boolean; berdaftar?: boolean; daftar?: KelasDaftar[]; misi?: IdMisi[] }> {
+  return reqJson('t/info', { method: 'POST', body: JSON.stringify({ token, ...(code ? { code } : {}) }) });
 }
 
 export type LinkStartResponse =
@@ -625,6 +370,8 @@ export type LinkStartResponse =
     sessionToken: string;
     title: string;
     player_name: string;
+    class_name?: string;
+    misi?: IdMisi[];
     expires_at: string;
     config: GameConfig;
     progress: { score: number; correct_count: number; wrong_count: number; stars_collected: number; answered_ids: string[] };

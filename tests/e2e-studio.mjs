@@ -2,43 +2,10 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium, ok, selesai, guru, ORIGIN, API } from './lib/browser.mjs';
+import { chromium, ok, selesai, guru, ORIGIN } from './lib/browser.mjs';
 
 const XLSX = createRequire(import.meta.url)('xlsx');
 const b = await chromium.launch();
-
-{
-  const c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
-  await c.route(u => !u.href.startsWith(ORIGIN), r => r.fulfill({ body: '' }));
-  const minta = [];
-  let status = 'lobby';
-  await c.route(ORIGIN + '/api/**', r => {
-    const q = r.request(), u = new URL(q.url());
-    minta.push(q.method() + ' ' + u.pathname);
-    const J = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
-    const kamar = { code: 'ABCDEFGH', title: 'Ruang Uji', status, duration_min: 30, expires_at: new Date(Date.now() + 36e5).toISOString() };
-    if (u.pathname.endsWith('/rooms/ABCDEFGH/join')) return J({ resumed: false, token: 't'.repeat(43), participantId: 'p1', sessionId: 's1', room: kamar, progress: { score: 0, correct_count: 0, wrong_count: 0, stars_collected: 0, answered_ids: [] }, config: { theme: 'hutan', worldWidth: 2200, stars: [], missions: [{ id: 'm1', x: 600, prompt: 'Soal uji?', options: ['A', 'B'], points: 10 }] } }, 201);
-    if (u.pathname.endsWith('/join')) return J({ error: 'notfound', detail: 'Kode ruang tidak ditemukan.' }, 404);
-    if (/\/rooms\/ABCDEFGH$/.test(u.pathname)) return J({ ...kamar, room: kamar });
-    return J({ error: 'auth' }, 401);
-  });
-  const p = await c.newPage(), galat = [];
-  p.on('pageerror', e => galat.push(e.message));
-  await p.goto(ORIGIN + '/tools/game-studio/?kode=ABCDEFGH');
-  await p.getByLabel('Nama Panggilan').fill('Bima Uji');
-  ok(await p.getByText('Mode Pratinjau Lokal').count() === 0, 'ruang kelas: murid tanpa akun tidak masuk mode pratinjau lokal');
-  await p.getByRole('button', { name: 'Masuk ke Ruang' }).click();
-  await p.getByText('Terhubung ke ruang').waitFor({ timeout: 8000 });
-  ok(minta.includes('POST /api/game/rooms/ABCDEFGH/join'), 'ruang kelas: kode dari tautan dicari di server');
-  await p.getByRole('button', { name: 'Masuk ke Permainan Sekarang' }).click();
-  await p.locator('canvas').first().waitFor({ timeout: 15000 });
-  ok(galat.length === 0, 'ruang kelas: permainan terbuka tanpa galat ' + galat.join('; '));
-  await p.goto(ORIGIN + '/tools/game-studio/?kode=ZZZZZZZZ');
-  await p.getByLabel('Nama Panggilan').fill('Bima Uji');
-  await p.getByRole('button', { name: 'Masuk ke Ruang' }).click();
-  ok(await p.getByText('Kode ruang tidak ditemukan.').waitFor({ timeout: 8000 }).then(() => true, () => false), 'ruang kelas: kode salah dijawab oleh server');
-  await c.close();
-}
 
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'as-'));

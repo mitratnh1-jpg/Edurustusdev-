@@ -35,6 +35,18 @@ export async function muridHadir(sb: SupabaseClient, classId: string): Promise<M
   return (data || []).map(r => ({ id: r.id, nama: r.nama || '', no: Number(r.no_urut) || 0 }));
 }
 
+export async function daftarMurid(sb: SupabaseClient, ids: string[]): Promise<{ k: string; n: [string, number][] }[]> {
+  const [k, m] = await Promise.all([
+    sb.from('classes').select('id,nama_kelas').in('id', ids),
+    sb.from('students').select('nama,no_urut,class_id').in('class_id', ids).order('no_urut'),
+  ]);
+  if (k.error || m.error) throw new Error('Daftar murid Hadir belum bisa dibuka.');
+  return (k.data || [])
+    .map(c => ({ k: String(c.nama_kelas || ''), n: (m.data || []).filter(x => x.class_id === c.id && x.nama).map(x => [String(x.nama), Number(x.no_urut) || 0] as [string, number]) }))
+    .filter(c => c.k && c.n.length)
+    .sort((a, b) => a.k.localeCompare(b.k, 'id', { numeric: true }));
+}
+
 export async function nilaiHadir(sb: SupabaseClient, classId: string): Promise<Nilai[]> {
   const { data, error } = await sb.from('grades').select('id,student_id,formatif,sts,sas').eq('class_id', classId);
   if (error) throw new Error('Nilai Hadir belum bisa dibuka.');
@@ -51,6 +63,11 @@ export function cocokkan(rows: Kiriman[], murid: Murid[], longgar = true): Recor
     if (hit) { out[r.id] = hit.id; used.add(hit.id); }
   }
   return out;
+}
+
+export function milikKelas(rows: Kiriman[], nama: string, semua: Kelas[]): Kiriman[] {
+  const lain = new Set(semua.map(k => norm(k.nama)).filter(n => n !== norm(nama)));
+  return rows.filter(r => !lain.has(norm(r.cls)));
 }
 
 export const nilaiDi = (g: Nilai | undefined, kolom: string): number | null => !g ? null : kolom === 'sts' ? g.sts : kolom === 'sas' ? g.sas : g.formatif[Number(kolom.slice(1))] ?? null;
@@ -80,7 +97,7 @@ export type SesiGame = { player_name: string; class_name: string; status: string
 
 export type KonversiXp = { min: number; target: number };
 
-export const KONVERSI_AWAL: KonversiXp = { min: 1, target: 100 };
+export const KONVERSI_AWAL: KonversiXp = { min: 0, target: 100 };
 
 const KONV = 'edu.game.konversi.';
 
@@ -96,7 +113,7 @@ export function simpanKonversi(linkId: string, k: KonversiXp): void {
 }
 
 export function rapikanKonversi(k: KonversiXp): KonversiXp {
-  const min = Math.round(Math.max(0, Math.min(90, Number.isFinite(k.min) ? k.min : 1)));
+  const min = Math.round(Math.max(0, Math.min(90, Number.isFinite(k.min) ? k.min : 0)));
   const target = Math.round(Math.max(10, Math.min(100, Number.isFinite(k.target) ? k.target : 100)));
   return { min, target };
 }
@@ -104,7 +121,7 @@ export function rapikanKonversi(k: KonversiXp): KonversiXp {
 export function xpKeNilai(xp: number, maxXp: number, k: KonversiXp = KONVERSI_AWAL): number {
   const { min, target } = rapikanKonversi(k);
   const rasio = Math.max(0, Math.min(1, (Number(xp) / Number(maxXp)) / (target / 100)));
-  return Math.max(Math.max(1, min), Math.min(100, Math.round(min + (100 - min) * rasio)));
+  return Math.max(min, Math.min(100, Math.round(min + (100 - min) * (Number.isFinite(rasio) ? rasio : 0))));
 }
 
 export function kirimanGame(linkId: string, sesi: SesiGame[], k: KonversiXp = muatKonversi(linkId)): Kiriman[] {
@@ -118,6 +135,13 @@ export function kirimanGame(linkId: string, sesi: SesiGame[], k: KonversiXp = mu
     best.set(key, { id: `${linkId}:${key}`, kind: 'game', quiz_id: linkId, title: '', name: s.player_name, cls: s.class_name, num: '', created_at: s.finished_at || s.started_at, result: { score: nilai, xp: Number(s.score), xp_max: Number(s.max_score) } });
   }
   return [...best.values()];
+}
+
+export function kirimanKelas(id: string, waktu: string | number, berkunci: number, nilai: { n: string; j: number; b: number; c?: string }[]): Kiriman[] {
+  const saat = new Date(waktu).toISOString();
+  return nilai
+    .filter(x => x.n && x.j > 0 && berkunci > 0)
+    .map((x, i) => ({ id: `${id}.${i}`, kind: 'live', quiz_id: id, title: '', name: x.n, cls: x.c || '', num: '', created_at: saat, result: { score: Math.round((100 * x.b) / berkunci) } }));
 }
 
 export async function laporanGame(sb: SupabaseClient, linkId: string): Promise<SesiGame[]> {
@@ -134,10 +158,11 @@ export async function sinkronOtomatis(sb: SupabaseClient, uid: string, api: Api,
   try { if (!paksa && Date.now() - Number(localStorage.getItem(SYNC) || 0) < 5 * 60_000) return 0; localStorage.setItem(SYNC, String(Date.now())); } catch { }
   const { links } = await api<{ links: Link[] }>('links');
   let total = 0;
+  const kelas = links.some(x => x.auto && x.kind === 'game') ? await kelasHadir(sb).catch(() => [] as Kelas[]) : [];
   for (const l of links.filter(x => x.auto)) {
     try {
       const results = l.kind === 'game'
-        ? kirimanGame(l.ref, await laporanGame(sb, l.ref))
+        ? milikKelas(kirimanGame(l.ref, await laporanGame(sb, l.ref)), l.class_name, kelas)
         : (await api<{ results: Kiriman[] }>(`collectors/${l.collector}/results?ref=${encodeURIComponent(l.ref)}`)).results;
       const rows = results.filter(r => r.kind === l.kind && !r.kembar && skor(r) != null && (l.kind === 'game' || !r.cls || norm(r.cls) === norm(l.class_name)));
       if (!rows.length) continue;

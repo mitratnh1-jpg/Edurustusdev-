@@ -54,6 +54,23 @@ const env = {
   SADIRA_DB_URL: URLDB,
   SADIRA_DB_SECRET: 'sb_secret_abcdefghijklmnopqrstuvwxyz',
 };
+const ruangDo = new Map();
+env.EKSPEDISI_ROOM = {
+  idFromName: n => n,
+  get: n => ({
+    async fetch(u, init = {}) {
+      const p = new URL(typeof u === 'string' ? u : u.url).pathname, d = ruangDo.get(n);
+      if (p === '/buka') { ruangDo.set(n, { ...JSON.parse(init.body), murid: 0, tutup: false }); return Response.json({ ok: true }); }
+      if (!d || (d.tutup && p !== '/akhiri')) return new Response('', { status: 404 });
+      if (p === '/mulai') return Response.json({ ok: d.murid > 0 });
+      if (p === '/kunci') return Response.json({ code: d.code, kunci: 'k'.repeat(32) });
+      if (p === '/daftar') return Response.json({ judul: d.judul, daftar: d.daftar, terkunci: false });
+      if (p === '/akhiri') { d.tutup = true; return Response.json({ ok: true, peserta: d.murid }); }
+      return new Response('', { status: 404 });
+    },
+  }),
+};
+const doRuang = id => [...ruangDo.values()].find(d => d.id === id);
 const ctx = { waitUntil: (p) => p };
 const BUILD = process.env.SMOKE_BUILD;
 const { default: worker } = await import(BUILD + '/worker/index.js');
@@ -143,7 +160,7 @@ r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_FREE), 
 ok(r.status === 402, 'Paket Free tidak bisa memulai sesi di server');
 
 r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify({ gameId: 'apa-saja', duration_min: 30 }) });
-ok(r.status === 402, 'Free ditolak membuat ruang Class Multiplayer (402)');
+ok(r.status === 402, 'Free ditolak membuka ruang Nusantara (402)');
 
 r = await call('/api/game/me', { headers: auth(T_FREE) });
 j = await r.json();
@@ -163,19 +180,17 @@ r = await call('/api/game/games', { method: 'POST', headers: auth(T_TRIAL), body
 ok(r.status === 402, 'PRO Terbatas ditolak membuat Mystery Island 3D');
 
 r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_TRIAL), body: JSON.stringify({ gameId: trialGameId, duration_min: 30 }) });
-ok(r.status === 402, 'PRO Terbatas ditolak membuat ruang kelas');
+ok(r.status === 402, 'PRO Terbatas ditolak membuka ruang Nusantara');
 
 r = await call('/api/game/me', { headers: auth(T_PRO) });
 j = await r.json();
-ok(j.tier === 'pro' && j.limits.multiplayer === true && j.limits.genres.length === 6 && j.limits.games === 10, 'Paket PRO membuka semua game dan ruang kelas');
+ok(j.tier === 'pro' && j.limits.multiplayer === true && j.limits.genres.length === 6 && j.limits.games === 10, 'Paket PRO membuka semua game dan Main Bersama');
 
 r = await call('/api/game/games', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify(islandPayload('Pro 3D')) });
 j = await r.json();
 ok(r.status === 201, 'Paket PRO dapat membuat Mystery Island 3D');
 r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: j.id, duration_min: 30 }) });
-j = await r.json();
-ok(r.status === 201 && j.max_players === 40, 'Paket PRO dapat membuat ruang kelas 40 murid');
-if (j.code) await call(`/api/game/rooms/${j.code}/finish`, { method: 'POST', headers: auth(T_PRO) });
+ok(r.status === 400, 'Mystery Island 3D hanya dimainkan sendiri');
 
 
 r = await call('/api/game/games', { method: 'POST', headers: auth(T_SOLO), body: JSON.stringify(sampleGamePayload('Solo Game 1', 'tpl-bengkel')) });
@@ -202,91 +217,45 @@ ok(j.results.length === 1 && j.results[0].score === 100, 'hasil Solo tercatat di
 r = await call('/api/game/games', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify(sampleGamePayload('Class Game 1', 'tpl-hutan')) });
 const classGameId = (await r.json()).id;
 r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: classGameId, duration_min: 60 }) });
+ok(r.status === 400 && (await r.json()).detail.includes('hanya untuk Ekspedisi Nusantara'), 'game selain Nusantara tidak bisa dimainkan bersama');
+r = await call('/api/game/games', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify(racePayload('Nusantara Kelas')) });
+const nusaGameId = (await r.json()).id;
+const bukaKelas = (isi = {}) => call('/api/game/rooms', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: nusaGameId, duration_min: 60, ...isi }) });
+r = await bukaKelas({ misi: ['laut', 'tidak-ada'], daftar: [{ kelas: '7A', murid: [{ no: 1, nama: 'Ani' }] }] });
 j = await r.json();
-const roomCode = j.code;
-ok(r.status === 201 && /^[A-HJ-NP-Z2-9]{8}$/.test(roomCode), 'guru Class membuat ruang berkode 8 karakter');
-
-r = await call('/api/game/rooms/ZZZZ9999');
-ok(r.status === 404, 'kode ruang salah mengembalikan 404');
-
-const joinBatch = await Promise.all(
-  Array.from({ length: 41 }, (_, idx) => call(`/api/game/rooms/${roomCode}/join`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nickname: `Murid${idx + 1}`, avatar: 'penjelajah' }),
-  })),
-);
-const joined200 = joinBatch.filter(x => x.status === 201);
-const joined409 = joinBatch.filter(x => x.status === 409);
-ok(joined200.length === 40 && joined409.length === 1, 'kapasitas 40 murid ditegakkan atomik saat 41 permintaan bersamaan');
-
-const firstStudent = await joined200[0].json();
-ok(!('correctIndex' in firstStudent.config.missions[0]), 'rooms/:code/join tidak mengirim correctIndex');
-
-const secondStudent = await joined200[1].json();
-const monthNow = new Date().toISOString().slice(0, 7);
-const usageBeforeResume = db.prepare('SELECT class_sessions FROM edu_game_usage WHERE uid = ? AND month = ?').get(U_CLASS, monthNow);
-r = await call(`/api/game/rooms/${roomCode}/join`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ nickname: 'Murid2', resumeToken: secondStudent.token }),
-});
+const ruangId = j.id;
+ok(r.status === 201 && /^N[A-HJ-NP-Z2-9]{5}$/.test(j.kode) && j.max_players === 40 && j.kunci.length >= 32, 'guru membuka ruang Nusantara berkode N dan 5 karakter untuk 40 murid');
+{
+  const d = doRuang(ruangId), baris = db.prepare('SELECT * FROM edu_game_rooms WHERE id = ?').get(ruangId);
+  ok(d.misi.join() === 'laut' && d.soal.length === 2, 'guru bisa memilih satu misi saja, misi yang tidak dikenal dibuang');
+  ok(!JSON.stringify(baris).includes(j.kode) && !JSON.stringify(baris).includes(j.kunci), 'kode dan kunci guru tidak disimpan mentah di D1');
+  ok(db.prepare('SELECT COUNT(*) AS n FROM edu_game_participants').get().n === 0, 'ruang baru tidak menulis baris per murid ke D1');
+}
+r = await call('/api/game/rooms', { headers: auth(T_CLASS) });
 j = await r.json();
-const usageAfterResume = db.prepare('SELECT class_sessions FROM edu_game_usage WHERE uid = ? AND month = ?').get(U_CLASS, monthNow);
-ok(r.status === 200 && j.resumed === true && usageBeforeResume.class_sessions === usageAfterResume.class_sessions, 'resumeToken menyambungkan ulang murid tanpa menambah kuota');
-
-r = await call(`/api/game/rooms/${roomCode}/progress`, {
-  method: 'POST',
-  headers: auth(firstStudent.token),
-  body: JSON.stringify({ type: 'answer', missionId: 'm1', answerIndex: 1, score: 50000 }),
-});
-j = await r.json();
-ok(r.status === 200 && j.score === 100 && j.feedback?.correct === true, 'jawaban murid divalidasi server dan manipulasi skor ditolak');
-
-r = await call(`/api/game/rooms/${roomCode}/progress`, {
-  method: 'POST',
-  headers: auth(firstStudent.token),
-  body: JSON.stringify({ type: 'finish' }),
-});
-ok(r.status === 200, 'murid selesai bermain');
-
-r = await call(`/api/game/rooms/${roomCode}/join`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ nickname: 'Murid21', avatar: 'cendekia' }),
-});
-ok(r.status === 201, 'kursi aktif yang selesai dapat dipakai murid ke-21');
-
-r = await call(`/api/game/rooms/${roomCode}/heartbeat`, { method: 'POST', headers: auth(secondStudent.token) });
-ok(r.status === 200, 'heartbeat peserta aktif berhasil');
-
-r = await call(`/api/game/rooms/${roomCode}/kick`, {
-  method: 'POST',
-  headers: auth(T_CLASS),
-  body: JSON.stringify({ participantId: secondStudent.participantId }),
-});
-ok(r.status === 200, 'guru dapat mengeluarkan murid');
-
-r = await call(`/api/game/rooms/${roomCode}/heartbeat`, { method: 'POST', headers: auth(secondStudent.token) });
-ok(r.status === 401, 'murid yang dikeluarkan ditolak pada heartbeat');
-
-db.prepare('UPDATE edu_game_usage SET class_sessions = 600 WHERE uid = ? AND month = ?').run(U_CLASS, monthNow);
-r = await call(`/api/game/rooms/${roomCode}/join`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ nickname: 'MuridKuotaHabis', avatar: 'ilmuwan' }),
-});
-ok(r.status === 409, 'join murid baru ditolak saat kuota bulanan Class (600) habis');
-
-r = await call(`/api/game/rooms/${roomCode}/finish`, { method: 'POST', headers: auth(T_CLASS) });
-ok(r.status === 200, 'guru menutup ruang');
-
-r = await call(`/api/game/rooms/${roomCode}/join`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ nickname: 'Terlambat', avatar: 'teknisi' }),
-});
-ok(r.status === 410, 'murid tidak bisa masuk setelah ruang ditutup');
+ok(j.rooms.length === 1 && j.rooms[0].nusantara === true && j.rooms[0].misi.join() === 'laut' && !('config_snapshot' in j.rooms[0]) && !('code_hash' in j.rooms[0]), 'daftar ruang memuat misi tanpa membocorkan soal atau hash kode');
+for (const [cara, aksi] of [['POST', 'join'], ['POST', 'progress'], ['POST', 'heartbeat'], ['POST', 'kick'], ['GET', 'report']]) {
+  r = await call(`/api/game/rooms/ABCD2345/${aksi}`, { method: cara, headers: auth(T_CLASS), ...(cara === 'POST' ? { body: '{}' } : {}) });
+  ok(r.status === 404, `alamat Ruang Kelas lama ${aksi} sudah dimatikan`);
+}
+r = await call('/api/game/rooms/ABCD2345');
+ok(r.status === 401, 'info ruang tidak lagi terbuka tanpa akun');
+r = await call(`/api/game/rooms/${ruangId}/start`, { method: 'POST', headers: auth(T_CLASS) });
+ok(r.status === 409 && db.prepare('SELECT status FROM edu_game_rooms WHERE id = ?').get(ruangId).status === 'waiting', 'ruang tanpa murid tidak bisa dimulai');
+for (const aksi of ['start', 'finish', 'kunci']) {
+  r = await call(`/api/game/rooms/${ruangId}/${aksi}`, { method: 'POST', headers: auth(T_PRO) });
+  ok(r.status === 404, `guru lain tidak bisa menjalankan ${aksi} pada ruang ini`);
+}
+r = await call(`/api/game/rooms/${ruangId}/report`, { headers: auth(T_PRO) });
+ok(r.status === 404, 'guru lain tidak bisa membuka laporan ruang');
+r = await call(`/api/game/rooms/${ruangId}/report`);
+ok(r.status === 401, 'laporan ruang wajib masuk akun');
+r = await call(`/api/game/rooms/${ruangId}/kunci`, { method: 'POST', headers: auth(T_CLASS) });
+ok(r.status === 200 && (await r.json()).kunci.length === 32, 'pemilik mendapat kunci baru saat menyambung ulang');
+r = await call(`/api/game/rooms/${ruangId}/finish`, { method: 'POST', headers: auth(T_CLASS) });
+ok(r.status === 200 && db.prepare('SELECT status FROM edu_game_rooms WHERE id = ?').get(ruangId).status === 'closed', 'pemilik menutup ruang');
+r = await call(`/api/game/rooms/${ruangId}/kunci`, { method: 'POST', headers: auth(T_CLASS) });
+ok(r.status === 410, 'ruang yang sudah ditutup tidak memberi kunci lagi');
 
 r = await call('/api/game/links', { method: 'POST', headers: auth(T_FREE), body: JSON.stringify({ gameId: 'x' }) });
 ok(r.status === 402, 'Paket Free tidak bisa membuat tautan tugas PRO');
@@ -526,7 +495,7 @@ j = await r.json();
 const sortGameId = j.id;
 ok(r.status === 201 && Boolean(sortGameId), 'guru Class dapat membuat game Sort & Match');
 
-db.prepare('UPDATE edu_game_usage SET class_sessions = 0 WHERE uid = ? AND month = ?').run(U_CLASS, monthNow);
+db.prepare('UPDATE edu_game_usage SET class_sessions = 0 WHERE uid = ? AND month = ?').run(U_CLASS, new Date().toISOString().slice(0, 7));
 r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: sortGameId }) });
 j = await r.json();
 const sortSessionId = j.sessionId;
@@ -794,48 +763,21 @@ kp = await kartProg({ type: 'finish' });
 ok(kp.st === 200 && kp.j.score === 140 && kp.j.max_score === 260, 'kart: skor akhir dan skor maksimal memuat bonus podium');
 r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: kartGameId, duration_min: 30 }) });
 j = await r.json();
-const kartRoom = j.code;
-ok(r.status === 201 && Boolean(kartRoom), 'guru Class membuat turnamen kelas Kart Racing');
-r = await call(`/api/game/rooms/${kartRoom}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: 'Pembalap', avatar: 'penjelajah' }) });
-const kartStudent = await r.json();
-const kartRoomProg = async (body) => { const x = await call(`/api/game/rooms/${kartRoom}/progress`, { method: 'POST', headers: auth(kartStudent.token), body: JSON.stringify(body) }); return { st: x.status, j: await x.json() }; };
-kp = await kartRoomProg({ type: 'answer', missionId: 'k2', answerIndex: 1 });
-ok(kp.st === 200 && kp.j.score === 100, 'turnamen: jawaban murid dinilai server');
-kp = await kartRoomProg({ type: 'race', place: 1 });
-ok(kp.st === 200 && kp.j.score === 100, 'turnamen: bonus podium ditolak bila balapan terlalu singkat');
-db.prepare('UPDATE edu_game_sessions SET started_at = ? WHERE room_id IS NOT NULL AND player_name = ?').run(new Date(Date.now() - 200_000).toISOString(), 'Pembalap');
-kp = await kartRoomProg({ type: 'race', place: 1 });
-ok(kp.st === 200 && kp.j.score === 160, 'turnamen: juara 1 mendapat bonus 60');
-kp = await kartRoomProg({ type: 'race', place: 1 });
-ok(kp.st === 200 && kp.j.score === 160, 'turnamen: bonus hanya sekali');
-kp = await kartRoomProg({ type: 'finish' });
-ok(kp.st === 200, 'turnamen: murid menyelesaikan balapan');
-await call(`/api/game/rooms/${kartRoom}/finish`, { method: 'POST', headers: auth(T_CLASS) });
+ok(r.status === 201 && doRuang(j.id).misi.length === 8, 'soal Kart Racing dimainkan bersama hanya di dunia Ekspedisi Nusantara, bukan turnamen Kart');
+await call(`/api/game/rooms/${j.id}/finish`, { method: 'POST', headers: auth(T_CLASS) });
 {
-  const idRuang = db.prepare("SELECT room_id AS id FROM edu_game_sessions WHERE player_name = 'Pembalap'").get().id;
+  const cfg = db.prepare('SELECT config_json FROM edu_games WHERE id = ?').get(kartGameId).config_json, idRuang = '99999999-9999-4999-8999-999999999999';
+  const mulai = new Date(Date.now() - 200_000).toISOString(), tamat = new Date().toISOString(), nanti = new Date(Date.now() + 36e5).toISOString();
+  db.prepare("INSERT INTO edu_game_rooms (id, game_id, uid, code_hash, code_hint, title, status, max_players, duration_min, config_snapshot, created_at, ended_at, expires_at) VALUES (?, ?, ?, 'hash-lama', 'LAMA', 'Turnamen lama', 'closed', 40, 30, ?, ?, ?, ?)").run(idRuang, kartGameId, U_CLASS, cfg, mulai, tamat, nanti);
+  db.prepare("INSERT INTO edu_game_participants (id, room_id, nickname, token_hash, avatar, status, score, missions_done, missions_total, correct_count, wrong_count, joined_at, last_seen_at) VALUES ('p-lama', ?, 'Pembalap', 'tok-lama', 'penjelajah', 'finished', 160, 1, 2, 1, 0, ?, ?)").run(idRuang, mulai, tamat);
+  db.prepare("INSERT INTO edu_game_sessions (id, game_id, room_id, uid, mode, player_id, player_name, token_hash, status, answered_json, score, correct_count, wrong_count, stars_collected, started_at, finished_at, expires_at) VALUES ('s-lama', ?, ?, ?, 'class', 'p-lama', 'Pembalap', 'tok-lama', 'completed', ?, 160, 1, 0, 0, ?, ?, ?)").run(kartGameId, idRuang, U_CLASS, JSON.stringify({ k2: { correct: true, points: 100 } }), mulai, tamat, nanti);
   r = await call(`/api/game/rooms/${idRuang}/report`, { headers: auth(T_CLASS) });
   j = await r.json();
   const baris = j.participants?.find(x => x.nickname === 'Pembalap');
-  ok(r.status === 200 && j.soal.length === 2 && baris?.jawaban.k2[1] === 1 && baris.duration_sec >= 190, 'turnamen: laporan ruang memuat jawaban per soal dan lama bermain');
+  ok(r.status === 200 && j.soal.length === 2 && baris?.score === 160 && baris.max_score > 0 && baris.duration_sec >= 190 && 'k2' in baris.jawaban, 'laporan Ruang Kelas lama tetap bisa dibuka');
   ok(!('answered_json' in baris) && !('token_hash' in baris), 'laporan ruang tidak memuat data mentah atau token');
-  r = await call(`/api/game/rooms/${kartRoom}/report`, { headers: auth(T_CLASS) });
-  ok(r.status === 200, 'laporan ruang tetap bisa dibuka dengan kode');
   r = await call(`/api/game/rooms/${idRuang}/report`, { headers: auth(T_PRO) });
-  ok(r.status === 404, 'guru lain tidak bisa membuka laporan ruang lewat id');
-  r = await call(`/api/game/rooms/${idRuang}/report`);
-  ok(r.status === 401, 'laporan ruang wajib masuk akun');
-  r = await call('/api/game/rooms', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: kartGameId, duration_min: 30 }) });
-  const baru = await r.json();
-  r = await call(`/api/game/rooms/${baru.id}/start`, { method: 'POST', headers: auth(T_PRO) });
-  ok(r.status === 404, 'guru lain tidak bisa memulai ruang lewat id');
-  r = await call(`/api/game/rooms/${baru.id}/start`, { method: 'POST', headers: auth(T_CLASS) });
-  ok(r.status === 200 && (await r.json()).status === 'running', 'pemilik memulai ruang lewat id tanpa kode lengkap');
-  r = await call(`/api/game/rooms/${baru.id}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: 'Tamu', avatar: 'penjelajah' }) });
-  ok(r.status >= 400, 'id ruang tidak dapat dipakai murid untuk masuk');
-  r = await call(`/api/game/rooms/${baru.id}/finish`, { method: 'POST', headers: auth(T_PRO) });
-  ok(r.status === 404, 'guru lain tidak bisa menutup ruang lewat id');
-  r = await call(`/api/game/rooms/${baru.id}/finish`, { method: 'POST', headers: auth(T_CLASS) });
-  ok(r.status === 200 && db.prepare('SELECT status FROM edu_game_rooms WHERE id = ?').get(baru.id).status === 'closed', 'pemilik menutup ruang lewat id tanpa kode lengkap');
+  ok(r.status === 404, 'guru lain tidak bisa membuka laporan ruang lama');
 }
 
 r = await call('/api/game/solo/start', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: sortGameId }) });
@@ -848,22 +790,22 @@ const kuotaGameRes = await call('/api/game/games', { method: 'POST', headers: au
 const jatahGameId = (await kuotaGameRes.json()).id;
 const proQuota = async () => (await (await call('/api/game/me', { headers: auth(T_PRO) })).json()).class_quota;
 const proRoom = async () => { const x = await call('/api/game/rooms', { method: 'POST', headers: auth(T_PRO), body: JSON.stringify({ gameId: jatahGameId, duration_min: 30 }) }); return { st: x.status, j: await x.json() }; };
-const joinRoom = (code, nama) => call(`/api/game/rooms/${code}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.9.9.9' }, body: JSON.stringify({ nickname: nama, avatar: 'penjelajah' }) });
-const roomAct = (code, act) => call(`/api/game/rooms/${code}/${act}`, { method: 'POST', headers: auth(T_PRO) });
+const joinRoom = (id) => { doRuang(id).murid++; };
+const roomAct = (id, act) => call(`/api/game/rooms/${id}/${act}`, { method: 'POST', headers: auth(T_PRO) });
 let q = await proQuota();
 ok(q.limit === 4 && q.used === 0 && q.remaining === 4, 'PRO: jatah 4 sesi kelas per bulan, belum ada yang terpakai');
 let rm = await proRoom();
 ok(rm.st === 201 && (await proQuota()).used === 0, 'membuat ruang belum memakai jatah');
-r = await roomAct(rm.j.code, 'finish');
+r = await roomAct(rm.j.id, 'finish');
 ok((await proQuota()).used === 0, 'ruang ditutup tanpa dimulai tidak memakai jatah');
 for (let i = 0; i < 4; i++) {
   rm = await proRoom();
-  await joinRoom(rm.j.code, `Murid${i}A`);
-  await joinRoom(rm.j.code, `Murid${i}B`);
-  r = await roomAct(rm.j.code, 'start');
-  const again = await roomAct(rm.j.code, 'start');
-  ok(r.status === 200 && again.status === 200 && (await proQuota()).used === i + 1, `ruang kelas ke-${i + 1} dimulai dan start ganda tidak dihitung dua kali`);
-  await roomAct(rm.j.code, 'finish');
+  joinRoom(rm.j.id);
+  joinRoom(rm.j.id);
+  r = await roomAct(rm.j.id, 'start');
+  const again = await roomAct(rm.j.id, 'start');
+  ok(r.status === 200 && again.status === 200 && (await proQuota()).used === i + 1, `ruang ke-${i + 1} dimulai dan start ganda tidak dihitung dua kali`);
+  await roomAct(rm.j.id, 'finish');
 }
 q = await proQuota();
 ok(q.used === 4 && q.remaining === 0, 'PRO: jatah bulan ini habis setelah 4 ruang dimulai');
@@ -872,19 +814,20 @@ ok(rm.st === 409 && rm.j.error === 'quota', 'membuat ruang ke-5 ditolak saat jat
 let cr = await handleGameAdmin(new Request('http://localhost/api/admin/game/credits', { method: 'POST', body: JSON.stringify({ uid: U_PRO, sessions: 10, note: 'uji' }) }), env, '/api/admin/game/credits');
 ok(cr.status === 201 && (await proQuota()).credits_left === 10, 'admin menambah paket 10 sesi tambahan');
 rm = await proRoom();
-await joinRoom(rm.j.code, 'KreditA');
-await joinRoom(rm.j.code, 'KreditB');
-r = await roomAct(rm.j.code, 'start');
+joinRoom(rm.j.id);
+joinRoom(rm.j.id);
+r = await roomAct(rm.j.id, 'start');
 q = await proQuota();
 ok(r.status === 200 && q.credits_left === 9 && q.used === 4, 'ruang ke-5 memakai sesi tambahan, bukan jatah bulanan');
-await roomAct(rm.j.code, 'finish');
+await roomAct(rm.j.id, 'finish');
 ok((await proQuota()).credits_left === 9, 'ruang dengan 2 murid tidak dikembalikan jatahnya');
 rm = await proRoom();
-await roomAct(rm.j.code, 'start');
-ok((await proQuota()).credits_left === 8, 'ruang kosong dimulai memakai satu sesi tambahan');
-await roomAct(rm.j.code, 'finish');
+joinRoom(rm.j.id);
+await roomAct(rm.j.id, 'start');
+ok((await proQuota()).credits_left === 8, 'ruang berisi satu murid dimulai memakai satu sesi tambahan');
+await roomAct(rm.j.id, 'finish');
 ok((await proQuota()).credits_left === 9, 'ruang kurang dari 2 murid ditutup: sesi dikembalikan');
-await roomAct(rm.j.code, 'finish');
+await roomAct(rm.j.id, 'finish');
 ok((await proQuota()).credits_left === 9, 'pengembalian tidak terjadi dua kali');
 db.prepare('UPDATE edu_game_class_credits SET expires_at = ?').run('2020-01-01T00:00:00.000Z');
 db.prepare('UPDATE edu_game_class_credits SET sessions_used = sessions_total').run();
@@ -892,73 +835,50 @@ ok((await proQuota()).remaining === 0, 'sesi tambahan kedaluwarsa atau habis tid
 cr = await handleGameAdmin(new Request('http://localhost/api/admin/game/credits', { method: 'POST', body: JSON.stringify({ uid: 'bukan-uid' }) }), env, '/api/admin/game/credits');
 ok(cr.status === 400, 'admin menolak uid tidak valid');
 
-const hits = new Map();
-const countingLimiter = (max) => ({ async limit({ key }) { const n = (hits.get(key) || 0) + 1; hits.set(key, n); return { success: n <= max }; } });
-db.prepare("UPDATE edu_game_usage SET rooms_started = 0 WHERE uid = ?").run(U_PRO);
+r = await handleGameAdmin(new Request('http://localhost/api/admin/game/config', { method: 'POST', body: JSON.stringify({ ruang_nusantara: { aktif: true, harian: 0 } }) }), env, '/api/admin/game/config');
+ok(r.status === 200, 'admin mengubah batas ruang harian');
 resetGameCache();
+db.prepare('UPDATE edu_game_usage SET rooms_started = 0 WHERE uid = ?').run(U_PRO);
 rm = await proRoom();
-const savedPublic = env.RATE_LIMITER_PUBLIC;
-env.RATE_LIMITER_PUBLIC = countingLimiter(60);
-env.RATE_LIMITER_GAME_TOKEN = countingLimiter(60);
-env.RATE_LIMITER_GAME_ROOM = countingLimiter(600);
-const crowd = [];
-for (let i = 0; i < 40; i++) {
-  const jr = await joinRoom(rm.j.code, `Kelas${i}`);
-  crowd.push(jr.status === 201 ? (await jr.json()).token : '');
-}
-ok(crowd.every(Boolean), '40 murid dari satu IP semuanya bisa bergabung tanpa 429');
-let rateErr = 0;
-for (let round = 0; round < 2; round++) {
-  for (const t of crowd) {
-    const hb = await call(`/api/game/rooms/${rm.j.code}/heartbeat`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'CF-Connecting-IP': '10.9.9.9' } });
-    if (hb.status !== 200) rateErr++;
-    const pg = await call(`/api/game/rooms/${rm.j.code}/progress`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.9.9.9' }, body: JSON.stringify({ type: 'star', starsCount: 0 }) });
-    if (pg.status !== 200) rateErr++;
-  }
-}
-ok(rateErr === 0, '40 murid satu IP: 160 heartbeat dan progres tanpa 429 (kunci per token)');
-let tokenBlocked = 0;
-for (let i = 0; i < 70; i++) {
-  const hb = await call(`/api/game/rooms/${rm.j.code}/heartbeat`, { method: 'POST', headers: { Authorization: 'Bearer ' + crowd[0], 'CF-Connecting-IP': '10.9.9.9' } });
-  if (hb.status === 429) tokenBlocked++;
-}
-ok(tokenBlocked > 0, 'satu token yang membanjiri tetap kena batas laju');
+joinRoom(rm.j.id);
+r = await roomAct(rm.j.id, 'start');
+j = await r.json();
+ok(r.status === 409 && j.error === 'penuh' && (await proQuota()).used === 0, 'batas harian situs menahan ruang baru tanpa memotong jatah guru');
+await handleGameAdmin(new Request('http://localhost/api/admin/game/config', { method: 'POST', body: JSON.stringify({ ruang_nusantara: { aktif: false, harian: 20 } }) }), env, '/api/admin/game/config');
+resetGameCache();
+ok((await (await call('/api/game/me', { headers: auth(T_PRO) })).json()).ruang_nusantara === false && (await roomAct(rm.j.id, 'start')).status === 503, 'sakelar admin mematikan Main Bersama');
+await handleGameAdmin(new Request('http://localhost/api/admin/game/config', { method: 'POST', body: JSON.stringify({ ruang_nusantara: { aktif: true, harian: 20 } }) }), env, '/api/admin/game/config');
+resetGameCache();
+await roomAct(rm.j.id, 'finish');
 {
-  const roomRow = db.prepare('SELECT id, config_snapshot FROM edu_game_rooms ORDER BY created_at DESC LIMIT 1').get();
-  const ms = (JSON.parse(roomRow.config_snapshot).missions || []).slice(0, 2);
-  const tok = crowd[1];
-  const send = (m) => call(`/api/game/rooms/${rm.j.code}/progress`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.9.9.8' }, body: JSON.stringify({ type: 'answer', missionId: m.id, answerIndex: 0 }) });
+  r = await call('/api/game/links', { method: 'POST', headers: auth(T_CLASS), body: JSON.stringify({ gameId: classGameId, days: 7, max_sessions: 40 }) });
+  const lk = await r.json();
+  r = await pub('start', { token: lk.token, nama: 'Serentak', kelas: '7A', clientKey: 'perangkat-serentak-01' });
+  const tok = (await r.json()).sessionToken;
   const realPrepare = env.DB.prepare.bind(env.DB);
   let arrivals = 0, release;
   const barrier = new Promise(res => { release = res; });
   env.DB.prepare = (sql) => {
     const st = realPrepare(sql);
-    if (!sql.startsWith('SELECT p.id AS p_id')) return st;
+    if (!sql.startsWith('SELECT * FROM edu_game_link_sessions WHERE token_hash')) return st;
     return { bind: (...a) => { const b = st.bind(...a); return { first: async () => { const v = await b.first(); arrivals++; if (arrivals >= 2) release(); else await barrier; return v; } }; } };
   };
-  const res = await Promise.all(ms.map(send));
+  const res = await Promise.all(['m1', 'm2'].map(id => prog(tok, { type: 'answer', missionId: id, answerIndex: 0 })));
   env.DB.prepare = realPrepare;
   const accepted = res.filter(x => x.status === 200).length, busy = res.filter(x => x.status === 409).length;
-  const th = (await import('node:crypto')).createHash('sha256').update(tok).digest('hex');
-  const row = db.prepare('SELECT answered_json FROM edu_game_sessions WHERE room_id = ? AND token_hash = ?').get(roomRow.id, th);
-  ok(ms.length === 2 && accepted === 1 && busy === 1 && Object.keys(JSON.parse(row.answered_json)).length === accepted, 'dua jawaban serentak tidak saling menimpa: yang ditolak diminta kirim ulang');
-  const missIp = '10.7.7.7', missHits = new Map();
+  const row = db.prepare("SELECT answered_json FROM edu_game_link_sessions WHERE player_name = 'Serentak'").get();
+  ok(accepted === 1 && busy === 1 && Object.keys(JSON.parse(row.answered_json)).length === 1, 'dua jawaban serentak tidak saling menimpa: yang ditolak diminta kirim ulang');
+  const missHits = new Map(), missIp = '10.7.7.7';
   env.RATE_LIMITER_MISS = { async limit({ key }) { const n = (missHits.get(key) || 0) + 1; missHits.set(key, n); return { success: n <= 5 }; } };
-  for (let i = 0; i < 7; i++) await call('/api/game/rooms/' + 'ABCDEFGH'.slice(0, 7) + '23456789'[i] + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': missIp }, body: JSON.stringify({ nickname: 'Tebak', avatar: 'penjelajah' }) });
-  r = await call(`/api/game/rooms/${rm.j.code}`, { headers: { 'CF-Connecting-IP': missIp } });
-  ok(r.status === 429, 'IP yang menebak banyak kode ruang diblokir sementara');
-  r = await call(`/api/game/rooms/${rm.j.code}`, { headers: { 'CF-Connecting-IP': '10.7.7.8' } });
-  ok(r.status === 200, 'murid di IP lain tetap bisa masuk ruang');
+  for (let i = 0; i < 7; i++) await pub('info', { token: 'b'.repeat(31) + i }, { 'CF-Connecting-IP': missIp });
+  ok((await pub('info', { token: lk.token }, { 'CF-Connecting-IP': missIp })).status === 429, 'IP yang menebak banyak tautan diblokir sementara');
+  ok((await pub('info', { token: lk.token }, { 'CF-Connecting-IP': '10.7.7.8' })).status === 200, 'murid di IP lain tetap bisa membuka tautan');
   delete env.RATE_LIMITER_MISS;
 }
-env.RATE_LIMITER_PUBLIC = savedPublic;
-delete env.RATE_LIMITER_GAME_TOKEN;
-delete env.RATE_LIMITER_GAME_ROOM;
-await roomAct(rm.j.code, 'finish');
 
 r = await call('/api/game/me', { headers: auth(T_TRIAL) });
 j = await r.json();
-ok(j.class_quota === null, 'PRO Terbatas tidak punya jatah ruang kelas');
+ok(j.class_quota === null, 'PRO Terbatas tidak punya jatah Main Bersama');
 
 if (fail > 0) {
   console.error(`\nTotal gagal: ${fail}`);

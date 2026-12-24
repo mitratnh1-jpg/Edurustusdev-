@@ -98,6 +98,10 @@ Peti muatan di bab pelayaran perlu kunci sejak awal, jadi hanya memakai soal yan
 
 Bonus podium hanya berlaku untuk game Kart Racing dan balapan pertama yang selesai sebelum tugas ditutup; server tetap menolak podium di bawah 70 detik.
 
+## Misi pilihan guru dan Main Bersama
+
+Game membaca misi dari `gw.misi()` dan melapor lewat `gw.misiTamat(bab)` dan `gw.misiTuntas()`. Pada Main Bersama, `ruang.js` memegang sambungan WebSocket dan menjawab panggilan yang sama dengan tautan tugas, jadi kode Godot tidak tahu bedanya. Rincian di `RUANG-NUSANTARA.md`.
+
 ## Pengujian
 
 - `tests/smoke_tugas.gd` menguji alur tugas dari sisi game: satu permintaan per soal, coba lagi tanpa permintaan, sambungan putus, soal dilewati, tugas selesai, dan tautan ditutup.
@@ -119,6 +123,6 @@ Bonus podium hanya berlaku untuk game Kart Racing dan balapan pertama yang seles
 
 Skor memakai nilai Pengetahuan: 10 per soal tepat langsung, 5 per soal yang dijawab setelah petunjuk. Hitungannya mengikuti simpanan di perangkat, jadi perangkat yang dipakai bergantian perlu **Perjalanan Baru**.
 
-Game sendiri tidak mengirim apa pun ke luar. CSP `/game/greenway-3d/*` tetap `connect-src 'self'`, dan alamat kembali hanya diterima bila berbentuk `/tools/game-studio/#ekspedisi…`. Pada tugas PRO (`edu.greenway.tugas`) form ini mati karena nilai dicatat server.
+Game sendiri tidak mengirim apa pun ke luar. CSP `/game/greenway-3d/*` hanya mengizinkan server sendiri (`'self'` dan `wss://edu.rutusdev.com` untuk Main Bersama), dan alamat kembali hanya diterima bila berbentuk `/tools/game-studio/#ekspedisi…`. Pada tugas PRO (`edu.greenway.tugas`) form ini mati karena nilai dicatat server.
 
 Skrip Apps Script yang dipasang sebelum 23 Desember 2026 membatasi jumlah soal 100 per kiriman. Murid 3D yang menjawab lebih dari itu perlu guru memasang ulang kode dari tombol **Salin kode Apps Script**.

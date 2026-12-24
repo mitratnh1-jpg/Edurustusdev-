@@ -81,8 +81,6 @@ interface MysteryEscapeGameProps {
   game: GameRecord;
   playerName: string;
   avatarId: AvatarId;
-  mode: 'solo' | 'class';
-  roomCode?: string;
   muted: boolean;
   difficulty?: DifficultyLevel;
   initialProgress?: { score: number; correctCount: number; wrongCount: number; answeredIds: string[] };
@@ -431,8 +429,6 @@ export function MysteryEscapeGame({
   game,
   playerName,
   avatarId,
-  mode,
-  roomCode,
   muted,
   difficulty = 'medium',
   initialProgress,
@@ -454,7 +450,7 @@ export function MysteryEscapeGame({
   const allowRestart = !onSubmitAnswer;
   const mastery = useMasteryState();
 
-  const saveKey = `${game.id}|${game.updatedAt}|${mode}|${roomCode || ''}|${playerName}`;
+  const saveKey = `${game.id}|${game.updatedAt}|solo||${playerName}`;
   const [restored] = useState<EscapeSave | null>(() => (allowRestart && !initialProgress ? loadEscapeSave(saveKey) : null));
   const [solvedMap, setSolvedMap] = useState<Record<string, boolean>>(() => {
     if (restored) return restored.solvedMap || {};
@@ -2678,7 +2674,7 @@ export function MysteryEscapeGame({
               <p className="text-xs font-semibold uppercase tracking-wide text-[#0369a1]">Escape Room dijeda</p>
               <h3 className="text-xl font-extrabold text-[#080b14] mt-0.5 truncate">{game.title}</h3>
               <p className="text-xs text-zinc-600 mt-0.5">
-                {mode === 'class' ? `Ruang ${roomCode || ''}` : 'Single Player'} · {playerName}
+                Single Player · {playerName}
               </p>
             </div>
             <DualXpBadge compact />

@@ -17,9 +17,11 @@ import { handlePulse } from './sadira-pulse';
 import { handleNotifyHook, notifSweep } from './notif';
 import { handleGame, gameCleanup } from './game';
 import { handleLiveWs } from './live';
+import { handleEkspedisi } from './ekspedisi';
 
 export { NotifHub } from './notif';
 export { LiveRoom } from './live';
+export { EkspedisiRoom } from './ekspedisi';
 
 // Negara EEA + Inggris + Swiss (cakupan kebijakan persetujuan pengguna UE milik Google).
 const EEA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
@@ -37,6 +39,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (p.startsWith('/api/live/') && m === 'GET') {
     try { return await handleLiveWs(req, env, p.slice(10).replace(/\/$/, '').toUpperCase()); } catch (e) { console.error('live error', e instanceof Error ? e.message : 'x'); return json({ error: 'server' }, 500); }
+  }
+  if (p.startsWith('/api/ekspedisi/') && m === 'GET') {
+    try { return await handleEkspedisi(req, env, p.slice(15).replace(/\/$/, '').toUpperCase()); } catch (e) { console.error('ekspedisi error', e instanceof Error ? e.message : 'x'); return json({ error: 'server' }, 500); }
   }
   if (p === '/api/edu/notify') {
     try { return await handleNotifyHook(req, env, ctx); } catch (e) { console.error('notify error', e instanceof Error ? e.message : 'x'); return json({ error: 'server' }, 500); }

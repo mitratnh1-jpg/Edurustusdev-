@@ -9,7 +9,8 @@ type PlanRep = { plan: string; name: string; kind: string; seats: number; monthl
 type Reports = { configured: boolean; months?: Month[]; by_plan?: PlanRep[]; mrr?: number; paying?: number };
 type Cfg = { usd_idr: number; workers_usd: number; db_usd: number; r2_free_gb: number; r2_gb_usd: number; d1_free_gb: number; d1_gb_usd: number };
 type Snap = { day: string; r2_bytes: number; files: number; doc_bytes: number; docs: number; users: number; collectors: number; attempts_30d: number; submissions_month: number; attempt_bytes?: number; orphans?: number; missing?: number };
-type Costs = { ready: boolean; cached?: boolean; cfg?: Cfg; now?: Snap; estimate?: { d1_pct?: number; r2_usd: number; d1_usd: number; fixed_usd: number; total_usd: number; total_idr: number; per_gb_idr: number }; history?: Snap[]; top?: { uid: string; bytes: number; items: number }[]; per_user_bytes?: number; live?: { sesi: number; murid: number; respons: number; gbs: number; req: number } | null };
+type BiayaRuang = { sesi: number; murid: number; respons: number; gbs: number; req: number };
+type Costs = { ready: boolean; cached?: boolean; cfg?: Cfg; now?: Snap; estimate?: { d1_pct?: number; r2_usd: number; d1_usd: number; fixed_usd: number; total_usd: number; total_idr: number; per_gb_idr: number }; history?: Snap[]; top?: { uid: string; bytes: number; items: number }[]; per_user_bytes?: number; live?: BiayaRuang | null; ruang?: BiayaRuang | null };
 type Recon = { apply: boolean; scanned: number; orphans: string[]; deleted: number; missing: string[]; done: boolean };
 
 const rp = (n: number) => 'Rp' + Math.round(Number(n || 0)).toLocaleString('id-ID');
@@ -17,6 +18,30 @@ const num = (n: number) => Number(n || 0).toLocaleString('id-ID');
 const size = (n: number) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2).replace('.', ',') + ' GB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
 const pct = (a: number, b: number) => b ? (100 * a / b).toFixed(1).replace('.', ',') + '%' : '—';
 const mon = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+
+type RuangNusa = { aktif: boolean; harian: number; hari_ini: number };
+
+function AturRuangNusantara() {
+  const d = useLoad<{ ruang_nusantara: RuangNusa }>(() => api('game/overview'), []);
+  const [harian, setHarian] = useState<number | null>(null), [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const r = d.data?.ruang_nusantara;
+  const simpan = async (isi: Partial<Pick<RuangNusa, 'aktif' | 'harian'>>, kata: string) => {
+    if (!r) return;
+    setBusy(true); setErr(''); setMsg('');
+    try { await api('game/config', { method: 'POST', json: { ruang_nusantara: { aktif: r.aktif, harian: r.harian, ...isi } } }); setHarian(null); setMsg(kata); d.reload(); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+  };
+  return <details className="sp-add"><summary>Ruang Nusantara (Main Bersama){r ? r.aktif ? ': menyala' : ': mati' : ''}</summary>
+    {d.err && <p className="err" role="alert">{d.err}</p>}
+    {r && <form className="form" onSubmit={e => { e.preventDefault(); void simpan({ harian: harian ?? r.harian }, 'Batas harian disimpan.'); }}>
+      <p className="dim">Hari ini {num(r.hari_ini)} dari {num(r.harian)} ruang sudah dimulai di seluruh situs. Batas ini menahan tagihan: 20 ruang per hari selama 90 menit penuh masih kira-kira sebesar kuota Durable Object bulanan yang termasuk paket Workers berbayar.</p>
+      <div className="fld"><label htmlFor="rn-harian">Batas ruang per hari</label><input id="rn-harian" type="number" min={0} max={1000} value={harian ?? r.harian} onChange={e => setHarian(Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))))} /></div>
+      <div className="foot"><button className="btn pri" disabled={busy || harian === null || harian === r.harian}>Simpan batas</button>
+        <button type="button" className={r.aktif ? 'btn danger' : 'btn'} disabled={busy} onClick={() => void simpan({ aktif: !r.aktif }, r.aktif ? 'Main Bersama dimatikan. Ruang yang sedang berjalan tetap selesai.' : 'Main Bersama dinyalakan.')}>{r.aktif ? 'Matikan Main Bersama' : 'Nyalakan Main Bersama'}</button></div>
+    </form>}
+    {err && <p className="err" role="alert">{err}</p>}
+    {msg && <p className="ok" role="status">{msg}</p>}
+  </details>;
+}
 
 function Bars({ rows, fmtv }: { rows: [string, number][]; fmtv: (n: number) => string }) {
   const max = Math.max(1, ...rows.map(r => r[1]));
@@ -69,7 +94,7 @@ export function EduCosts({ plans, teachers, openUser }: { plans: { code: string;
     ['Data di D1', size(n.doc_bytes + (n.attempt_bytes || 0)), `${num(n.docs)} cadangan ${size(n.doc_bytes)} · jawaban murid ${size(n.attempt_bytes || 0)} · ${e.d1_usd ? '$' + e.d1_usd.toFixed(2) : 'dalam kuota gratis'}`],
     ['Kapasitas D1', `${d1p.toLocaleString('id-ID')}%`, d1p >= 60 ? 'Mendekati batas 10 GB per database. Turunkan masa simpan jawaban atau pindahkan data lama.' : 'dari batas 10 GB per database (cadangan + jawaban murid)'],
     ['Guru dengan data', num(n.users), `rata-rata ${size(perUser)} per guru`],
-    ...(c.live ? [['Interaksi Kelas (30 hari)', num(c.live.sesi) + ' sesi', `${num(c.live.murid)} murid · ${num(c.live.respons)} respons · ±${num(Math.round(c.live.gbs))} GB-s · $${(c.live.gbs / 1e6 * 12.5 + c.live.req / 1e6 * 0.15).toFixed(4)} di atas kuota`] as [string, string, string]] : []),
+    ...([['Interaksi Kelas (30 hari)', c.live], ['Ruang Nusantara (30 hari)', c.ruang]] as [string, BiayaRuang | null | undefined][]).flatMap(([n, r]) => r ? [[n, num(r.sesi) + ' sesi', `${num(r.murid)} murid · ${num(r.respons)} respons · ±${num(Math.round(r.gbs))} GB-s · $${(r.gbs / 1e6 * 12.5 + r.req / 1e6 * 0.15).toFixed(4)} di atas kuota`] as [string, string, string]] : []),
     ['Kiriman murid', num(n.submissions_month), `bulan ini · ${num(n.attempts_30d)} jawaban 30 hari · ${num(n.collectors)} pengumpul`],
   ];
   const bundles = plans.filter(p => p.kind !== 'app' || p.code === 'hadir' || p.code === 'lesson');
@@ -100,6 +125,8 @@ export function EduCosts({ plans, teachers, openUser }: { plans: { code: string;
           <div className="fld" key={key}><label htmlFor={'cc-' + key}>{l}</label><input id={'cc-' + key} type="number" min={0} step="any" value={cf[key]} onChange={x => setCfg(o => ({ ...o, [key]: Number(x.target.value) }))} /></div>)}
         <div className="foot"><button className="btn pri" disabled={busy}>Simpan asumsi</button></div>
       </form></details>
+
+    <AturRuangNusantara />
 
     <h4>Rekonsiliasi berkas R2</h4>
     <p className="dim">Cron harian memeriksa 5.000 objek per hari dan menghapus objek R2 tanpa catatan berkas yang berumur lebih dari 24 jam. Baris berkas yang objeknya hilang hanya dilaporkan.</p>

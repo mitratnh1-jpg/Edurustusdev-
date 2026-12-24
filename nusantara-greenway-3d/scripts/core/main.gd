@@ -67,6 +67,7 @@ var ulang_bab := false
 var catatan_balap: Dictionary = {}
 var teks_balap := ""
 var petunjuk_balap := 0
+var layar_misi: LayarMisi
 
 func _ready() -> void:
 	Huruf.pasang()
@@ -254,7 +255,7 @@ func _saat_benturan(kekuatan: float, titik: Vector3, normal: Vector3, lawan: Nod
 func _tampil_menu() -> void:
 	menu = MenuKarakter.new()
 	add_child(menu)
-	menu.dipilih.connect(func(id: String) -> void: _tanya_jalur(func() -> void: mulai_balapan(id)))
+	menu.dipilih.connect(func(id: String) -> void: _tanya_jalur(func() -> void: _mulai_dari_menu(id)))
 	menu.lanjutkan.connect(lanjutkan_petualangan)
 	menu.baru.connect(func() -> void:
 		menu.queue_free()
@@ -327,8 +328,14 @@ func _catat_balapan() -> void:
 	if kuis != null:
 		catatan_balap["tepat"] = kuis.benar
 		catatan_balap["soal"] = kuis.benar + kuis.salah
-	teks_balap = HasilBab.teks(Petualangan.muat().rekam(catatan_balap))
+	var simpanan := Petualangan.muat()
+	teks_balap = HasilBab.teks(simpanan.rekam(catatan_balap))
 	catatan_balap = {}
+	if MisiGuru.aktif():
+		simpanan.tamatkan_misi("balap")
+		var berikut := MisiGuru.berikut(simpanan.misi_tamat)
+		teks_balap += "\n" + _teks_misi_berikut(berikut)
+		hud.teks_lanjut = "Misi berikutnya" if berikut != "" else "Selesai"
 
 func _kamera_menu(ya: bool) -> void:
 	if not ya:
@@ -346,14 +353,86 @@ func _kamera_menu(ya: bool) -> void:
 	kamera_menu.look_at_from_position(titik - maju * 13.0 + trek.kanan(14) * 5.0 + Vector3.UP * 5.5, titik + maju * 40.0 + Vector3.UP * 4.0)
 	kamera_menu.current = true
 
+func _mulai_dari_menu(id: String) -> void:
+	if MisiGuru.aktif():
+		mulai_misi(id)
+	else:
+		mulai_balapan(id)
+
 func lanjutkan_petualangan() -> void:
 	var simpanan := Petualangan.muat()
+	if MisiGuru.aktif():
+		mulai_misi(DaftarKarakter.sah(simpanan.karakter))
+		return
 	if not simpanan.bisa_dilanjutkan():
 		return
 	intro_aktif = false
 	var id := DaftarKarakter.sah(simpanan.karakter)
 	mulai_balapan(id)
 	mulai_petualangan(simpanan.babak)
+
+func mulai_misi(id: String) -> void:
+	var simpanan := Petualangan.muat()
+	var misi := MisiGuru.berikut(simpanan.misi_tamat)
+	if misi == "":
+		if not TugasGuru.belum().is_empty():
+			_tutup_misi()
+			return
+		Petualangan.mulai_baru()
+		misi = MisiGuru.berikut([])
+	_buka_misi(id, misi)
+
+func _buka_misi(id: String, misi: String) -> void:
+	var simpanan := Petualangan.muat()
+	simpanan.karakter = id
+	simpanan.simpan()
+	JalurEkspedisi.atur(simpanan.jalur)
+	var lanjutan: bool = simpanan.berjalan.get("bab") == misi
+	intro_aktif = misi == "balap"
+	mulai_balapan(id)
+	ulang_bab = not lanjutan
+	if misi != "balap":
+		mulai_petualangan(MisiGuru.PINTU[misi])
+
+func _akhir_misi(bab: String) -> bool:
+	if not MisiGuru.aktif():
+		return false
+	petualangan.tamatkan_misi(bab)
+	var berikut := MisiGuru.berikut(petualangan.misi_tamat)
+	layar.tampil_akhir(layar.teks_akhir.text.split("\n\nBerikutnya:")[0] + "\n\n" + _teks_misi_berikut(berikut), "Misi berikutnya" if berikut != "" else "Selesai")
+	_pilihan_akhir(_misi_lanjut)
+	return true
+
+func _teks_misi_berikut(berikut: String) -> String:
+	if berikut != "":
+		return "Berikutnya: %s." % MisiGuru.NAMA[berikut]
+	var sisa := TugasGuru.belum().size()
+	return "Semua misi selesai!" + (" Tinggal %d soal penutup." % sisa if sisa > 0 else "")
+
+func _misi_lanjut() -> void:
+	if not MisiGuru.aktif():
+		return
+	var berikut := MisiGuru.berikut(Petualangan.muat().misi_tamat)
+	if berikut == "":
+		_tutup_misi()
+		return
+	if layar != null:
+		await _gelapkan(0.3)
+	_buka_misi(sheet_pemain, berikut)
+
+func _tutup_misi() -> void:
+	if layar_misi != null:
+		return
+	layar_misi = LayarMisi.new()
+	layar_misi.selesai.connect(func() -> void:
+		layar_misi.queue_free()
+		layar_misi = null
+		if menu == null:
+			_bersihkan_balapan()
+		else:
+			menu.queue_free()
+		_tampil_menu())
+	add_child(layar_misi)
 
 func _bersihkan_balapan() -> void:
 	_tutup_adegan_intro()
@@ -451,7 +530,10 @@ func mulai_balapan(id: String) -> void:
 	var pulang_kampung := Petualangan.muat().babak == "kampung"
 	if pulang_kampung:
 		hud.teks_lanjut = Istilah.PENUTUP
-	hud.petualangan.connect(mulai_petualangan.bind("kampung" if pulang_kampung else ""))
+	if MisiGuru.aktif():
+		hud.petualangan.connect(_misi_lanjut, CONNECT_ONE_SHOT)
+	else:
+		hud.petualangan.connect(mulai_petualangan.bind("kampung" if pulang_kampung else ""))
 	sentuh = TouchControls.new()
 	add_child(sentuh)
 	sentuh.pasang(kart.kontrol)
@@ -900,6 +982,8 @@ func _saat_candi_selesai() -> void:
 	if layar == null or petualangan == null:
 		return
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\n%s\n%s\n\nBerikutnya: %s. Pergi ke Dermaga Hulu dan belajar mengemudikan ketinting untuk menyusuri sungai." % [Istilah.bab("candi"), JelajahCandi.KESIMPULAN, petualangan.ringkasan() + _tutup_catatan("candi"), Istilah.bab("dermaga")])
+	if _akhir_misi("candi"):
+		return
 	layar.tawarkan_jalur()
 	if not layar.lanjut_ditekan.is_connected(_mulai_babak_sungai):
 		layar.lanjut_ditekan.connect(_mulai_babak_sungai, CONNECT_ONE_SHOT)
@@ -959,6 +1043,8 @@ func _saat_balap_sungai_selesai(peringkat: int) -> void:
 		var nama := "Kamu" if urut[n] == balap_sungai.pemain else DaftarKarakter.nama(balap_sungai.sheet[i]).capitalize()
 		baris += "%d. %s\n" % [n + 1, nama]
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nKamu finis di posisi %d dari %d.\n%sJawaban tepat langsung: %d  ·  setelah petunjuk: %d\n%s\n\nBerikutnya: %s. Sungai sudah sampai di laut, seperti petunjuk di candi. Bantu awak Kapal Ekspedisi Nusantara menyeberang ke Pulau Rahasia." % [Istilah.bab("sungai"), peringkat, urut.size(), baris, balap_sungai.benar, balap_sungai.salah, petualangan.ringkasan() + _tutup_catatan("sungai", peringkat), Istilah.bab("laut")])
+	if _akhir_misi("sungai"):
+		return
 	layar.tawarkan_jalur()
 	if not layar.lanjut_ditekan.is_connected(_mulai_babak_laut):
 		layar.lanjut_ditekan.connect(_mulai_babak_laut, CONNECT_ONE_SHOT)
@@ -1008,6 +1094,8 @@ func _saat_pelayaran_selesai() -> void:
 
 func _saat_laut_tamat(isi: String) -> void:
 	layar.tampil_akhir(isi % _tutup_catatan("laut"))
+	if _akhir_misi("laut"):
+		return
 	layar.tawarkan_jalur()
 
 func _saat_laut_selesai(kembali := false) -> void:
@@ -1029,6 +1117,8 @@ func _saat_pulau_selesai() -> void:
 		return
 	var peti := "ditemukan" if petualangan.artefak.has("kompas_kuno") else "belum ditemukan"
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\nTiga keping pengetahuan membuka Gua Terlarang.\nKeping pengetahuan: %d/3  ·  Kotak pertanyaan tepat langsung: %d/%d\nKerang emas: %d/%d  ·  Peti kuno: %s\n%s\n\nBerikutnya: %s. \nMasuki gua: lanjutkan cerita. Jelajahi pulau: cari kerang dan peti yang tersisa (tambahan)." % [Istilah.bab("pulau"), jelajah_pulau.jumlah_keping(), rintangan_pulau.kotak_benar, rintangan_pulau.kotak.size(), rahasia_pulau.kerang_terkumpul(), RahasiaPulau.JUMLAH_KERANG, peti, petualangan.ringkasan() + _tutup_catatan("pulau"), Istilah.bab("gua")], "Masuki gua", "Jelajahi pulau")
+	if _akhir_misi("pulau"):
+		return
 	layar.tawarkan_jalur()
 	_pilihan_akhir(_mulai_bawah.bind(bab_gua), _kembali_ke_pulau)
 
@@ -1129,6 +1219,8 @@ func _saat_bab_bawah_selesai() -> void:
 	var lanjut: BabBawah = {"gua": bab_perut, "perut": bab_jantung}.get(bab_bawah.kunci())
 	var berikut: String = Istilah.bab(Petualangan.LANJUTAN.get(bab_bawah.kunci(), "jantung"))
 	layar.tampil_akhir("[center][b]%s selesai[/b][/center]\n%s\nPertanyaan tepat langsung: %d/%d  ·  Mengulang: %d kali\n%s\n\nBerikutnya: %s." % [Istilah.bab(bab_bawah.kunci()), bab_bawah.rekap(), bab_bawah.jawab_benar, bab_bawah.jawab_soal, bab_bawah.jumlah_ulang(), petualangan.ringkasan() + _tutup_catatan(bab_bawah.kunci()), berikut], "Lanjutkan" if lanjut != null else "Pulang ke kampung", "Kembali ke pulau")
+	if _akhir_misi(bab_bawah.kunci()):
+		return
 	if lanjut != null:
 		layar.tawarkan_jalur()
 	_pilihan_akhir(_mulai_bawah.bind(lanjut) if lanjut != null else _dari_jantung, _kembali_ke_pulau)

@@ -1563,7 +1563,7 @@ func _tiba() -> void:
 	var lencana := "Lencana Pelayaran" if _tugas_awak_beres() and tugas["navigasi"] and tugas["kemudi"] else "-"
 	var petunjuk := "ditemukan" if tugas["rahasia"] else "belum ditemukan"
 	tamat.emit("[center][b]%s selesai[/b][/center]\nKapal Ekspedisi Nusantara berlabuh di Pulau Rahasia.\nTantangan selesai: navigasi, layar, muatan, badai.\nJawaban tepat langsung: %d  ·  Poin Pengalaman pelayaran: %d\nLencana: %s  ·  Petunjuk Pulau (peti bersandi): %s\n%s\n\nBerikutnya: %s. Turun dari kapal dan jelajahi pulau." % [Istilah.bab("laut"), benar, xp_dapat, lencana, petunjuk, petualangan.ringkasan() + "%s", Istilah.bab("pulau")])
-	if not layar.lanjut_ditekan.is_connected(_turun):
+	if not MisiGuru.aktif() and not layar.lanjut_ditekan.is_connected(_turun):
 		layar.lanjut_ditekan.connect(_turun, CONNECT_ONE_SHOT)
 
 func _turun() -> void:

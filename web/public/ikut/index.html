@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0369a1">
-<title>Gabung Interaksi Kelas · Rutusdev Edu</title>
+<title>Gabung ke kelas · Rutusdev Edu</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/ikut/ikut.css">
 <script src="/ikut/ikut.js" defer></script>
@@ -20,12 +20,20 @@
 <main class="ik-main">
   <section id="ikMasuk" class="ik-card" aria-labelledby="ikJudulMasuk">
     <h1 id="ikJudulMasuk">Gabung ke kelas</h1>
-    <p class="ik-sub">Masukkan kode yang tampil di layar guru. Tidak perlu akun. Slide guru akan tampil di sini dan berpindah mengikuti guru.</p>
+    <p class="ik-sub">Masukkan kode yang tampil di layar guru. Tidak perlu akun. Kode slide membuka slide guru di sini. Kode yang diawali huruf N membuka game Ekspedisi Nusantara.</p>
     <form id="ikForm" novalidate>
       <label for="ikKode">Kode dari guru</label>
       <input id="ikKode" name="kode" class="ik-kode" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="ABC123" required>
-      <label for="ikNama">Nama <span class="ik-opsi">(boleh dikosongkan)</span></label>
-      <input id="ikNama" name="nama" maxlength="40" autocomplete="name" placeholder="Contoh: Rina, kelas VII-A">
+      <div id="ikDaftar" hidden>
+        <label for="ikKelas">Kelas</label>
+        <select id="ikKelas"></select>
+        <label for="ikMurid">Nama</label>
+        <select id="ikMurid"></select>
+      </div>
+      <div id="ikKetik">
+        <label for="ikNama">Nama <span class="ik-opsi" id="ikOpsi">(boleh dikosongkan)</span></label>
+        <input id="ikNama" name="nama" maxlength="40" autocomplete="name" placeholder="Contoh: Rina, kelas VII-A">
+      </div>
       <p id="ikGalat" class="ik-galat" role="alert"></p>
       <button type="submit" class="ik-btn ik-utama">Gabung</button>
     </form>

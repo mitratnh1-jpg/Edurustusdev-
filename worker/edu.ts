@@ -8,6 +8,7 @@ import { notifyHealth } from './notif';
 import { reportPageId } from './contact';
 import { handleLib, libPublic, libExport, purgeLibrary } from './library';
 import { handleLive, liveCleanup, purgeLive } from './live';
+import { purgeRuang } from './game';
 
 export const EDU_APPS = ['lesson-planner', 'assessment-studio', 'learning-media-studio', 'quiz-studio', 'worksheet-studio'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -925,7 +926,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
   return json({ error: 'notfound' }, 404);
 }
 
-export const TABEL_PEMILIK = ['edu_docs', 'edu_files', 'edu_collectors', 'edu_pages', 'edu_grade_links', 'edu_live', 'edu_games', 'edu_game_rooms', 'edu_game_links', 'edu_game_class_credits'];
+export const TABEL_PEMILIK = ['edu_docs', 'edu_files', 'edu_collectors', 'edu_pages', 'edu_grade_links', 'edu_live', 'edu_games', 'edu_game_rooms', 'edu_game_room_hasil', 'edu_game_links', 'edu_game_class_credits'];
 export const TABEL_SELAMA_AKUN = ['lib_authors', 'lib_items', 'lib_uses', 'lib_favorites', 'lib_reports'];
 
 export async function eduCleanup(env: Env): Promise<void> {
@@ -966,6 +967,7 @@ const hosts = (env: Env, origin?: string) => [...new Set([origin, env.ALLOWED_OR
 export async function purgeUser(env: Env, uid: string, origin?: string): Promise<void> {
   forgetEnt();
   await purgeLive(env, uid);
+  try { await purgeRuang(env, uid); } catch (e) { if (!/no such table/i.test(e instanceof Error ? e.message : String(e))) throw e; }
   const c = edgeCache(), all = hosts(env, origin);
   for (let round = 0; round < 50; round++) {
     const f = await env.DB.prepare('SELECT rowid AS r, key FROM edu_files WHERE uid = ? ORDER BY rowid LIMIT 1000').bind(uid).all<Row>();

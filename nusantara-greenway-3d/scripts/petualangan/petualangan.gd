@@ -4,6 +4,7 @@ extends RefCounted
 const BERKAS := "user://petualangan.json"
 const BERKAS_TULIS := "user://petualangan.tulis.json"
 const BERKAS_CADANGAN := "user://petualangan.cadangan.json"
+const BERKAS_MISI := ["user://misi.json", "user://misi.tulis.json", "user://misi.cadangan.json"]
 const BABAK := ["balap", "candi", "dermaga", "sungai", "laut", "pulau", "gua", "perut", "jantung", "kampung"]
 const LANJUTAN := {"sungai": "laut", "laut": "pulau", "pulau": "gua", "gua": "perut", "perut": "jantung", "jantung": "kampung"}
 const BATAS_ANGKA := 1000000
@@ -34,6 +35,8 @@ var catatan: Dictionary = {}
 var detik := 0.0
 var mencatat := false
 var tertunda: Dictionary = {}
+var misi_tamat: Array[String] = []
+var cerita := false
 
 static func _angka(v: Variant) -> int:
 	if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
@@ -102,11 +105,39 @@ static func _tertunda(v: Variant) -> Dictionary:
 			hasil[bab] = r
 	return hasil
 
+static func _berkas(simpanan_cerita := false) -> Array:
+	return [BERKAS, BERKAS_TULIS, BERKAS_CADANGAN] if simpanan_cerita or not MisiGuru.aktif() else BERKAS_MISI
+
 static func muat() -> Petualangan:
+	if not MisiGuru.aktif():
+		return _urai(_isi_berkas(_berkas()))
+	var d := _isi_berkas(_berkas())
+	return _urai(d) if str(d.get("kunci_misi", "")) == MisiGuru.kunci and not d.is_empty() else _bekal(muat_cerita())
+
+static func muat_cerita() -> Petualangan:
+	var p := _urai(_isi_berkas(_berkas(true)))
+	p.cerita = true
+	return p
+
+static func _isi_berkas(berkas: Array) -> Dictionary:
+	var d := _baca(berkas[0])
+	return d if not d.is_empty() else _baca(berkas[2])
+
+static func _bekal(lama: Petualangan) -> Petualangan:
+	var baru := Petualangan.new()
+	baru.xp_dasar = lama.xp_dasar
+	for kunci: String in lama.xp_lama.keys() + lama.xp_sumber.keys():
+		baru.xp_lama[kunci] = lama._pernah(kunci)
+	baru.jalur = lama.jalur
+	baru.catatan = lama.catatan
+	baru.karakter = lama.karakter
+	if MisiGuru.aktif():
+		baru.adegan = lama.adegan.filter(func(id: String) -> bool: return id.begins_with("kendali."))
+	baru._jumlahkan()
+	return baru
+
+static func _urai(d: Dictionary) -> Petualangan:
 	var p := Petualangan.new()
-	var d := _baca(BERKAS)
-	if d.is_empty():
-		d = _baca(BERKAS_CADANGAN)
 	if d.is_empty():
 		return p
 	var b := _teks(d.get("babak"), "balap")
@@ -133,37 +164,55 @@ static func muat() -> Petualangan:
 	p.catatan = _catatan(d.get("catatan"))
 	p.berjalan = _berjalan(d.get("berjalan"))
 	p.tertunda = _tertunda(d.get("tertunda"))
+	if typeof(d.get("misi_tamat")) == TYPE_ARRAY:
+		for m: Variant in d["misi_tamat"]:
+			if MisiGuru.NAMA.has(m) and not p.misi_tamat.has(m):
+				p.misi_tamat.append(m)
 	p._jumlahkan()
 	return p
 
 static func mulai_baru() -> void:
-	var lama := muat()
-	for jalur: String in [BERKAS, BERKAS_TULIS, BERKAS_CADANGAN]:
+	var baru := _bekal(muat())
+	for jalur: String in _berkas():
 		if FileAccess.file_exists(jalur):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(jalur))
 	BantuanBelajar.hapus()
-	var baru := Petualangan.new()
-	baru.xp_dasar = lama.xp_dasar
-	for kunci: String in lama.xp_lama.keys() + lama.xp_sumber.keys():
-		baru.xp_lama[kunci] = lama._pernah(kunci)
-	baru.jalur = lama.jalur
-	baru.catatan = lama.catatan
-	baru._jumlahkan()
+	if not MisiGuru.aktif():
+		baru.karakter = DaftarKarakter.BAWAAN
 	baru.simpan()
 
 func simpan() -> void:
-	var f := FileAccess.open(BERKAS_TULIS, FileAccess.WRITE)
+	var berkas := _berkas(cerita)
+	var f := FileAccess.open(berkas[1], FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "xp_lama": xp_lama, "tepat": tepat, "dibantu": dibantu, "adegan": adegan, "jalur": jalur, "berjalan": berjalan, "tertunda": tertunda, "catatan": catatan}))
+	f.store_string(JSON.stringify({"kunci_misi": "" if cerita else MisiGuru.kunci, "misi_tamat": misi_tamat, "babak": babak, "xp": xp, "koin": koin, "artefak": artefak, "karakter": karakter, "xp_dasar": xp_dasar, "xp_sumber": xp_sumber, "xp_lama": xp_lama, "tepat": tepat, "dibantu": dibantu, "adegan": adegan, "jalur": jalur, "berjalan": berjalan, "tertunda": tertunda, "catatan": catatan}))
 	f.close()
 	var arah := DirAccess.open("user://")
 	if arah == null:
 		return
-	if not _baca(BERKAS).is_empty():
-		arah.rename(BERKAS, BERKAS_CADANGAN)
-	arah.rename(BERKAS_TULIS, BERKAS)
-	kabari_web()
+	if not _baca(berkas[0]).is_empty():
+		arah.rename(berkas[0], berkas[2])
+	arah.rename(berkas[1], berkas[0])
+	if not cerita:
+		kabari_web()
+
+func tamatkan_misi(bab: String) -> void:
+	if MisiGuru.daftar.has(bab) and not misi_tamat.has(bab):
+		misi_tamat.append(bab)
+		simpan()
+		MisiGuru.kabari(bab)
+
+func misi_berjalan() -> bool:
+	return babak != "balap" or not misi_tamat.is_empty()
+
+func _titip_xp(sumber: String) -> void:
+	var c := muat_cerita()
+	if c._pernah(sumber) >= _pernah(sumber):
+		return
+	c.xp_lama[sumber] = _pernah(sumber)
+	c._jumlahkan()
+	c.simpan()
 
 func kabari_web() -> void:
 	JedaWeb.catat_xp(xp)
@@ -296,6 +345,8 @@ func tambah_xp(n: int, sumber: String) -> int:
 	xp_sumber[sumber] = maxi(n, int(xp_sumber.get(sumber, 0)))
 	_jumlahkan()
 	simpan()
+	if MisiGuru.aktif() and not cerita:
+		_titip_xp(sumber)
 	return tambah
 
 static func kunci_soal(soal: Dictionary) -> String:

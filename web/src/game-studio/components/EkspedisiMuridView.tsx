@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { bacaTautanEkspedisi, hashLengkap, hasilEkspedisi, JUDUL_EKSPEDISI, mainEkspedisi, pemainEkspedisi } from '../greenway3d';
+import { namaMisi } from '../misiNusantara';
 import { AngkaHasil, HalamanMurid, IsianIdentitas, rapikanIsian, TautanRusak } from './HalamanMurid';
 import { KirimNilai, TujuanNilai } from './KirimNilai';
 
@@ -17,7 +18,7 @@ export function EkspedisiMuridView({ hash: alamat }: { hash: string }) {
 
   if (!data) return <TautanRusak />;
 
-  const { kirim, kuis } = data;
+  const { kirim, kuis, misi } = data;
   const judul = kuis ? `${JUDUL_EKSPEDISI}: ${kuis.judul}` : JUDUL_EKSPEDISI;
 
   const identitas = { nama: rapikanIsian(nama, 60), kelas: rapikanIsian(kelas, 30) };
@@ -29,7 +30,7 @@ export function EkspedisiMuridView({ hash: alamat }: { hash: string }) {
       <section className="gs-card p-5 space-y-2">
         <p className="text-[11px] font-bold uppercase tracking-wide text-[#0369a1]">Petualangan 3D</p>
         <h1 className="text-2xl font-extrabold leading-tight break-words">{judul}</h1>
-        <p className="text-sm text-zinc-700">Balapan kart, candi, sungai, kapal, dan pulau, dengan {kuis ? `${kuis.missions.length} soal dari guru` : 'soal tentang Nusantara'} di sepanjang jalan.</p>
+        <p className="text-sm text-zinc-700">{misi ? `Misi dari guru: ${namaMisi(misi)}` : 'Balapan kart, candi, sungai, kapal, dan pulau'}, dengan {kuis ? `${kuis.missions.length} soal dari guru` : 'soal tentang Nusantara'} di sepanjang jalan.</p>
       </section>
 
       <section className="gs-card p-5 space-y-4" aria-labelledby="gs-ekspedisi">
