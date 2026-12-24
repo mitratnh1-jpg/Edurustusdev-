@@ -52,26 +52,48 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
   const t = isApp() ? { ...TEXT[mode], ...APP_TEXT[mode] } : TEXT[mode];
 
   const box = useRef<HTMLElement>(null);
-  const prev = useRef<{ x: number; y: number; h: number } | null>(null);
+  const prev = useRef<{ x: number; y: number; h: number; r: string } | null>(null);
+  const sibuk = useRef(false);
   const pos = () => {
     const a = box.current?.querySelector<HTMLElement>('.au-auth'), s = a?.querySelector<HTMLElement>('.au-side');
     if (!a || !s) return null;
     const ra = a.getBoundingClientRect(), rs = s.getBoundingClientRect();
-    return { a, s, f: a.querySelector<HTMLElement>('.au-form'), x: rs.left - ra.left, y: rs.top - ra.top, h: ra.height };
+    return { a, s, f: a.querySelector<HTMLElement>('.au-form'), x: rs.left - ra.left, y: rs.top - ra.top, h: ra.height, top: ra.top, lebar: rs.width < ra.width * .75, r: getComputedStyle(s).borderRadius };
   };
   useLayoutEffect(() => {
     const p = prev.current;
     prev.current = null;
     const n = p && pos();
     if (!p || !n || typeof n.s.animate !== 'function') return;
-    const E = 'cubic-bezier(.65,0,.35,1)', D = 950;
-    n.s.animate([{ transform: `translate(${p.x - n.x}px, ${p.y - n.y}px)` }, { transform: 'none' }], { duration: D, easing: E });
-    if (Math.abs(p.h - n.h) > 1) n.a.animate([{ height: p.h + 'px' }, { height: n.h + 'px' }], { duration: D, easing: E });
-    n.f?.animate([{ opacity: 0, transform: `translateY(${n.y > p.y ? -28 : 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    const geser = { duration: 820, easing: 'cubic-bezier(.5,0,.1,1)' };
+    const muncul = { duration: 420, delay: 360, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' as const };
+    const dx = p.x - n.x, dy = p.y - n.y;
+    if (dx || dy) n.s.animate([{ transform: `translate(${dx}px, ${dy}px)`, borderRadius: p.r }, { transform: 'none', borderRadius: n.r }], geser);
+    if (Math.abs(p.h - n.h) > 1) {
+      n.a.animate([{ height: p.h + 'px' }, { height: n.h + 'px' }], geser);
+      if (n.lebar) n.s.animate([{ height: p.h - 2 + 'px' }, { height: n.h - 2 + 'px' }], geser);
+    }
+    for (const el of Array.from(n.s.children)) el.animate([{ opacity: 0 }, { opacity: 1 }], { ...muncul, delay: 240 });
+    const arah = n.lebar ? `translateX(${dx > 0 ? -20 : 20}px)` : `translateY(${dy > 0 ? -20 : 20}px)`;
+    n.f?.animate([{ opacity: 0, transform: arah }, { opacity: 1, transform: 'none' }], muncul);
+    if (n.top < 0) box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [mode]);
+  const ganti = (m: Mode) => { setMode(m); setSwap(true); setMsg(null); setPass(''); setPass2(''); setCap(null); };
   const go = (m: Mode) => {
-    if (isApp() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { const c = pos(); prev.current = c && { x: c.x, y: c.y, h: c.h }; }
-    setMode(m); setSwap(true); setMsg(null); setPass(''); setPass2(''); setCap(null); };
+    if (sibuk.current) return;
+    if (!isApp()) return ganti(m);
+    window.getSelection()?.removeAllRanges();
+    const c = pos();
+    if (!c || typeof c.s.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return ganti(m);
+    sibuk.current = true;
+    for (const el of [c.f, ...Array.from(c.s.children)]) el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
+    window.setTimeout(() => {
+      const k = pos();
+      prev.current = k && { x: k.x, y: k.y, h: k.h, r: k.r };
+      sibuk.current = false;
+      ganti(m);
+    }, 130);
+  };
 
   async function google() {
     if (mode === 'daftar' && !agree) return setMsg({ t: 'err', s: 'Setujui ketentuan penggunaan untuk mendaftar.' });

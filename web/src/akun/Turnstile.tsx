@@ -1,10 +1,11 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 interface TurnstileRenderOptions {
   sitekey: string;
   action?: string;
   theme?: 'light' | 'dark' | 'auto';
   size?: 'normal' | 'flexible' | 'compact';
+  language?: string;
   callback?: (token: string) => void;
   'expired-callback'?: () => void;
   'timeout-callback'?: () => void;
@@ -84,6 +85,11 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>
       },
     }));
 
+    useLayoutEffect(() => {
+      const el = containerRef.current;
+      if (el) el.style.minHeight = el.clientWidth < 300 ? '140px' : '65px';
+    }, []);
+
     useEffect(() => {
       let cancelled = false;
 
@@ -95,6 +101,7 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>
             sitekey: siteKey,
             action,
             theme: 'light',
+            language: 'id',
             size: narrow ? 'compact' : 'flexible',
             callback: (token) => onTokenRef.current(token),
             'expired-callback': () => onTokenRef.current(null),

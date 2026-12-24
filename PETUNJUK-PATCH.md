@@ -2,6 +2,7 @@
 
 ## Ringkasan
 
+- **Aplikasi Android: perpindahan Masuk/Daftar lebih halus.** Isian lama memudar dulu, panel biru bergeser di atas isian, lalu isian baru muncul. Tinggi kartu tidak lagi melompat, dan di HP halaman kembali ke atas kartu. Gumpalan biru di logo (penanda pilih teks Android) tidak muncul lagi. Kotak verifikasi keamanan kini berbahasa Indonesia, juga di web. Tidak perlu versi aplikasi baru. Tanpa migrasi. Dokumen: `docs/play-store.md`.
 - **Aplikasi Android tampil tanpa bilah alamat.** Web kini mengenali aplikasi Hadir dari Play Store. Tidak perlu versi aplikasi baru; pasang ulang dari Play Store setelah web diperbarui. Tanpa migrasi. Dokumen: `docs/play-store.md`.
 - **Uji akses pengunjung tanpa akun.** Setiap PR kini otomatis memeriksa bahwa pengunjung yang belum masuk tidak bisa membaca data dan masukan berbahaya tidak pernah menjadi perintah database. Tanpa perubahan aplikasi, tanpa migrasi. Dokumen: `docs/EDU-PRO.md`. Uji baru: `npm run test:suntikan` dan `supabase/tests/audit_anon.sql`.
 - **Tombol masuk Google tidak terpotong.** Tepi kanannya kini utuh dan sejajar dengan kolom isian, termasuk setelah tablet diputar.
