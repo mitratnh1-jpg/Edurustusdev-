@@ -306,3 +306,27 @@ Gambar yang tertahan, diukur di Chromium tanpa kartu grafis di komputer uji (mil
 Laju gambar rata-rata di komputer uji praktis tidak berubah (median balap 19,6 dan 20,0 ms). Yang hilang adalah hentakannya. Saat masuk babak masih ada jeda di balik layar gelap, dan di awal sungai jeda itu sedikit lebih lama karena lagu disiapkan di sana. **Belum diukur di HP atau tablet sungguhan.**
 
 Uji: `tests/smoke_gua_bertahap.gd` (isi ruang sama dengan yang dibangun sekaligus, layar tetap gelap, dan keluar ke menu di tengah pembangunan).
+
+## Patah-patah di jembatan merah (25 Des 2026)
+
+Laporan pemilik: gambar tersendat di jembatan merah, sesudah garis finis putaran ketiga.
+
+- **Bukan karena finis.** Sesudah finis kart dikemudikan otomatis. Gerak kart dan kamera tetap rata, dan tidak ada pekerjaan tambahan. Daerah dua jembatan sampai Kampung Nusantara memang bagian lintasan yang paling berat digambar.
+- **Lantai jembatan.** Lantai digambar dua sisi, jadi sisi bawahnya diwarnai penuh lalu tertutup aspal. Luasnya kira-kira separuh layar. Sekarang satu sisi. Ujung lengkung di pilar `JembatanKabel` dulu terbuka dan hanya tertutup oleh sisi dalam dinding, sekarang ditutup (`_tutup_lengkung`).
+- **Benda di luar lintasan.** Papan, hiasan candi, dermaga hulu, jembatan goyang, tanaman kecil taman candi, dan semak tepi sungai digambar selama balapan walau hampir tidak terlihat dari jalan. `Vegetasi.tandai_balap` memberi benda itu jarak pandang khusus balapan. `Vegetasi.atur_balap` memasangnya dan mengembalikan jarak semula saat berjalan kaki atau berperahu.
+
+Diukur di komputer uji tanpa kartu grafis, 900 x 600, kart diam di titik yang sama, dua kali bergantian (milidetik per gambar, segitiga dalam ribu, panggilan gambar):
+
+| Titik lintasan | Waktu | Segitiga | Panggilan gambar |
+|---|---|---|---|
+| Jembatan Samudra, tengah (40) | 215 ke 152 | 231 ke 201 | 277 ke 245 |
+| Jembatan Samudra, ujung (80) | 203 ke 160 | 267 ke 237 | 306 ke 274 |
+| Antara dua jembatan (110) | 150 ke 142 | 283 ke 249 | 318 ke 287 |
+| Jembatan merah, tempat laporan (142) | 179 ke 160 | 251 ke 231 | 262 ke 251 |
+| Ujung jembatan merah (160) | 186 ke 164 | 232 ke 223 | 254 ke 246 |
+| Kampung Nusantara (180) | 175 ke 173 | 249 ke 220 | 258 ke 240 |
+| Luar daerah itu (230 dan 350) | tetap | tetap | tetap |
+
+Gambar dari jalan dibandingkan per titik. Yang berbeda hanya kotak pertanyaan yang berputar dan titik kecil di kejauhan. Pohon taman candi sempat diberi bentuk ketiga yang lebih ringan, lalu dibatalkan karena hematnya hanya 1 sampai 2% dan satu pohon tampak hilang.
+
+**Belum diukur di HP atau tablet sungguhan.** Uji: `tests/smoke_jauh.gd`.

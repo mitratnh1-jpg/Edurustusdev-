@@ -9,6 +9,13 @@ const JARAK_SILUET := 175.0
 const KALI_JARAK := [1.0, 0.8, 0.65, 0.52, 0.4]
 const SISA_TANAM := [1.0, 1.0, 0.7, 0.55, 0.4]
 const SELA_RINCI := 6.0
+const GRUP_BALAP := "hemat_balap"
+const META_BALAP := "jarak_balap"
+const HIASAN_KECIL := 7.0
+const JARAK_HIASAN_BALAP := 60.0
+
+static var balap := false
+static var tingkat_hemat := 0
 
 var trek: TrackBuilder
 var hindari: Array = []
@@ -163,7 +170,7 @@ static func pasang_kelompok(induk: Node3D, mesh: Mesh, isi: Array, pusat: Vector
 	induk.add_child(mmi)
 	return mmi
 
-static func pasang_petak(induk: Node3D, meshes: Array, isi: Array, pusat: Vector3, batas: float, tampak: float, bayangan: bool, utuh: GeometryInstance3D = null) -> void:
+static func pasang_petak(induk: Node3D, meshes: Array, isi: Array, pusat: Vector3, batas: float, tampak: float, bayangan: bool, utuh: GeometryInstance3D = null, jarak_balap := Vector2.ZERO) -> void:
 	var rinci := pasang_kelompok(induk, meshes[0], isi, pusat, bayangan)
 	rinci.visibility_range_end = batas
 	rinci.visibility_range_end_margin = SELA_RINCI
@@ -177,22 +184,45 @@ static func pasang_petak(induk: Node3D, meshes: Array, isi: Array, pusat: Vector
 	var kotak := rinci.multimesh.get_aabb()
 	for mmi: MultiMeshInstance3D in [rinci, jauh]:
 		mmi.custom_aabb = kotak
+		if jarak_balap != Vector2.ZERO:
+			tandai_balap(mmi, 0.0 if mmi == rinci else jarak_balap.x, jarak_balap.x if mmi == rinci else jarak_balap.y)
 		if utuh != null:
 			mmi.visibility_parent = mmi.get_path_to(utuh)
 
+static func tandai_balap(n: GeometryInstance3D, awal: float, akhir: float) -> void:
+	n.set_meta(META_BALAP, Vector2(awal, akhir))
+	n.add_to_group(GRUP_BALAP)
+
+static func tandai_hiasan(akar: Node) -> void:
+	for n: GeometryInstance3D in akar.find_children("*", "GeometryInstance3D", true, false):
+		if n is MultiMeshInstance3D or n.has_meta(META_BALAP) or n.visibility_range_begin > 0.0:
+			continue
+		if n is Label3D or n.get_aabb().get_longest_axis_size() <= HIASAN_KECIL:
+			tandai_balap(n, 0.0, JARAK_HIASAN_BALAP)
+
+static func atur_balap(pohon: SceneTree, ya: bool) -> void:
+	balap = ya
+	for n in pohon.get_nodes_in_group(GRUP_BALAP):
+		_atur_jarak(n as GeometryInstance3D)
+
+static func _atur_jarak(n: GeometryInstance3D) -> void:
+	if not n.has_meta("jarak_asli"):
+		n.set_meta("jarak_asli", Vector2(n.visibility_range_begin, n.visibility_range_end))
+	var jarak: Vector2 = n.get_meta(META_BALAP if balap and n.has_meta(META_BALAP) else "jarak_asli")
+	if n.is_in_group(GRUP_HEMAT):
+		jarak *= KALI_JARAK[tingkat_hemat]
+	n.visibility_range_begin = jarak.x
+	n.visibility_range_end = jarak.y
+
 static func terapkan_hemat(pohon: SceneTree, tingkat: int) -> void:
-	var t := clampi(tingkat, 0, KALI_JARAK.size() - 1)
+	tingkat_hemat = clampi(tingkat, 0, KALI_JARAK.size() - 1)
 	for n in pohon.get_nodes_in_group(GRUP_HEMAT):
 		var mmi := n as MultiMeshInstance3D
 		if mmi == null or mmi.multimesh == null:
 			continue
 		var penuh := mmi.multimesh.instance_count
-		mmi.multimesh.visible_instance_count = int(ceilf(penuh * SISA_TANAM[t])) if t > 1 else -1
-		if not mmi.has_meta("jarak_asli"):
-			mmi.set_meta("jarak_asli", Vector2(mmi.visibility_range_begin, mmi.visibility_range_end))
-		var asli: Vector2 = mmi.get_meta("jarak_asli")
-		mmi.visibility_range_begin = asli.x * KALI_JARAK[t]
-		mmi.visibility_range_end = asli.y * KALI_JARAK[t]
+		mmi.multimesh.visible_instance_count = int(ceilf(penuh * SISA_TANAM[tingkat_hemat])) if tingkat_hemat > 1 else -1
+		_atur_jarak(mmi)
 
 func _gabung(permukaan: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()

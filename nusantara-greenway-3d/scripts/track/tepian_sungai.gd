@@ -6,6 +6,8 @@ const JARAK_TAMPAK := 230.0
 const PETAK := 90.0
 const JARAK_KECIL := 150.0
 const JARAK_RINCI := 100.0
+const JARAK_RINCI_BALAP := 45.0
+const JARAK_KECIL_BALAP := 95.0
 const KECIL := ["batu", "semak", "gelagah", "eceng", "kayu"]
 const SEPI_TREK := 5.0
 const TINGGI_TANGGUL := 0.12
@@ -150,7 +152,7 @@ func _pasang(nama: String, meshes: Array, daftar: Array) -> void:
 	for k in per.size():
 		for kunci: Vector2i in per[k]:
 			var pusat := Vector3((kunci.x + 0.5) * PETAK, tanah_y, (kunci.y + 0.5) * PETAK)
-			Vegetasi.pasang_petak(self, [meshes[0][k], meshes[1][k]], per[k][kunci], pusat, JARAK_RINCI, JARAK_KECIL if nama in KECIL else JARAK_TAMPAK, false)
+			Vegetasi.pasang_petak(self, [meshes[0][k], meshes[1][k]], per[k][kunci], pusat, JARAK_RINCI, JARAK_KECIL if nama in KECIL else JARAK_TAMPAK, false, null, Vector2(JARAK_RINCI_BALAP, JARAK_KECIL_BALAP if nama in KECIL else JARAK_TAMPAK))
 	jumlah[nama] = daftar.size()
 
 func _bangun_tepi() -> void:

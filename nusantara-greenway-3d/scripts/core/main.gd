@@ -122,6 +122,8 @@ func _langkah_dunia() -> void:
 	if langkah_dunia.is_empty():
 		dunia_siap = true
 		KualitasAdaptif.dunia_siap = true
+		for akar: Node in [jalur, jelajah, babak_sungai.dermaga, lingkungan.get_node("HiasanCandi")]:
+			Vegetasi.tandai_hiasan(akar)
 		_atur_tampak("balap")
 
 func _tuntaskan_dunia() -> void:
@@ -201,6 +203,7 @@ func _atur_tampak(babak: String) -> void:
 	var jalan := babak != "balap"
 	var pulau := babak == "laut"
 	KualitasAdaptif.atur_bayangan_dekat(jalan, get_viewport())
+	Vegetasi.atur_balap(get_tree(), not jalan)
 	rintangan.visible = jalan and not pulau
 	for n: Node3D in [pelayaran.kapal, pelayaran.kapal.visual]:
 		n.visible = jalan

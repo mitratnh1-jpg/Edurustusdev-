@@ -18,6 +18,34 @@ func _segitiga(mesh: Mesh) -> int:
 		jumlah += (mesh as ArrayMesh).surface_get_array_index_len(i) / 3
 	return jumlah
 
+func _jarak_balap() -> Dictionary:
+	var hasil := {}
+	for g: GeometryInstance3D in get_nodes_in_group(Vegetasi.GRUP_BALAP):
+		hasil[g] = Vector2(g.visibility_range_begin, g.visibility_range_end)
+	return hasil
+
+func _uji_balap() -> void:
+	var balap := _jarak_balap()
+	cek(balap.size() > 100, "benda di luar lintasan ditandai untuk balapan (%d)" % balap.size())
+	main._atur_tampak("candi")
+	var jalan := _jarak_balap()
+	var lebih_dekat := 0
+	var salah := 0
+	for g in balap:
+		var batas: float = jalan[g].y if jalan[g].y > 0.0 else INF
+		if balap[g].y < batas:
+			lebih_dekat += 1
+		if balap[g].y > batas or balap[g].y <= 0.0 or jalan[g] != g.get_meta("jarak_asli"):
+			salah += 1
+	cek(lebih_dekat > 100 and salah == 0, "saat balapan jaraknya lebih pendek, saat berjalan kaki kembali seperti semula (%d lebih pendek, %d salah)" % [lebih_dekat, salah])
+	Vegetasi.terapkan_hemat(self, 3)
+	main._atur_tampak("balap")
+	Vegetasi.terapkan_hemat(self, 0)
+	cek(_jarak_balap() == balap, "mutu turun lalu naik lagi tidak mengubah jarak balapan")
+	for n: String in ["Dek", "JembatanKabel"]:
+		var m := main.find_child(n, true, false) as MeshInstance3D
+		cek(m != null and not (m.material_override as ShaderMaterial).shader.code.contains("cull_disabled"), "lantai %s tidak digambar dua sisi di balik aspal" % n)
+
 func _process(_dt: float) -> bool:
 	n += 1
 	if n == 5:
@@ -55,6 +83,7 @@ func _process(_dt: float) -> bool:
 			elif g.visibility_range_end == HiasanCandi.JARAK_STUPA:
 				dekat += _segitiga(mesh)
 	cek(jauh > 0 and jauh * 3 < dekat, "stupa jauh jauh lebih ringan daripada stupa dekat (%d dan %d segitiga)" % [jauh, dekat])
+	_uji_balap()
 	Vegetasi.terapkan_hemat(self, 4)
 	var putus := 0
 	for m in v.get_children():
