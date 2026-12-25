@@ -2,6 +2,7 @@ class_name BabBawah
 extends Node3D
 
 signal selesai
+signal terbangun
 
 const JATUH_DALAM := 4.5
 const JARI_AWAS := 1.15
@@ -40,6 +41,8 @@ var jeda_kena := 0.0
 var setelah_soal: Callable
 var kunci_soal := ""
 var rng := RandomNumberGenerator.new()
+var cicil := false
+var sedang_bangun := false
 
 func _ready() -> void:
 	set_physics_process(false)
@@ -137,15 +140,21 @@ static func misi_tersimpan(p: Petualangan, babak: String) -> int:
 	return 5
 
 func bangun() -> void:
+	if sedang_bangun:
+		await terbangun
+		return
 	if ruang != null:
 		return
 	rng.seed = 88
-	_buat_ruang()
+	sedang_bangun = true
+	await _buat_ruang()
 	lorong = ruang.lorong
 	ruang.visible = false
+	sedang_bangun = false
+	terbangun.emit()
 
 func buang() -> void:
-	if ruang == null or aktif:
+	if ruang == null or aktif or sedang_bangun:
 		return
 	ruang.queue_free()
 	ruang = null

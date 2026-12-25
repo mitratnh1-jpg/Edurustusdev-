@@ -5,6 +5,7 @@ const AMBANG_DRIFT := 0.5
 const BOOST_KECIL := 1.1
 const BOOST_BESAR := 2.0
 const JEDA_PULIH := 1.0
+const PANDANG_DARAT := 0.4
 
 var stats := KartStats.new()
 var kontrol := DriveInput.new()
@@ -53,7 +54,7 @@ var arah_lalu := 0.0
 var arah_kini := 0.0
 var normal_kini := Vector3.UP
 var lama_udara := 0.0
-var jatuh := 0.0
+var tumbukan := 0.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -158,12 +159,10 @@ func _process(dt: float) -> void:
 func _ukur_visual(di_lantai: bool, dt: float) -> void:
 	if di_lantai:
 		if lama_udara > 0.12 and visual is KartRig:
-			(visual as KartRig).hentak(clampf(-jatuh / 14.0, 0.15, 1.0))
+			(visual as KartRig).hentak(clampf(tumbukan / 10.0, 0.12, 1.0))
 		lama_udara = 0.0
-		jatuh = 0.0
 	else:
 		lama_udara += dt
-		jatuh = minf(jatuh, velocity.y)
 	if visual is KartRig:
 		var kam := get_viewport().get_camera_3d()
 		var dekat := ai == null or (kam != null and kam.global_position.distance_squared_to(global_position) < 1600.0)
@@ -190,10 +189,16 @@ func _physics_process(dt: float) -> void:
 	if jeda_reaksi <= 0.0:
 		prioritas_reaksi = 0
 	var di_lantai := is_on_floor()
+	var sebelum := velocity
 	_hitung_kecepatan(dt)
 	_hitung_kemudi(dt, di_lantai)
 	_gerakkan(dt, di_lantai)
-	normal_kini = get_floor_normal() if di_lantai else normal_kini.lerp(Vector3.UP, 1.0 - exp(-2.5 * dt)).normalized()
+	if is_on_floor():
+		normal_kini = get_floor_normal()
+		if not di_lantai:
+			tumbukan = maxf(-sebelum.dot(normal_kini), 0.0)
+	else:
+		normal_kini = normal_kini.lerp(_normal_udara(), 1.0 - exp(-7.0 * dt)).normalized()
 	pos_lalu = pos_kini
 	pos_kini = global_position
 	arah_lalu = arah_kini
@@ -202,6 +207,18 @@ func _physics_process(dt: float) -> void:
 	if visual is KartVisual:
 		visual.global_position = global_position
 		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal_kini, heading)
+
+func _normal_udara() -> Vector3:
+	var maju := Vector3(-sin(heading), 0.0, -cos(heading))
+	var sudut := clampf(atan2(velocity.y, maxf(Vector2(velocity.x, velocity.z).length(), 8.0)) * 0.7, -0.4, 0.35)
+	var hasil := Vector3.UP * cos(sudut) - maju * sin(sudut)
+	var tuju := global_position + velocity * PANDANG_DARAT + Vector3.DOWN * (gravitasi * PANDANG_DARAT * PANDANG_DARAT * 0.5)
+	var awal := global_position + Vector3.UP * 0.4
+	var kena := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(awal, tuju, 1))
+	if kena.is_empty() or (kena["normal"] as Vector3).y < 0.7:
+		return hasil
+	var dekat := awal.distance_to(kena["position"]) / maxf(awal.distance_to(tuju), 0.01)
+	return hasil.lerp(kena["normal"], 1.0 - smoothstep(0.1, 1.0, dekat)).normalized()
 
 func _hitung_kecepatan(dt: float) -> void:
 	var puncak := kecepatan_puncak()
@@ -262,9 +279,9 @@ func _gerakkan(dt: float, di_lantai: bool) -> void:
 	var sejajar := (maju - atas * maju.dot(atas)).normalized()
 	var grip := stats.grip_drift if drift_aktif else stats.grip
 	if di_lantai:
-		var bidang := velocity - atas * velocity.dot(atas)
+		var bidang := Vector3(velocity.x, -(velocity.x * atas.x + velocity.z * atas.z) / atas.y, velocity.z)
 		bidang = bidang.lerp(sejajar * kecepatan, 1.0 - exp(-grip * dt))
-		velocity = bidang - atas * 2.0
+		velocity = bidang + Vector3.DOWN * 2.0
 	else:
 		velocity.y -= gravitasi * dt
 	rotation.y = heading

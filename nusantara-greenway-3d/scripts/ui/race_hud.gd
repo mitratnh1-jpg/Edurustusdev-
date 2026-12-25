@@ -6,6 +6,37 @@ signal ke_menu
 signal ganti_jalur
 signal petualangan
 
+const SELANG_WAKTU := 0.05
+const SISI_JARUM := 140.0
+const KODE_JARUM := "shader_type canvas_item;
+uniform float isi = -1.0;
+uniform vec4 warna = vec4(1.0);
+const float AWAL = 2.51327412;
+const float RENTANG = 4.39822972;
+const float SISI = 140.0;
+vec4 timpa(vec4 bawah, vec4 atas) {
+	float a = atas.a + bawah.a * (1.0 - atas.a);
+	return vec4((atas.rgb * atas.a + bawah.rgb * bawah.a * (1.0 - atas.a)) / max(a, 0.0001), a);
+}
+void fragment() {
+	vec2 p = (UV - 0.5) * SISI;
+	float r = length(p);
+	float halus = max(fwidth(p.x) + fwidth(p.y), 0.001) * 0.5;
+	float putar = mod(atan(p.y, p.x) - AWAL, TAU);
+	vec4 c = vec4(0.04, 0.07, 0.17, 0.62 * clamp((68.0 - r) / halus + 0.5, 0.0, 1.0));
+	float pita = abs(r - 60.0) - 4.5;
+	float ujung = (putar <= RENTANG ? min(putar, RENTANG - putar) : -min(putar - RENTANG, TAU - putar)) * r;
+	c = timpa(c, vec4(1.0, 1.0, 1.0, 0.16 * clamp(0.5 - pita / halus, 0.0, 1.0) * clamp(0.5 + ujung / halus, 0.0, 1.0)));
+	if (isi > 0.0) {
+		float akhir = RENTANG * isi;
+		vec2 a = vec2(cos(AWAL), sin(AWAL)) * 60.0;
+		vec2 b = vec2(cos(AWAL + akhir), sin(AWAL + akhir)) * 60.0;
+		float d = putar <= akhir ? pita : min(distance(p, a), distance(p, b)) - 4.5;
+		c = timpa(c, vec4(warna.rgb, warna.a * clamp(0.5 - d / halus, 0.0, 1.0)));
+	}
+	COLOR = c;
+}
+"
 const LEBAR_KENDALI := 480.0
 const LAMA_HASIL := 12.0
 var kart: KartController
@@ -58,6 +89,8 @@ var waktu_turbo := 0.0
 var label_syarat: Label
 var kotak_kendali: PanelContainer
 var label_kendali: Label
+var jarum: ColorRect
+var waktu_ditulis := INF
 var waktu_kendali := 0.0
 
 const MERAH_LAMPU := Color("ff2a2a")
@@ -97,8 +130,14 @@ func _bangun_gerigi() -> void:
 	gerigi = Control.new()
 	gerigi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gerigi.size = Vector2(170, 150)
-	gerigi.draw.connect(_gambar_gerigi)
 	add_child(gerigi)
+	jarum = ColorRect.new()
+	jarum.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	jarum.position = Vector2(85.0 - SISI_JARUM * 0.5, 80.0 - SISI_JARUM * 0.5)
+	jarum.size = Vector2.ONE * SISI_JARUM
+	jarum.material = _bahan_jarum()
+	gerigi.add_child(jarum)
+	_atur_jarum()
 	label_kecepatan = _label(42, gerigi)
 	label_kecepatan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label_kecepatan.position = Vector2(0, 44)
@@ -109,20 +148,23 @@ func _bangun_gerigi() -> void:
 	satuan.position = Vector2(0, 94)
 	satuan.size = Vector2(170, 20)
 
-func _gambar_gerigi() -> void:
-	var c := Vector2(85, 80)
-	gerigi.draw_circle(c, 68.0, Color(0.04, 0.07, 0.17, 0.62), true, -1.0, true)
-	var a := PI * 0.8
-	var b := PI * 2.2
-	gerigi.draw_arc(c, 60.0, a, b, 48, Color(1, 1, 1, 0.16), 9.0, true)
+static var _jarum: ShaderMaterial
+
+static func _bahan_jarum() -> ShaderMaterial:
+	if _jarum == null:
+		var sh := Shader.new()
+		sh.code = KODE_JARUM
+		_jarum = ShaderMaterial.new()
+		_jarum.shader = sh
+	return _jarum
+
+func _atur_jarum() -> void:
 	var f := clampf(laju_tampil, 0.0, 1.0)
-	if f > 0.01:
-		var warna := Color("38bdf8").lerp(Color("fbbf24"), smoothstep(0.55, 1.0, f))
-		if turbo_tampil > 0.0:
-			warna = Color("fb923c")
-		gerigi.draw_arc(c, 60.0, a, lerpf(a, b, f), 48, warna, 9.0, true)
-		for sudut: float in [a, lerpf(a, b, f)]:
-			gerigi.draw_circle(c + Vector2(cos(sudut), sin(sudut)) * 60.0, 4.5, warna, true, -1.0, true)
+	var warna := Color("38bdf8").lerp(Color("fbbf24"), smoothstep(0.55, 1.0, f))
+	if turbo_tampil > 0.0:
+		warna = Color("fb923c")
+	_bahan_jarum().set_shader_parameter("isi", f if f > 0.01 else -1.0)
+	_bahan_jarum().set_shader_parameter("warna", warna)
 
 func ikat(k: KartController, r: RaceManager, t: TrackBuilder) -> void:
 	kart = k
@@ -368,8 +410,11 @@ func _gambar_titik() -> void:
 	for p in race.pembalap:
 		var kamu := p == race.pemain()
 		var c := _ke_peta(p.kart.global_position)
-		titik_peta.draw_circle(c, 8.0 if kamu else 5.5, Color.WHITE, true, -1.0, true)
-		titik_peta.draw_circle(c, 6.0 if kamu else 4.0, Color("f59e0b") if kamu else Color("ef4444"), true, -1.0, true)
+		_titik(c, 8.0 if kamu else 5.5, Color.WHITE)
+		_titik(c, 6.0 if kamu else 4.0, Color("f59e0b") if kamu else Color("ef4444"))
+
+func _titik(c: Vector2, r: float, warna: Color) -> void:
+	titik_peta.draw_texture_rect(Tema.titik(), Rect2(c - Vector2.ONE * (r + 0.5), Vector2.ONE * (r * 2.0 + 1.0)), false, warna)
 
 func _bangun_hasil() -> void:
 	panel_hasil = PanelContainer.new()
@@ -500,11 +545,13 @@ func _process(dt: float) -> void:
 	turbo_tampil = kart.waktu_boost
 	if absf(f - laju_tampil) > 0.003:
 		laju_tampil = lerpf(laju_tampil, f, 1.0 - exp(-12.0 * dt))
-		gerigi.queue_redraw()
+		_atur_jarum()
 	var p := race.pemain()
 	label_putaran.text = "%s %d/%d" % [Istilah.PUTARAN, mini(p.putaran + 1, race.jumlah_putaran), race.jumlah_putaran]
 	label_posisi.text = "%d/%d" % [p.posisi, race.pembalap.size()]
-	label_waktu.text = format_waktu(race.waktu)
+	if race.waktu < waktu_ditulis or race.waktu - waktu_ditulis >= SELANG_WAKTU:
+		waktu_ditulis = race.waktu
+		label_waktu.text = format_waktu(race.waktu)
 	if kuis != null:
 		label_kuis.visible = kuis.total() > 0
 		label_kuis.text = "Soal terjawab %d/%d" % [kuis.benar + kuis.salah, kuis.total()]

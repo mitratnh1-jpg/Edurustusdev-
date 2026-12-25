@@ -9,6 +9,7 @@ const PARIT_KANAN := 11.0
 const TINGGI_TANGGUL := 0.36
 const PETAK_KECIL := 48.0
 const PETAK_POHON := 55.0
+const TAMPAK_KECIL_BALAP := 0.6
 
 var trek: TrackBuilder
 var lingkungan: EnvironmentBuilder
@@ -321,7 +322,7 @@ func _pasang(meshes: Array, daftar: Array, petak: float, rinci: float, tampak: f
 		per[kunci].append(t)
 	for kunci: Vector3i in per:
 		var pusat := Vector3((kunci.x + 0.5) * petak, y_tanah, (kunci.y + 0.5) * petak)
-		Vegetasi.pasang_petak(self, [meshes[0][kunci.z], meshes[1][kunci.z]], per[kunci], pusat, rinci, tampak, bayangan)
+		Vegetasi.pasang_petak(self, [meshes[0][kunci.z], meshes[1][kunci.z]], per[kunci], pusat, rinci, tampak, bayangan, null, Vector2(rinci, tampak * TAMPAK_KECIL_BALAP) if tampak < 100.0 else Vector2.ZERO)
 
 func _jadi(st: SurfaceTool, bahan: Material, mesh: ArrayMesh = null) -> ArrayMesh:
 	if mesh == null:

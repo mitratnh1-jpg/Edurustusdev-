@@ -30,7 +30,7 @@ func bangun(t: TrackBuilder) -> void:
 	for i in pylon:
 		_buat_pylon(st, lampu, i)
 	_buat_lampu_jalan(st)
-	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, true, 0.0))
+	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, false, 0.0))
 	mi.name = "JembatanKabel"
 	MeshJauh.siapkan(mi)
 	var m_lampu := StandardMaterial3D.new()
@@ -119,7 +119,16 @@ func _buat_pilar(st: SurfaceTool) -> void:
 				pilar += 1
 			if n < d.size() - 1:
 				_lengkung(st, f, float(d[n + 1]))
+	for n in 2:
+		_tutup_lengkung(st, float(pylon[n]), 1.0 if n == 0 else -1.0)
 	penanda["pilar"] = pilar
+
+func _tutup_lengkung(st: SurfaceTool, f: float, arah: float) -> void:
+	var k := _datar(_kanan(f))
+	var tepi := k * (Jembatan.TEPI_DEK - 0.3)
+	var atas := _titik(f) + Vector3.DOWN * Jembatan.TEBAL_DEK
+	var bawah := atas + Vector3.DOWN * (0.5 + TINGGI_LENGKUNG)
+	Rakit.segi4(st, atas - tepi, atas + tepi, bawah + tepi, bawah - tepi, _datar(trek.teruskan(int(f))) * arah, BETON)
 
 func _lengkung(st: SurfaceTool, ia: float, ib: float) -> void:
 	var langkah := 10

@@ -8,21 +8,26 @@ const SATUAN := 1
 const BANYAK := 2
 const BAYANG := 4
 const BAYANG_BANYAK := 8
+const JARI_LAMPU := 1.5
 
 static var hangat := {}
+static var hangat_berlampu := {}
 static var pola := -2
 
 var sisa := UMUR
+var lampu: OmniLight3D
+var lampu_asli: Array[OmniLight3D] = []
 
-static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pemanasan:
+static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = [], ikut: Array = [], berlampu := false) -> Pemanasan:
 	PetaBayangan.pindai_nanti()
 	if kamera == null or akar == null:
 		return null
 	var bahan := {}
 	for m in tambahan:
 		_catat(m, SATUAN, bahan)
-	for n in akar.find_children("*", "", true, false):
-		_kumpulkan(n, bahan)
+	for pangkal: Node in [akar] + ikut:
+		for n in pangkal.find_children("*", "GeometryInstance3D", true, false):
+			_kumpulkan(n, bahan)
 	var p := Pemanasan.new()
 	p.name = "Pemanasan"
 	kamera.add_child(p)
@@ -32,12 +37,14 @@ static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pema
 	if pola != KualitasAdaptif.pola_bayangan:
 		pola = KualitasAdaptif.pola_bayangan
 		hangat.clear()
+		hangat_berlampu.clear()
+	var ingat := hangat_berlampu if berlampu else hangat
 	var i := 0
 	for m: Material in bahan:
-		var perlu: int = bahan[m] & ~int(hangat.get(m.get_instance_id(), 0))
+		var perlu: int = bahan[m] & ~int(ingat.get(m.get_instance_id(), 0))
 		if perlu == 0:
 			continue
-		hangat[m.get_instance_id()] = int(hangat.get(m.get_instance_id(), 0)) | perlu
+		ingat[m.get_instance_id()] = int(ingat.get(m.get_instance_id(), 0)) | perlu
 		var letak := Vector3(float(i % 16) * 0.005 - 0.04, float(i / 16) * 0.005 - 0.04, 0)
 		if perlu & (SATUAN | BAYANG):
 			var mi := MeshInstance3D.new()
@@ -61,15 +68,17 @@ static func jalankan(akar: Node, kamera: Camera3D, tambahan: Array = []) -> Pema
 			mmi.position = letak + Vector3(0.0025, 0, 0)
 			p.add_child(mmi)
 		i += 1
-	_tulisan(akar, p)
+	_tulisan(akar, p, ingat)
+	if berlampu:
+		p._pasang_lampu(akar)
 	return p
 
-static func _tulisan(akar: Node, p: Pemanasan) -> void:
+static func _tulisan(akar: Node, p: Pemanasan, ingat: Dictionary) -> void:
 	for l: Label3D in akar.find_children("*", "Label3D", true, false):
 		var jenis := "tulisan %d %s %s %d" % [l.billboard, l.double_sided, l.no_depth_test, l.alpha_cut]
-		if hangat.has(jenis):
+		if ingat.has(jenis):
 			continue
-		hangat[jenis] = 1
+		ingat[jenis] = 1
 		var c := Label3D.new()
 		c.text = "a"
 		c.font_size = 8
@@ -119,8 +128,26 @@ static func _kumpulkan(n: Node, bahan: Dictionary) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+func _pasang_lampu(akar: Node) -> void:
+	sisa = UMUR + 2
+	for l: OmniLight3D in akar.find_children("*", "OmniLight3D", true, false):
+		lampu_asli.append(l)
+	lampu = OmniLight3D.new()
+	lampu.omni_range = JARI_LAMPU
+	lampu.shadow_enabled = false
+	lampu.visible = false
+	add_child(lampu)
+
+func _giliran_lampu() -> void:
+	lampu.visible = sisa <= 2
+	for l in lampu_asli:
+		if is_instance_valid(l):
+			l.light_cull_mask = 0xFFFFFFFF if sisa <= 2 else 0
+
 func _process(_dt: float) -> void:
 	sisa -= 1
+	if lampu != null:
+		_giliran_lampu()
 	if sisa <= 0:
 		set_process(false)
 		selesai.emit()

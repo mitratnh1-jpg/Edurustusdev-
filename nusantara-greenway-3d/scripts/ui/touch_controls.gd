@@ -9,9 +9,13 @@ const LEBAR_TOMBOL := 208
 const LAMA_MACET := 3.0
 const LAJU_MACET := 1.2
 const LAMA_TAWAR := 8.0
+const TOMBOL := {"gas": [Istilah.GAS, Color("16a34a")], "rem": [Istilah.REM, Color("dc2626")], "drift": [Istilah.SELIP, Color("d97706")]}
 
 var kontrol: DriveInput
 var kanvas: Control
+var stik: StikSentuh
+var tombol_sentuh := {}
+var rupa_tombol := {}
 var lapis_atur: CanvasLayer
 var panel: PanelContainer
 var tombol_atur: Button
@@ -67,12 +71,19 @@ func pasang(drive: DriveInput) -> void:
 	kanvas = Control.new()
 	kanvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	kanvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	kanvas.draw.connect(_gambar)
 	add_child(kanvas)
+	stik = StikSentuh.new()
+	kanvas.add_child(stik)
+	for nama: String in TOMBOL:
+		var t := Control.new()
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.draw.connect(_gambar_tombol.bind(nama, t))
+		kanvas.add_child(t)
+		tombol_sentuh[nama] = t
 	_bangun_bilah_atas()
 	get_viewport().size_changed.connect(_tata)
 	if is_instance_valid(PengawasInput.aktif):
-		PengawasInput.aktif.alat_ganti.connect(kanvas.queue_redraw)
+		PengawasInput.aktif.alat_ganti.connect(_segarkan)
 	_tata()
 
 func _skala() -> float:
@@ -337,7 +348,7 @@ func _ganti_mode() -> void:
 	kontrol.mode = DriveInput.Mode.MANUAL
 	_segarkan_teks()
 	_simpan()
-	kanvas.queue_redraw()
+	_segarkan()
 
 func _ganti_grafik() -> void:
 	KualitasAdaptif.atur_mode((KualitasAdaptif.mode + 1) % KualitasAdaptif.Mode.size(), get_viewport())
@@ -424,7 +435,7 @@ func radius_tombol(nama: String) -> float:
 
 func _tata() -> void:
 	if kanvas:
-		kanvas.queue_redraw()
+		_segarkan()
 	if tombol_atur == null:
 		return
 	var u := get_viewport().get_visible_rect().size
@@ -461,7 +472,7 @@ func _input(event: InputEvent) -> void:
 		if d.index == stik_jari:
 			stik_posisi = d.position
 			_hitung_stik()
-			kanvas.queue_redraw()
+			_segarkan()
 		elif not d.index in [stik_jari, jari_gas, jari_rem, jari_drift]:
 			_sentuh_turun(d.index, d.position)
 
@@ -469,7 +480,7 @@ func kemudi(ya: bool) -> void:
 	tampil = ya
 	if not ya:
 		lepas_sentuhan()
-	kanvas.queue_redraw()
+	_segarkan()
 
 func lepas_sentuhan() -> void:
 	for jari: int in [stik_jari, jari_gas, jari_rem, jari_drift]:
@@ -498,7 +509,7 @@ func _sentuh_turun(indeks: int, p: Vector2) -> void:
 		stik_pusat = p
 		stik_posisi = p
 		_hitung_stik()
-	kanvas.queue_redraw()
+	_segarkan()
 
 func _sentuh_naik(indeks: int) -> void:
 	if indeks == stik_jari:
@@ -513,7 +524,7 @@ func _sentuh_naik(indeks: int) -> void:
 	if indeks == jari_drift:
 		jari_drift = -1
 		kontrol.touch_drift = false
-	kanvas.queue_redraw()
+	_segarkan()
 
 func _hitung_stik() -> void:
 	var r := jari_radius_stik()
@@ -523,21 +534,38 @@ func _hitung_stik() -> void:
 		kurva = 0.0
 	kontrol.touch_steer = clampf(kurva * sensitivitas, -1.0, 1.0)
 
-func _gambar() -> void:
-	if not tampil or kontrol == null:
+func _ditekan(nama: String) -> bool:
+	match nama:
+		"gas":
+			return jari_gas != -1
+		"rem":
+			return jari_rem != -1
+	return jari_drift != -1
+
+func _segarkan() -> void:
+	if stik == null or kontrol == null or not is_inside_tree():
+		return
+	stik.visible = tampil
+	for nama: String in tombol_sentuh:
+		(tombol_sentuh[nama] as Control).visible = tampil
+	if not tampil:
 		return
 	var s := _skala()
 	var r := jari_radius_stik()
 	if stik_jari != -1:
-		Tema.stik(kanvas, stik_pusat, r, Vector2(clampf(stik_posisi.x - stik_pusat.x, -r, r), 0.0), 36.0 * s, true)
+		stik.atur(stik_pusat, r, Vector2(clampf(stik_posisi.x - stik_pusat.x, -r, r), 0.0), 36.0 * s, true)
 	else:
-		Tema.stik(kanvas, Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), r, Vector2.ZERO, 36.0 * s, false)
-	_tombol("gas", Istilah.GAS, Color("16a34a"), jari_gas != -1)
-	_tombol("rem", Istilah.REM, Color("dc2626"), jari_rem != -1)
-	_tombol("drift", Istilah.SELIP, Color("d97706"), jari_drift != -1)
+		stik.atur(Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), r, Vector2.ZERO, 36.0 * s, false)
+	for nama: String in tombol_sentuh:
+		var t := tombol_sentuh[nama] as Control
+		t.position = posisi_tombol(nama)
+		var rupa := [radius_tombol(nama), _ditekan(nama), PengawasInput.petunjuk(nama)]
+		if rupa != rupa_tombol.get(nama):
+			rupa_tombol[nama] = rupa
+			t.queue_redraw()
 
-func _tombol(nama: String, teks: String, warna: Color, ditekan: bool) -> void:
-	var p := posisi_tombol(nama)
-	Tema.bulatan(kanvas, p, radius_tombol(nama), warna, ditekan)
-	Tema.teks_tengah(kanvas, p, teks, int((30.0 if nama == "gas" else 23.0) * _skala()))
-	Tema.lencana_tombol(kanvas, p + Vector2(0, radius_tombol(nama) * 0.6), PengawasInput.petunjuk(nama), int(18.0 * _skala()))
+func _gambar_tombol(nama: String, t: Control) -> void:
+	var r := radius_tombol(nama)
+	Tema.bulatan(t, Vector2.ZERO, r, TOMBOL[nama][1], _ditekan(nama))
+	Tema.teks_tengah(t, Vector2.ZERO, TOMBOL[nama][0], int((30.0 if nama == "gas" else 23.0) * _skala()))
+	Tema.lencana_tombol(t, Vector2(0, r * 0.6), PengawasInput.petunjuk(nama), int(18.0 * _skala()))

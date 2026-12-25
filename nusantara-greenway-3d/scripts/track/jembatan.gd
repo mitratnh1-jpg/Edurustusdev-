@@ -80,7 +80,7 @@ static func titik_pantai(t: float, y: float, geser := 0.0) -> Vector3:
 func _buat_dek() -> void:
 	var st := Rakit.baru()
 	Jembatan.dek(st, trek, trek.jembatan_awal, trek.jembatan_akhir, true)
-	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, true, 0.0))
+	var mi := Rakit.pasang(self, st, BahanAlam.batu(0.85, false, 0.0))
 	mi.name = "Dek"
 
 static func dek(st: SurfaceTool, trek: TrackBuilder, a0: int, a1: int, kaki_lengkung: bool) -> void:

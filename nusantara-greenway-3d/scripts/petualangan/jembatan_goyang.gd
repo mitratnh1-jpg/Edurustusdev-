@@ -61,6 +61,7 @@ func _kelompok(st: SurfaceTool, n: int, bahan: Material) -> MultiMesh:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.visibility_range_end = 150.0
+	Vegetasi.tandai_balap(mmi, 0.0, Vegetasi.JARAK_HIASAN_BALAP)
 	add_child(mmi)
 	var kotak := AABB(garis[0], Vector3.ZERO)
 	for q in garis:

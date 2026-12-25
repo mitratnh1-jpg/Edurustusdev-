@@ -262,3 +262,71 @@ Beban di tikungan itu dengan selip, diukur di komputer (segitiga dalam ribu / pa
 | Keluar tikungan | 404 / 443 | 295 / 431 |
 
 Belum diukur di HP atau tablet sungguhan. Uji: `tests/smoke_jauh.gd`.
+
+## Pendaratan kart mulus (24 Des 2026)
+
+Laporan pemilik: mobil terasa kasar saat mendarat dari lompatan.
+
+- **Sebab.** Tiap langkah fisika kecepatan diproyeksikan ke kemiringan jalan, jadi laju nyata berbeda jauh dari angka spidometer dan hilang saat roda menyentuh jalan. Badan kart langsung mengikuti kemiringan jalan, dan kamera mengejar tinggi kart tanpa peredam.
+- **Perbaikan.** Gaya tempel jalan hanya tegak lurus ke bawah, badan menunduk mengikuti arah jatuh selama di udara lalu menyesuaikan jalan dalam 0,4 detik (`PANDANG_DARAT`), suspensi dihitung dengan cara yang stabil, dan tinggi kamera memakai pegas teredam yang tidak bergantung pada laju gambar.
+
+| Saat mendarat | Sebelum | Sesudah |
+|---|---|---|
+| Laju nyata dibanding spidometer | 0,36–1,05 | 0,89–1,03 |
+| Laju terendah yang tersisa | 33% | 93% |
+| Perubahan ayunan badan per gambar | 4,11° | 0,76° |
+| Sentakan tinggi kamera per gambar | 0,088 m | 0,019 m |
+
+**Lawan disetel ulang.** Perbaikan ini membuat lawan 5–6% lebih cepat per putaran, sedangkan pemain uji hanya 1–3%. `FAKTOR_RIVAL` diturunkan dari 1,0/0,95/0,9 ke 0,97/0,907/0,86 supaya selisihnya kembali. Hasil pemain otomatis tiga putaran: selisih ke lawan terdepan 7,4 detik (lama), 1,2 detik (sebelum disetel), 6,6 detik (sekarang).
+
+Uji: `tests/smoke_mendarat.gd` (kode lama gagal di 4 dari 6 pemeriksaan).
+
+## Sisa gambar tertahan di tengah permainan (24 Des 2026)
+
+- **Lagu berganti.** Lagu disalin dan didaftarkan ke peramban saat pertama diputar, 2–3 detik setelah babak dimulai. Sekarang disiapkan saat dunia dibangun atau di balik layar gelap (`PemutarMusik.siapkan`), sekali saja. Suara efek juga didaftarkan sekali, tidak diulang tiap babak.
+- **Shader yang terkena lentera.** Bahan di bawah tanah punya varian shader khusus bila terkena lampu. Pemanasan dulu hanya menyiapkan varian tanpa lampu, sehingga sisanya dikompilasi saat murid berjalan. `Pemanasan.jalankan(..., berlampu)` menyiapkan keduanya, termasuk bahan karakter.
+- **Masuk gua.** Ruang bawah tanah dibangun dalam satu gambar. Sekarang pekerjaannya dipangkas dengan hasil yang sama, lalu dicicil per 30 ms (`RuangGua._napas`) di web dan HP. Layar tetap gelap dengan tulisan "Memasuki ..." sampai ruang dan shader siap. `main.menuju_bawah` menahan layar supaya tidak terbuka lebih dulu.
+- **Tombol dan HUD.** Menggeser stik dulu menggambar ulang semua tombol. Sekarang stik (`StikSentuh`), tiap tombol, dan panah tujuan terpisah dan hanya digambar bila berubah. Spidometer memakai satu shader, titik peta memakai satu tekstur, dan waktu ditulis 20 kali per detik. Tampilannya sama.
+
+Gambar yang tertahan, diukur di Chromium tanpa kartu grafis di komputer uji (milidetik, masing-masing satu kali jalan):
+
+| Saat | Sebelum | Sesudah |
+|---|---|---|
+| Tertahan terlama di tengah main: balap | 74 | 38 |
+| Sungai | 79 | 28 |
+| Laut | 81 | 58 |
+| Pulau | 46 | 26 |
+| Gua | 125 | 30 |
+| Perut Bumi | 130 | 26 |
+| Kampung | 77 | 46 |
+| Tertahan terlama saat masuk Gua | 5.339 | 1.345 |
+| Tertahan terlama saat masuk Perut Bumi | 3.438 | 592 |
+| Pengiriman data gambar per bingkai saat balap | 67 | 29 |
+
+Laju gambar rata-rata di komputer uji praktis tidak berubah (median balap 19,6 dan 20,0 ms). Yang hilang adalah hentakannya. Saat masuk babak masih ada jeda di balik layar gelap, dan di awal sungai jeda itu sedikit lebih lama karena lagu disiapkan di sana. **Belum diukur di HP atau tablet sungguhan.**
+
+Uji: `tests/smoke_gua_bertahap.gd` (isi ruang sama dengan yang dibangun sekaligus, layar tetap gelap, dan keluar ke menu di tengah pembangunan).
+
+## Patah-patah di jembatan merah (25 Des 2026)
+
+Laporan pemilik: gambar tersendat di jembatan merah, sesudah garis finis putaran ketiga.
+
+- **Bukan karena finis.** Sesudah finis kart dikemudikan otomatis. Gerak kart dan kamera tetap rata, dan tidak ada pekerjaan tambahan. Daerah dua jembatan sampai Kampung Nusantara memang bagian lintasan yang paling berat digambar.
+- **Lantai jembatan.** Lantai digambar dua sisi, jadi sisi bawahnya diwarnai penuh lalu tertutup aspal. Luasnya kira-kira separuh layar. Sekarang satu sisi. Ujung lengkung di pilar `JembatanKabel` dulu terbuka dan hanya tertutup oleh sisi dalam dinding, sekarang ditutup (`_tutup_lengkung`).
+- **Benda di luar lintasan.** Papan, hiasan candi, dermaga hulu, jembatan goyang, tanaman kecil taman candi, dan semak tepi sungai digambar selama balapan walau hampir tidak terlihat dari jalan. `Vegetasi.tandai_balap` memberi benda itu jarak pandang khusus balapan. `Vegetasi.atur_balap` memasangnya dan mengembalikan jarak semula saat berjalan kaki atau berperahu.
+
+Diukur di komputer uji tanpa kartu grafis, 900 x 600, kart diam di titik yang sama, dua kali bergantian (milidetik per gambar, segitiga dalam ribu, panggilan gambar):
+
+| Titik lintasan | Waktu | Segitiga | Panggilan gambar |
+|---|---|---|---|
+| Jembatan Samudra, tengah (40) | 215 ke 152 | 231 ke 201 | 277 ke 245 |
+| Jembatan Samudra, ujung (80) | 203 ke 160 | 267 ke 237 | 306 ke 274 |
+| Antara dua jembatan (110) | 150 ke 142 | 283 ke 249 | 318 ke 287 |
+| Jembatan merah, tempat laporan (142) | 179 ke 160 | 251 ke 231 | 262 ke 251 |
+| Ujung jembatan merah (160) | 186 ke 164 | 232 ke 223 | 254 ke 246 |
+| Kampung Nusantara (180) | 175 ke 173 | 249 ke 220 | 258 ke 240 |
+| Luar daerah itu (230 dan 350) | tetap | tetap | tetap |
+
+Gambar dari jalan dibandingkan per titik. Yang berbeda hanya kotak pertanyaan yang berputar dan titik kecil di kejauhan. Pohon taman candi sempat diberi bentuk ketiga yang lebih ringan, lalu dibatalkan karena hematnya hanya 1 sampai 2% dan satu pohon tampak hilang.
+
+**Belum diukur di HP atau tablet sungguhan.** Uji: `tests/smoke_jauh.gd`.

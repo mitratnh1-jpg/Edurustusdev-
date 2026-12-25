@@ -199,6 +199,9 @@ static func _tekstur(kunci: String, warna: PackedColorArray, titik: PackedFloat3
 static func sorot() -> GradientTexture2D:
 	return _tekstur("sorot", PackedColorArray([Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.0)]), PackedFloat32Array([0.0, 0.5, 1.0]))
 
+static func titik() -> GradientTexture2D:
+	return _tekstur("titik", PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]), PackedFloat32Array([0.0, 0.94, 1.0]))
+
 static func _bayang() -> GradientTexture2D:
 	return _tekstur("bayang", PackedColorArray([Color(0, 0, 0.06, 0.42), Color(0, 0, 0.06, 0.36), Color(0, 0, 0.06, 0.0)]), PackedFloat32Array([0.0, 0.72, 1.0]))
 
@@ -212,7 +215,7 @@ static func bulatan(k: CanvasItem, pusat: Vector2, r: float, warna: Color, ditek
 	k.draw_texture_rect(kilau, Rect2(pusat + Vector2(-r * 0.8, -r * 0.98), Vector2(r * 1.6, r * 1.3)), false)
 	k.draw_arc(pusat, r - 1.5, 0.0, TAU, 56, Color(1, 1, 1, 0.75), 2.5, true)
 
-static func stik(k: CanvasItem, pusat: Vector2, r: float, geser: Vector2, r_kenop: float, aktif: bool) -> void:
+static func alas_stik(k: CanvasItem, pusat: Vector2, r: float, aktif: bool) -> void:
 	var f := 1.0 if aktif else 0.55
 	k.draw_circle(pusat, r, Color(0.05, 0.09, 0.2, 0.3 * f), true, -1.0, true)
 	k.draw_arc(pusat, r, 0.0, TAU, 64, Color(1, 1, 1, 0.5 * f), 2.5, true)
@@ -222,7 +225,9 @@ static func stik(k: CanvasItem, pusat: Vector2, r: float, geser: Vector2, r_keno
 		var sisi := Vector2(-arah.y, arah.x)
 		var ujung := pusat + arah * r * 0.84
 		k.draw_polyline(PackedVector2Array([ujung - arah * r * 0.09 + sisi * r * 0.1, ujung, ujung - arah * r * 0.09 - sisi * r * 0.1]), Color(1, 1, 1, 0.55 * f), 2.5, true)
-	var p := pusat + geser
+
+static func kenop_stik(k: CanvasItem, p: Vector2, r_kenop: float, aktif: bool) -> void:
+	var f := 1.0 if aktif else 0.55
 	k.draw_texture_rect(_bayang(), Rect2(p + Vector2(0, 3) - Vector2.ONE * r_kenop * 1.3, Vector2.ONE * r_kenop * 2.6), false, Color(1, 1, 1, f))
 	k.draw_circle(p, r_kenop, Color(0.93, 0.96, 1.0, 0.88 * f), true, -1.0, true)
 	k.draw_arc(p, r_kenop * 0.68, 0.0, TAU, 40, Color(0.2, 0.3, 0.5, 0.25 * f), 2.0, true)

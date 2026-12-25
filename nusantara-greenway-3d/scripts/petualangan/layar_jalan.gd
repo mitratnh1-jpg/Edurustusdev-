@@ -7,6 +7,7 @@ signal ke_menu
 signal aksi_ditekan
 signal ganti_jalur
 
+const JARI_PANAH := 25.0
 const LAMA_NAIK := 5.0
 const RUANG_KELUAR := 194.0
 
@@ -25,6 +26,8 @@ const LEBAR_KABAR := 520.0
 var karakter: KarakterJalan
 var kamera: KameraJalan
 var kanvas: Control
+var stik: StikSentuh
+var panah: Control
 var label_tujuan: Label
 var kotak_tujuan: PanelContainer
 var isi_tujuan := ""
@@ -51,6 +54,7 @@ var tombol_lanjut: Button
 var tombol_kedua: Button
 var tombol_jalur: Button
 var layar_hitam: ColorRect
+var label_muat: Label
 var stik_jari := -1
 var stik_pusat := Vector2.ZERO
 var stik_posisi := Vector2.ZERO
@@ -93,6 +97,13 @@ func _ready() -> void:
 	kanvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kanvas.draw.connect(_gambar)
 	add_child(kanvas)
+	stik = StikSentuh.new()
+	kanvas.add_child(stik)
+	panah = Control.new()
+	panah.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panah.visible = false
+	panah.draw.connect(_gambar_penunjuk)
+	kanvas.add_child(panah)
 	kotak_tujuan = PanelContainer.new()
 	kotak_tujuan.add_theme_stylebox_override("panel", Tema.gaya(Tema.MALAM, 22, Tema.GARIS, 1, 8, 18, 7))
 	kotak_tujuan.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -116,6 +127,13 @@ func _ready() -> void:
 	layar_hitam.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layar_hitam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(layar_hitam)
+	label_muat = Tema.judul("", 24)
+	label_muat.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label_muat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_muat.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label_muat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_muat.visible = false
+	add_child(label_muat)
 	_bangun_spanduk()
 	_bangun_kabar()
 	_bangun_akhir()
@@ -277,7 +295,7 @@ func tujuan(teks: String, bantuan := "") -> void:
 	isi_tujuan = teks
 	pemandu.catat(teks, bantuan)
 	_susun_tujuan()
-	kanvas.queue_redraw()
+	_atur_penunjuk()
 
 func _susun_tujuan() -> void:
 	var huruf := label_tujuan.get_theme_font("font")
@@ -303,12 +321,12 @@ func _susun_tujuan() -> void:
 func penunjuk(ke: Vector3) -> void:
 	penunjuk_aktif = true
 	penunjuk_ke = ke
-	kanvas.queue_redraw()
+	_atur_penunjuk()
 
 func tanpa_penunjuk() -> void:
 	if penunjuk_aktif:
 		penunjuk_aktif = false
-		kanvas.queue_redraw()
+		_atur_penunjuk()
 
 func arah_penunjuk() -> Vector2:
 	if not penunjuk_aktif or kamera == null or karakter == null:
@@ -323,25 +341,22 @@ func arah_penunjuk() -> Vector2:
 	var kanan := Vector3(cos(putar), 0.0, -sin(putar))
 	return Vector2(d.dot(kanan), -d.dot(depan)).normalized()
 
-func _gambar_penunjuk() -> void:
+func _atur_penunjuk() -> void:
 	var arah := arah_penunjuk()
-	if arah == Vector2.ZERO or not pemandu.panah_tampak():
+	panah.visible = arah != Vector2.ZERO and pemandu.panah_tampak()
+	if not panah.visible:
 		return
-	var r := 25.0
-	var ukuran := kotak_tujuan.get_combined_minimum_size()
-	var pusat := kotak_tujuan.position + Vector2(ukuran.x + r + 12.0, ukuran.y * 0.5)
-	kanvas.draw_circle(pusat, r, Tema.MALAM, true, -1.0, true)
-	kanvas.draw_arc(pusat, r, 0.0, TAU, 40, Tema.EMAS, 2.5, true)
-	var tegak := Vector2(-arah.y, arah.x)
-	var titik := PackedVector2Array([
-		pusat + arah * r * 0.78,
-		pusat - arah * r * 0.45 + tegak * r * 0.55,
-		pusat - arah * r * 0.15,
-		pusat - arah * r * 0.45 - tegak * r * 0.55,
-	])
-	kanvas.draw_colored_polygon(titik, Tema.EMAS)
+	panah.position = kotak_tujuan.position + Vector2(kotak_tujuan.get_combined_minimum_size().x + JARI_PANAH + 12.0, kotak_tujuan.get_combined_minimum_size().y * 0.5)
+	panah.rotation = arah.angle()
+
+func _gambar_penunjuk() -> void:
+	var r := JARI_PANAH
+	panah.draw_circle(Vector2.ZERO, r, Tema.MALAM, true, -1.0, true)
+	panah.draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Tema.EMAS, 2.5, true)
+	var titik := PackedVector2Array([Vector2(0.78, 0.0) * r, Vector2(-0.45, 0.55) * r, Vector2(-0.15, 0.0) * r, Vector2(-0.45, -0.55) * r])
+	panah.draw_colored_polygon(titik, Tema.EMAS)
 	titik.append(titik[0])
-	kanvas.draw_polyline(titik, Tema.EMAS, 2.0, true)
+	panah.draw_polyline(titik, Tema.EMAS, 2.0, true)
 
 func xp(nilai: int) -> void:
 	if xp_web < 0:
@@ -409,6 +424,10 @@ func _hitung_lanjut(dt: float) -> void:
 	_tulis_lanjut()
 	if sisa_lanjut <= 0.0:
 		lanjut_ditekan.emit()
+
+func memuat(teks: String) -> void:
+	label_muat.text = teks
+	label_muat.visible = teks != ""
 
 func gelap(nilai: float) -> void:
 	layar_hitam.color.a = clampf(nilai, 0.0, 1.0)
@@ -502,7 +521,7 @@ func _input(event: InputEvent) -> void:
 		if d.index == stik_jari:
 			stik_posisi = d.position
 			_hitung_stik()
-			kanvas.queue_redraw()
+			_atur_stik()
 		elif pedal_jari.has(d.index):
 			var injak := _pedal_di(d.position)
 			if injak != 0 and injak != pedal_jari[d.index]:
@@ -569,7 +588,7 @@ func _process(dt: float) -> void:
 		return
 	if penunjuk_aktif and panah_lalu != pemandu.panah_tampak():
 		panah_lalu = not panah_lalu
-		kanvas.queue_redraw()
+		_atur_penunjuk()
 	var bebas := not PengawasInput.sibuk()
 	karakter.arah_masuk = arah_gerak() if not panel_akhir.visible else Vector2.ZERO
 	if bebas and not panel_akhir.visible and Input.is_action_just_pressed("buka_peta"):
@@ -587,16 +606,20 @@ func _process(dt: float) -> void:
 		if waktu_spanduk <= 0.0:
 			spanduk.visible = false
 
+func _atur_stik() -> void:
+	var s := _skala()
+	if stik_jari != -1:
+		stik.atur(stik_pusat, jari_stik(), stik_arah * jari_stik(), 36.0 * s, true)
+	else:
+		stik.atur(Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), jari_stik(), Vector2.ZERO, 36.0 * s, false)
+
 func _gambar() -> void:
+	stik.visible = karakter != null
 	if karakter == null:
 		return
 	var s := _skala()
-	_gambar_penunjuk()
-	var r := jari_stik()
-	if stik_jari != -1:
-		Tema.stik(kanvas, stik_pusat, r, stik_arah * r, 36.0 * s, true)
-	else:
-		Tema.stik(kanvas, Vector2(150.0 * s + Tema.aman().x, get_viewport().get_visible_rect().size.y - 130.0 * s), r, Vector2.ZERO, 36.0 * s, false)
+	_atur_penunjuk()
+	_atur_stik()
 	if aksi_teks != "":
 		var ka := kotak_aksi()
 		if aksi_jari != -1:

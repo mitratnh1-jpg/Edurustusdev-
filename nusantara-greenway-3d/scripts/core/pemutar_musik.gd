@@ -9,6 +9,7 @@ const LAMA_MASUK := 1.6
 const SENYAP := -48.0
 
 static var nyala := true
+static var siap := {}
 
 var pilih: Callable
 var pemutar: AudioStreamPlayer
@@ -30,6 +31,22 @@ static func pasang(induk: Node, pemilih: Callable, nama := "PemutarMusik", lewat
 	induk.add_child(m)
 	return m
 
+static func siapkan(daftar: Array) -> void:
+	for nama: String in daftar:
+		if nyala or nama.begins_with("latar_"):
+			_ambil(nama)
+
+static func _ambil(nama: String) -> AudioStreamOggVorbis:
+	if siap.has(nama):
+		return siap[nama]
+	var s := load(FOLDER + nama + ".ogg") as AudioStreamOggVorbis
+	if s != null:
+		s.loop = true
+		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s):
+			AudioServer.register_stream_as_sample(s)
+	siap[nama] = s
+	return s
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioManager.siapkan_bus()
@@ -47,12 +64,9 @@ func _ganti(nama: String) -> void:
 	kini = nama
 	if nama == "":
 		return
-	var s := load(FOLDER + nama + ".ogg") as AudioStreamOggVorbis
+	var s := _ambil(nama)
 	if s == null:
 		return
-	s.loop = true
-	if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s):
-		AudioServer.register_stream_as_sample(s)
 	pemutar.stream = s
 	pemutar.volume_db = SENYAP
 	pemutar.play()

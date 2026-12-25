@@ -57,8 +57,10 @@ func rekap() -> String:
 func _buat_ruang() -> void:
 	gua = GuaTerlarang.new()
 	ruang = gua
+	ruang.visible = false
 	add_child(gua)
-	gua.bangun()
+	gua.cicil = cicil
+	await gua.bangun()
 	for sj: float in [float(gua.s["obor2"]) + 11.0, float(gua.s["tepi_a"]) - 3.0, float(gua.s["tiang"])]:
 		_kotak_di(sj)
 
