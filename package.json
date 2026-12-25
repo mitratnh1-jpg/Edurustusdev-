@@ -19,6 +19,7 @@
     "test:templat:e2e": "node tests/e2e-templat-cetak.mjs && node tests/e2e-cetak-ruang.mjs",
     "test:ikut:e2e": "node tests/e2e-ikut-penuh.mjs",
     "test:beranda:e2e": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/e2e-beranda.mjs",
+    "test:bacaan:e2e": "node tests/build-smoke.mjs > /dev/null && SMOKE_BUILD=$(node -e \"console.log(require('os').tmpdir()+'/rutusdev-edu-smoke')\") node --experimental-sqlite tests/e2e-bacaan.mjs",
     "test:akun:e2e": "node tests/e2e-akun-paket.mjs && node tests/e2e-kiriman-kembar.mjs && node tests/e2e-paket-aturan.mjs && node tests/e2e-naskah-akun.mjs && node tests/e2e-sesi-keluar.mjs",
     "test:admin:e2e": "node tests/e2e-admin-draf.mjs",
     "test:cepat": "bash tests/uji-cepat.sh",

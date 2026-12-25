@@ -49,6 +49,7 @@ jobs:
       - run: npm run test:studio:e2e
       - run: npm run test:templat:e2e
       - run: npm run test:beranda:e2e
+      - run: npm run test:bacaan:e2e
       - run: npm run test:ikut:e2e
       - run: npm run test:dialog:e2e
       - run: npm run test:simpan:e2e

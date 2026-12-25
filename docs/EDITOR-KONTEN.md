@@ -22,3 +22,15 @@ Saat membuat artikel atau panduan baru, pilihan Jenis konten (Artikel atau Tutor
 
 ## Learning Media Studio
 Memakai `buildMateriHtml` dengan tipe `UnitMateri` dan `IdentitasMateri` (tanpa data RPP atau ATP). `SlideEditor` menerima `mandiri` dan `labelReset` agar teks khusus RPP tidak muncul. Editor dimuat malas dengan skeleton.
+
+## Halaman baca artikel dan panduan
+
+Markup di `worker/public.ts` (detail artikel dan panduan) dengan bantuan `worker/bacaan.ts`; gaya di `web/public/edu.css` (kelas `.baca-*`, `.kutip`, `.bagikan`, `.kb`).
+
+- **Kepala:** sampul di kiri, judul, ringkasan bergaya kutipan, tanggal, dan tombol bagikan di kanan. Sampul tidak dipotong. Sampul mendatar mendapat kolom lebih lebar; di ponsel diletakkan di atas judul. Tanpa sampul, kutipan melebar. Kotak kutipan mengambil kolom Ringkasan, jadi isi Ringkasan dengan satu atau dua kalimat yang kuat.
+- **Isi:** lebar baris maksimal 680 px, huruf sekitar 18 px. Gambar di dalam isi dibatasi 75% tinggi layar.
+- **Daftar isi** muncul bila ada minimal tiga subjudul: di samping pada layar lebar, sebelum isi pada tablet dan ponsel. Bila penulis memulai subjudul dari `##` atau `###`, tingkatnya dinaikkan saat ditampilkan supaya urutan judul benar untuk pembaca layar.
+- **Terbaru dan terkait:** terkait berisi maksimal tiga tulisan sekategori; terbaru maksimal tiga dan tidak mengulang yang terkait. Bagian yang kosong tidak tampil. Beban: satu pembacaan database tambahan (maksimal 6 baris) setiap halaman disusun ulang.
+- **Bagikan:** Salin tautan, WhatsApp, Facebook, Telegram, dan X berupa tautan biasa tanpa skrip pihak ketiga. `web/public/js/bagikan.js` menampilkan tombol Salin dan, di layar sentuh yang mendukung, tombol Bagikan yang membuka menu perangkat.
+
+Uji: `npm run test:bacaan:e2e`.

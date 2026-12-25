@@ -6,6 +6,7 @@ import { isAppHost } from './app-host';
 import { layout, layoutApp, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
 import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './contact';
 import { pustakaPage } from './library';
+import { bentukSampul, daftarIsi, kartuBacaan, naikkanJudul, tombolBagikan } from './bacaan';
 import { loadAds, wc, privacyAds, ADS_MIN_WORDS, ADS_MIN_WORDS_APP, type Ads } from './ads';
 
 const PER_PAGE = 12;
@@ -196,21 +197,27 @@ ${tut}
     const isArt = a === 'articles', kind = isArt ? 'Artikel' : 'Panduan';
     const it = await env.DB.prepare(`SELECT x.*, c.name AS category_name, c.slug AS category_slug, mc.width AS cw, mc.height AS ch, ap.title AS app_title, ap.slug AS app_slug, ap.tagline AS app_tagline, ap.availability AS app_av, ap.launch_url AS app_url FROM ${a} x LEFT JOIN categories c ON c.id = x.category_id LEFT JOIN applications ap ON ap.id = x.related_application_id AND ap.status = 'published' ${coverJoin('x')} WHERE x.slug = ? AND ${pubWhere('x')}`).bind(b, now).first<Row>();
     if (!it) return notFound();
-    const md = renderMd(it.body_md), desc = it.seo_description || plain(isArt ? it.excerpt || it.body_md : it.summary || it.body_md, 160);
-    const rel = it.category_id ? (await env.DB.prepare(`SELECT title, slug FROM ${a} WHERE category_id = ? AND id <> ? AND ${pubWhere(a)} ORDER BY published_at DESC LIMIT 3`).bind(it.category_id, it.id, now).all<Row>()).results || [] : [];
+    const md = naikkanJudul(renderMd(it.body_md)), desc = it.seo_description || plain(isArt ? it.excerpt || it.body_md : it.summary || it.body_md, 160);
+    const kartuSel = `SELECT x.title, x.slug, x.published_at, x.cover_key, mc.width AS cw, mc.height AS ch FROM ${a} x ${coverJoin('x')} WHERE`;
+    const [relR, baruR] = await Promise.all([
+      it.category_id ? env.DB.prepare(`${kartuSel} x.category_id = ? AND x.id <> ? AND ${pubWhere('x')} ORDER BY x.published_at DESC LIMIT 3`).bind(it.category_id, it.id, now).all<Row>() : null,
+      env.DB.prepare(`${kartuSel} x.id <> ? AND ${pubWhere('x')} ORDER BY x.published_at DESC LIMIT 6`).bind(it.id, now).all<Row>()]);
+    const rel = relR?.results || [], baru = (baruR.results || []).filter(r => !rel.some(t => t.slug === r.slug)).slice(0, 3);
     const tg = isArt ? (await env.DB.prepare('SELECT t.name FROM article_tags att JOIN tags t ON t.id = att.tag_id WHERE att.article_id = ? ORDER BY t.name').bind(it.id).all<Row>()).results || [] : [];
     const cs: Crumb[] = [{ name: 'Beranda', path: '/' }, { name: kind, path: `/${a}/` }, { name: it.title, path }];
-    const toc = md.headings.filter(h => h.level === 2);
+    const toc = daftarIsi(md.headings), nama = kind.toLowerCase(), ringkas = isArt ? it.excerpt : it.summary, bagi = (label: string) => tombolBagikan(it.title, origin + path, label);
     const A = await adsOf(md.words >= ADS_MIN_WORDS), proseHtml = A ? A.content(md.blocks, true) : md.html;
     const appBox = it.app_slug ? `<aside class="appbox c-sky"><b>Coba alatnya</b><h2 class="h3"><a href="/apps/${esc(it.app_slug)}/" data-ev="article_to_app_click" data-ref="${esc(it.app_slug)}">${esc(it.app_title)}</a></h2><p>${esc(it.app_tagline || '')}</p></aside>` : '';
-    const body = `<section class="sec sec-ice hero-has-deco">${heroDeco(illOnly(it.app_slug, it.category_slug))}<div class="wrap narrow">${crumbsHtml(cs)}<span class="chip">${kind}${it.category_name ? ' · ' + esc(it.category_name) : ''}</span><h1 class="h1">${esc(it.title)}</h1><p class="lead">${esc(isArt ? it.excerpt || '' : it.summary || '')}</p>
-<p class="muted meta">${it.author_name ? `Oleh ${esc(it.author_name)} · ` : ''}Terbit ${fmtDate(it.published_at)}${it.updated_at && fmtDate(it.updated_at) !== fmtDate(it.published_at) ? ` · Diperbarui ${fmtDate(it.updated_at)}` : ''} · ${Math.max(1, Math.round(md.words / 200))} menit baca${!isArt ? ` · ${esc(it.difficulty)}${it.duration_min ? ` · ${it.duration_min} menit praktik` : ''}` : ''}</p></div></section>
-<section class="sec"><div class="wrap narrow">${it.cover_key ? `<figure class="coverfig">${img(it.cover_key, it.cover_alt, it.cw, it.ch, 'cover', true)}</figure>` : ''}${toc.length > 2 ? `<nav class="toc" aria-label="Daftar isi"><b>Daftar isi</b><ol>${toc.map(h => `<li><a href="#${h.id}">${esc(h.text)}</a></li>`).join('')}</ol></nav>` : ''}
-<article class="prose"${!isArt ? ' data-ev-view="guide_opened" data-ref="' + esc(it.slug) + '"' : ''}>${proseHtml}</article>${A ? A.slot('konten-akhir') : ''}${appBox}
-${tg.length ? `<p class="tags">${tg.map(t => `<span class="chip">${esc(t.name)}</span>`).join(' ')}</p>` : ''}${rel.length ? `<h2 class="h3">Baca juga</h2><ul>${rel.map(r => `<li><a href="/${a}/${esc(r.slug)}/">${esc(r.title)}</a></li>`).join('')}</ul>` : ''}</div></section>`;
+    const body = `<section class="sec sec-ice"><div class="wrap baca-atas baca-${bentukSampul(it)}">${crumbsHtml(cs)}<div class="baca-kepala">${it.cover_key ? `<figure class="baca-sampul">${img(it.cover_key, it.cover_alt, it.cw, it.ch, '', true)}</figure>` : ''}<div class="baca-judul"><span class="chip">${kind}${it.category_name ? ' · ' + esc(it.category_name) : ''}</span><h1>${esc(it.title)}</h1></div>
+<div class="baca-info">${ringkas ? `<p class="kutip">${esc(ringkas)}</p>` : ''}<p class="muted meta">${[it.author_name ? `Oleh ${esc(it.author_name)}` : '', `Terbit ${fmtDate(it.published_at)}`, it.updated_at && fmtDate(it.updated_at) !== fmtDate(it.published_at) ? `Diperbarui ${fmtDate(it.updated_at)}` : '', `${Math.max(1, Math.round(md.words / 200))} menit baca`, !isArt && it.difficulty ? esc(it.difficulty) : '', !isArt && it.duration_min ? `${it.duration_min} menit praktik` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join(' · ')}</p>${bagi(`Bagikan ${nama} ini`)}</div></div></div></section>
+<section class="sec"><div class="wrap baca${toc.length || baru.length ? '' : ' baca-satu'}">${toc.length ? `<nav class="toc" aria-label="Daftar isi"><b>Daftar isi</b><ol>${toc.map(h => `<li><a href="#${h.id}">${esc(h.text)}</a></li>`).join('')}</ol></nav>` : ''}
+<div class="baca-isi"><article class="prose"${!isArt ? ' data-ev-view="guide_opened" data-ref="' + esc(it.slug) + '"' : ''}>${proseHtml}</article>${A ? A.slot('konten-akhir') : ''}${appBox}
+${tg.length ? `<p class="tags">${tg.map(t => `<span class="chip">${esc(t.name)}</span>`).join(' ')}</p>` : ''}<div class="baca-ajak"><p><b>Bermanfaat? Bagikan ke rekan guru.</b></p>${bagi(`Bagikan ${nama} ini setelah membaca`)}</div></div>
+${baru.length ? `<aside class="baca-baru" aria-labelledby="baca-baru"><h2 id="baca-baru">${kind} terbaru</h2><ul class="kb-l">${baru.map(r => kartuBacaan('/' + a, r)).join('')}</ul><a class="baca-semua" href="/${a}/">Lihat semua ${nama}</a></aside>` : ''}</div></section>${rel.length ? `
+<section class="sec sec-ice" aria-labelledby="baca-terkait"><div class="wrap"><h2 class="h2" id="baca-terkait">${kind} terkait</h2><ul class="kb-l kb-g">${rel.map(r => kartuBacaan('/' + a, r)).join('')}</ul></div></section>` : ''}`;
     const art = { '@context': 'https://schema.org', '@type': isArt ? 'Article' : 'TechArticle', headline: it.title, description: desc, inLanguage: 'id', datePublished: it.published_at, dateModified: it.updated_at || it.published_at, mainEntityOfPage: { '@type': 'WebPage', '@id': origin + path }, image: [origin + (it.cover_key ? '/' + it.cover_key : '/og-default.png')], 
       author: it.author_name ? { '@type': 'Person', name: it.author_name } : { '@type': 'Organization', name: SITE }, publisher: { '@type': 'Organization', name: SITE, url: origin, logo: { '@type': 'ImageObject', url: origin + '/icon-512.png' } } };
-    return out({ ...adFlags(A), video: md.videos > 0, title: it.seo_title || `${it.title} | ${SITE}`, desc, path, active: isArt ? 'articles' : 'learn', body, image: it.cover_key ? '/' + it.cover_key : null, ogType: 'article', published: it.published_at, modified: it.updated_at || it.published_at, imageAlt: it.cover_key ? it.cover_alt || it.title : undefined, ld: [crumbsLd(origin, cs), art] });
+    return out({ ...adFlags(A), scripts: ['/js/bagikan.js'], video: md.videos > 0, title: it.seo_title || `${it.title} | ${SITE}`, desc, path, active: isArt ? 'articles' : 'learn', body, image: it.cover_key ? '/' + it.cover_key : null, ogType: 'article', published: it.published_at, modified: it.updated_at || it.published_at, imageAlt: it.cover_key ? it.cover_alt || it.title : undefined, ld: [crumbsLd(origin, cs), art] });
   }
 
   // ---------- Kategori ----------

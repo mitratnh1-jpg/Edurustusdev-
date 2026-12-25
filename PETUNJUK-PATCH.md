@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+### Halaman baca artikel dan panduan
+
+- Sampul kini di kiri dengan ukuran wajar; judul, ringkasan bergaya kutipan, dan tombol bagikan di kanan. Isi lebih mudah dibaca, dengan daftar isi, tulisan terbaru, dan tulisan terkait bergambar.
+- Tombol bagikan: Salin tautan, WhatsApp, Facebook, Telegram, X, dan menu Bagikan di ponsel. Tanpa pelacak pihak ketiga.
+- Tanpa SQL dan tanpa dependensi baru. Beban server: satu pembacaan database kecil tambahan per halaman yang disusun ulang. Pembatalan: kembalikan PR ini. Rincian: `docs/EDITOR-KONTEN.md`.
+
 ### Template slide dua jenis dan langkah awal terkunci (PRO)
 
 - Setiap topik di Library Template kini punya dua template slide: **Interaksi Kelas** (teks singkat, murid menjawab langsung) dan **Slide biasa** (penjelasan lengkap untuk belajar mandiri). Keduanya kontekstual, memakai tahap Memahami, Mengaplikasi, Merefleksi, serta bagian MOTS dan HOTS.
