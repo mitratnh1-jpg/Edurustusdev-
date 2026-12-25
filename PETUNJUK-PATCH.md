@@ -2,6 +2,8 @@
 
 ## Ringkasan
 
+- **Halaman Hapus akun menjelaskan cara menghapus sebagian data** tanpa menghapus akun, sesuai jawaban formulir Keamanan Data. Rincian jawaban: `docs/data-safety.md`.
+- **Syarat penggunaan memuat aturan paket PRO.** Halaman `/terms/` kini membedakan versi Free, PRO Gratis, dan paket berbayar, lalu menjelaskan harga, pembayaran, masa aktif, data setelah paket berakhir, dan pengembalian dana. Di aplikasi Android, bagian itu diganti ketentuan Google Play tanpa cara bayar lain. Tanpa migrasi. Dokumen: `docs/EDU-PRO.md`.
 - **Aplikasi Android: perpindahan Masuk/Daftar lebih halus.** Isian lama memudar dulu, panel biru bergeser di atas isian, lalu isian baru muncul. Tinggi kartu tidak lagi melompat, dan di HP halaman kembali ke atas kartu. Gumpalan biru di logo (penanda pilih teks Android) tidak muncul lagi. Kotak verifikasi keamanan kini berbahasa Indonesia, juga di web. Tidak perlu versi aplikasi baru. Tanpa migrasi. Dokumen: `docs/play-store.md`.
 - **Aplikasi Android tampil tanpa bilah alamat.** Web kini mengenali aplikasi Hadir dari Play Store. Tidak perlu versi aplikasi baru; pasang ulang dari Play Store setelah web diperbarui. Tanpa migrasi. Dokumen: `docs/play-store.md`.
 - **Uji akses pengunjung tanpa akun.** Setiap PR kini otomatis memeriksa bahwa pengunjung yang belum masuk tidak bisa membaca data dan masukan berbahaya tidak pernah menjadi perintah database. Tanpa perubahan aplikasi, tanpa migrasi. Dokumen: `docs/EDU-PRO.md`. Uji baru: `npm run test:suntikan` dan `supabase/tests/audit_anon.sql`.

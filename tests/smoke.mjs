@@ -52,7 +52,7 @@ r = await call('/hapus-akun/'); t = await r.text(); { const csp = r.headers.get(
   let x = await app('/privacy'); ok(x.status === 301 && x.headers.get('Location') === '/privacy/', 'host app: /privacy tetap di dalam aplikasi');
   x = await app('/editorial/'); ok(x.status === 301 && x.headers.get('Location') === 'https://edu.rutusdev.com/editorial/', 'host app: halaman publik lain tetap ke web');
   t = await (await call('/privacy/')).text(); ok(t.includes('Akun dan paket PRO') && t.includes('/donasi/') && t.includes('class="crumbs"') && t.includes('90 hari'), 'host web: kebijakan privasi tetap dengan menu lengkap, menyebut cadangan 90 hari');
-  t = await (await call('/hapus-akun/')).text(); ok(/terenkripsi[^<]*90 hari/.test(t), 'hapus-akun: menyebut cadangan terenkripsi 90 hari');
+  t = await (await call('/hapus-akun/')).text(); ok(t.includes('id="sebagian"') && t.includes('tanpa menghapus akun'), 'hapus-akun: menjelaskan cara menghapus sebagian data'); ok(/terenkripsi[^<]*90 hari/.test(t), 'hapus-akun: menyebut cadangan terenkripsi 90 hari');
   for (const [o, c] of [['https://app.edu.rutusdev.com', 201], ['https://jahat.example', 403]]) {
     x = await app('/api/public/contact', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: o }, body: JSON.stringify({ website: 'isi' }) });
     ok(x.status === (c === 201 ? 503 : 403), 'host app: formulir dari ' + o + (c === 201 ? ' melewati pemeriksaan asal' : ' ditolak'));
@@ -61,6 +61,8 @@ r = await call('/hapus-akun/'); t = await r.text(); { const csp = r.headers.get(
 r = await call('/hapus-akun'); ok(r.status===301 && r.headers.get('Location').endsWith('/hapus-akun/'), 'hapus-akun tanpa garis miring dialihkan');
 r = await call('/lapor/'); t = await r.text(); { const csp = r.headers.get('Content-Security-Policy') || ''; ok(r.status===200 && t.includes('value="lapor-konten"') && t.includes('name="page"') && t.includes('/terms/#konten') && csp.includes('challenges.cloudflare.com'), 'halaman lapor konten: formulir, tautan aturan konten, CSP Turnstile'); }
 r = await call('/terms/'); t = await r.text(); ok(t.includes('id="konten"') && t.includes('Laporkan halaman ini') && t.includes('href="/lapor/"'), 'syarat penggunaan memuat aturan konten dan cara melapor');
+ok(['id="paket"', 'id="pengembalian"', 'kode unik', '3, 6, atau 12 bulan', 'hari ke-120', 'Tanpa tagihan otomatis'].every(x => t.includes(x)) && !/disediakan gratis tanpa akun/.test(t), 'syarat penggunaan web memuat aturan paket PRO, masa aktif, dan pengembalian dana');
+{ const h = await (await w.fetch(new Request('https://app.edu.rutusdev.com/terms/'), { ...env, ALLOWED_ORIGIN: 'https://edu.rutusdev.com' }, ctx)).text(); ok(h.includes('Google Play') && !/[Tt]ransfer|kode unik|Rp ?\d|situs web, seperti/.test(h), 'host app: syarat penggunaan tanpa cara bayar di luar Google Play'); }
 r = await call('/sitemap.xml'); t = await r.text(); ok(t.includes('/apps/lesson-planner/') && t.includes('/hapus-akun/') && !t.includes('/search') && !t.includes('/admin'), 'sitemap');
 r = await call('/robots.txt'); t = await r.text(); ok(t.includes('Disallow: /admin/') && t.includes('Sitemap:'), 'robots');
 r = await call('/.well-known/security.txt'); t = await r.text(); ok(r.status === 200 && (r.headers.get('content-type') || '').startsWith('text/plain') && /^Contact: mailto:/m.test(t) && /^Expires: \d{4}-\d\d-\d\dT00:00:00Z$/m.test(t) && /^Canonical: https?:\/\/[^\s]+\/\.well-known\/security\.txt$/m.test(t), 'security.txt');

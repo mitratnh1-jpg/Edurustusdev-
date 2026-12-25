@@ -2,6 +2,25 @@
 
 Bahan untuk mengisi formulir Data safety aplikasi Android **Hadir Guru** (`com.rutusdev.edu.hadir`, TWA ke `app.edu.rutusdev.com`). Disusun dari audit kode pada 18 Desember 2026, bukan dari ingatan. Perbarui bila skema atau alur data berubah.
 
+Halaman "Pengumpulan dan keamanan data":
+
+- Mengumpulkan atau membagikan data: **Ya**. Dienkripsi saat pengiriman: **Ya**.
+- Metode pembuatan akun: **Nama pengguna dan sandi** (email dan kata sandi) serta **OAuth** (tombol Google).
+- URL penghapusan akun: `https://edu.rutusdev.com/hapus-akun/`. Meminta data dihapus: **Ya**, dengan URL yang sama (bagian "Menghapus sebagian data").
+- Jenis data yang dicentang, semuanya **dikumpulkan**, tidak dibagikan, dan tidak diproses sementara:
+
+| Jenis data di formulir | Wajib/opsional | Tujuan |
+| --- | --- | --- |
+| Nama; ID pengguna | Wajib | Fungsi aplikasi, pengelolaan akun |
+| Alamat email | Wajib | Fungsi aplikasi, pengelolaan akun, keamanan |
+| Diagnostik (log server) | Wajib | Fungsi aplikasi, keamanan |
+| Histori pembelian | Opsional | Fungsi aplikasi, pengelolaan akun, keamanan |
+| Nomor telepon; info pribadi lain; info keuangan lainnya (kas kelas); pesan dalam aplikasi lainnya (Kontak, laporan); foto; file audio lainnya (MP3 di Berkas); file dan dokumen; konten buatan pengguna lainnya; tindakan lainnya (presensi, nilai) | Opsional | Fungsi aplikasi |
+
+Keterangan "Sakit" di presensi tidak dihitung sebagai info kesehatan karena bukan rekam medis atau gejala. Tinjau lagi bila nanti ada kolom kesehatan.
+
+Formulir ini tidak wajib selama aplikasi hanya ada di uji internal, dan wajib sebelum uji tertutup.
+
 Jawaban umum untuk formulir:
 
 - Aplikasi **mengumpulkan** data. Jangan isi "tidak mengumpulkan data".
@@ -40,12 +59,12 @@ Jawaban umum untuk formulir:
 | Jawaban murid (nama, kelas, nomor absen, jawaban) | Info pribadi: Nama; Aktivitas aplikasi | D1 `edu_attempts` | Penilaian otomatis | CF (D1) | Diisi murid lewat tautan guru | Tidak | Ya | Ya | 180 hari (`ATTEMPT_RETENTION_DAYS`, cron `eduCleanup`) |
 | Draf jawaban murid yang belum dikirim | Tidak dikumpulkan | IndexedDB `rutu-murid` di peramban murid (halaman `/s/ID`) | Melanjutkan pekerjaan setelah halaman termuat ulang | Tidak ada | Diisi murid lewat tautan guru | Tidak | Tidak keluar dari perangkat | Ya | 30 hari, dihapus saat halaman dibuka lagi |
 | Cadangan cloud dokumen | File dan dokumen | D1 `edu_docs` | Cadangan atas permintaan guru | CF (D1) | Opsional | Tidak | Ya | Ya | Dihapus 120 hari setelah paket berakhir |
-| Berkas unggahan, halaman dibagikan | Foto dan video; File dan dokumen | R2 `edu/…`, D1 `edu_files`, `edu_pages` | Fungsi aplikasi | CF (R2, D1) | Opsional | Tidak | Ya | Ya | Dihapus 120 hari setelah paket berakhir |
+| Berkas unggahan, halaman dibagikan | Foto dan video; File audio; File dan dokumen | R2 `edu/…`, D1 `edu_files`, `edu_pages` | Fungsi aplikasi | CF (R2, D1) | Opsional | Tidak | Ya | Ya | Dihapus 120 hari setelah paket berakhir |
 | Tagihan (paket, nominal, nama pengirim, tanggal transfer, status) | Info keuangan: riwayat pembelian | `edu.orders`, `edu.subscriptions` | Pengelolaan akun, verifikasi pembayaran | SB | Hanya bila membeli (di web) | Tidak | Ya | Ya, ikut hapus akun | Selama akun ada |
 | Langganan Google Play (sidik SHA-256 token pembelian, produk, base plan, status, perpanjangan otomatis, masa aktif, nomor pesanan Google, tanda pembelian uji) | Info keuangan: riwayat pembelian | `edu.play_purchases`, `edu.play_intents` (niat beli: akun, produk, waktu dibuat dan dipakai, sidik token), `edu.subscriptions` (`source = google_play`) | Pengelolaan akun, verifikasi pembayaran | SB, Google Play (pemroses pembayaran) | Hanya bila berlangganan di aplikasi Android | Tidak | Ya | Ya, ikut hapus akun (langganan Google Play dibatalkan pengguna di Google Play) | Selama akun ada |
 | Pertanyaan ke Asisten | Pesan: lainnya | tidak disimpan; cache jawaban 24 jam | Fungsi aplikasi (AI) | CF (Workers AI, cache) | Opsional, hanya di situs web | Tidak | Ya | Tidak disimpan | Cache 24 jam |
 | Statistik kunjungan dan peristiwa agregat (tanggal, halaman, domain asal, perkiraan negara/provinsi/kota) | Hanya situs web, **tidak dikumpulkan di aplikasi Android** | D1 `visit_counts`, `event_counts` | Analitik situs web | CF (D1) | Otomatis, tanpa identitas | Tidak | Ya | Tidak terkait akun | 400 hari |
-| Diagnostik (log Worker) | Info aplikasi dan performa: log kerusakan | Log Cloudflare Workers, tanpa isi permintaan | Diagnostik | CF | Otomatis | Tidak | Ya | Tidak terkait akun | Sesuai retensi log Cloudflare |
+| Diagnostik (log Worker) | Info aplikasi dan performa: diagnostik | Log Cloudflare Workers, tanpa isi permintaan | Diagnostik | CF | Otomatis | Tidak | Ya | Tidak terkait akun | Sesuai retensi log Cloudflare |
 | Hitungan harian asisten dan formulir Kontak | Tidak dikumpulkan sebagai data pengguna: sidik berkunci dari alamat jaringan, alamatnya tidak disimpan | D1 `edu_kv` (`jatah:*`) | Keamanan, pencegahan penyalahgunaan | CF (D1) | Otomatis | Tidak | Ya | Tidak terkait akun | Paling lama dua hari |
 | Kunci acak perangkat murid pada kiriman | ID lain (acak, dibuat per tautan, bukan ID perangkat) | D1 `edu_attempts.token_hash` (sidik) | Menandai kiriman ganda dan nama yang sama | CF (D1) | Otomatis | Tidak | Ya | Ya, bersama kiriman | 180 hari |
 | Token Turnstile | Info aplikasi: lainnya | tidak disimpan | Keamanan, anti-bot | CF | Wajib di formulir dan masuk | Tidak | Ya | Tidak disimpan | Tidak disimpan |
