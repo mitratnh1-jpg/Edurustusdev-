@@ -4,6 +4,9 @@ import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kir
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
+import { PilihKonsepSlide } from '../perangkat-ajar/workflow/PilihKonsepSlide';
+import type { KonsepSlide } from '../perangkat-ajar/materi/utils/konsepSlide';
+import { modePro } from '../perangkat-ajar/workflow/TautanMurid';
 import { duaTab } from '../lib/duaTab';
 import { ambilTemplateSlide, CSV_SLIDE, dataDariBaris, dataDariTeks, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, kidBaru, kunciMateri, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
 
@@ -58,6 +61,9 @@ export default function App() {
   const adaTpl = !!tplApi()?.ada();
   const [data, setData] = useState<DataStudio | null>(() => muatDataStudio());
   const [judul, setJudul] = useState('');
+  const [konsep, setKonsep] = useState<KonsepSlide | undefined>();
+  const pro = modePro();
+  const pakaiKonsep = (d: DataStudio): DataStudio => (pro && konsep ? { ...d, opsi: { ...d.opsi, konsep } } : d);
   const [mapel, setMapel] = useState('');
   const [kelas, setKelas] = useState('');
   const [info, setInfo] = useState('');
@@ -101,7 +107,7 @@ export default function App() {
   const mulai = (jalur: JalurAwal) => {
     const j = judul.trim() || (jalur === 'contoh' ? 'Daily Routines' : '');
     if (!j) { setInfo('Isi dulu judul atau topik media Anda.'); return; }
-    setData({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur, kirim: KIRIM_DATA_KOSONG, kid: kidBaru() });
+    setData(pakaiKonsep({ v: 1, judul: j, mapel: mapel.trim(), kelas: kelas.trim(), slides: slideAwal(jalur), opsi: DECK_AWAL, jalur, kirim: KIRIM_DATA_KOSONG, kid: kidBaru() }));
   };
   const bacaBerkas = async (f: File) => {
     const id = { judul: judul.trim() || f.name.replace(/\.[^.]+$/, ''), mapel, kelas };
@@ -113,12 +119,12 @@ export default function App() {
       else if (ext === 'csv') { const w = await muatWsx(); d = dataDariBaris(w.parseCsv(await f.text()), id); }
       else d = dataDariTeks(await f.text(), id);
       if (!d) { setInfo('Tidak ada slide yang terbaca. Pastikan kolom judul dan isi terisi, satu baris satu slide.'); return; }
-      setData(d); setInfo(`${d.slides.length} slide terbaca dari ${f.name}.`);
+      setData(pakaiKonsep(d)); setInfo(`${d.slides.length} slide terbaca dari ${f.name}.`);
     } catch { setInfo('Berkas tidak dapat dibaca. Simpan ulang sebagai .xlsx atau .csv lalu coba lagi.'); }
   };
   const mulaiBaru = () => {
     if (!window.confirm('Mulai media baru? Slide yang sekarang akan dihapus dari peramban ini. Unduh HTML-nya lebih dulu bila masih diperlukan.')) return;
-    hapusDataStudio(); setData(null); setJudul(''); setMapel(''); setKelas('');
+    hapusDataStudio(); setData(null); setJudul(''); setMapel(''); setKelas(''); setKonsep(undefined);
   };
   const kosongkan = () => {
     if (!window.confirm('Kosongkan semua slide dan mulai dari satu slide kosong? Riwayat revisi tetap tersimpan di tab Riwayat.')) return;
@@ -175,7 +181,11 @@ export default function App() {
               <label className="block space-y-1"><span className="text-xs font-semibold">Kelas</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={kelas} onChange={(e) => setKelas(e.target.value)} placeholder="Contoh: VII" /></label>
             </div>
-            <h3 className="font-bold text-sm">2. Pilih cara mengisi</h3>
+            {pro && (<>
+              <h3 className="font-bold text-sm">2. Pilih konsep slide</h3>
+              <div className="rt-card p-3"><PilihKonsepSlide konsep={konsep} onPilih={setKonsep} /></div>
+            </>)}
+            <h3 className="font-bold text-sm">{pro ? 3 : 2}. Pilih cara mengisi</h3>
             <div className="flex flex-wrap gap-1 rounded-xl bg-[#f4f1ec] p-1" role="tablist" aria-label="Pilih cara membuat">
               {([['tulis', 'Manual'], ...(adaTpl ? [['template', 'Template']] : []), ['file', 'Excel / File'], ['ai', 'Dibantu AI']] as [Cara, string][]).map(([k, l]) => (
                 <button key={k} type="button" role="tab" aria-selected={cara === k} className={`flex-auto min-h-[44px] rounded-lg px-3 text-sm font-bold ${cara === k ? 'bg-neutral-900 text-white' : 'text-neutral-800'}`} onClick={() => setCara(k)}>{l}</button>
@@ -184,7 +194,7 @@ export default function App() {
             <div role="tabpanel" className="rt-card p-3 space-y-2">
               {cara === 'template' && adaTpl ? (<>
                 <p className="text-xs text-neutral-700">Template slide dari Pustaka sesuai Kurikulum Merdeka. Judul mengikuti template; mata pelajaran dan kelas memakai Identitas bila sudah diisi.</p>
-                <PanelTemplate pakai={(d) => setData(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 40000) }))} />
+                <PanelTemplate pakai={(d) => setData(pakaiKonsep(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 40000) })))} />
               </>) : cara === 'file' ? (<>
                 <ol className="list-decimal pl-5 space-y-3 text-sm">
                   <li><b>Unduh template.</b> Satu baris satu slide: kolom <b>judul</b> dan <b>isi</b>. Buka di Excel atau Google Sheets, lalu simpan sebagai .xlsx atau .csv.

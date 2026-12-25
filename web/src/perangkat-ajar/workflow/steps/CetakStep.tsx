@@ -7,6 +7,7 @@ import { StepHero } from './StepHero';
 import type { Workspace } from '../useWorkspace';
 import { clearPageRule, setPageRule } from '../pageRule';
 import { PilihTemplatCetak } from '../PilihTemplatCetak';
+import { cetakAndroid, isApp } from '../../../lib/appMode';
 import { bacaTemplat, simpanTemplat, type TemplatCetak } from '../../rpp/utils/templatCetak';
 
 type Mode = Workspace['documentMode'];
@@ -50,11 +51,14 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     setTemplat(id);
     simpanTemplat(id);
   };
+  const app = isApp();
+  const android = cetakAndroid();
   const kertasAktif = KERTAS.find((k) => k.id === kertas) ?? KERTAS[0];
 
   // Ukuran kertas dipasang lewat @page; atribut data-paper dipakai CSS untuk menyesuaikan huruf dan tabel
   useEffect(() => {
-    document.documentElement.setAttribute('data-paper', kertas);
+    document.documentElement.setAttribute('data-paper', android ? 'android' : kertas);
+    if (android) return () => document.documentElement.removeAttribute('data-paper');
     try {
       window.localStorage.setItem(KUNCI_KERTAS, kertas);
     } catch {
@@ -66,7 +70,8 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   // @page dipasang lewat CSSOM (bukan <style>) agar lolos CSP situs
   useEffect(() => {
     const k = KERTAS.find((x) => x.id === kertas) ?? KERTAS[0];
-    setPageRule(k.size, k.id.endsWith('landscape') ? 'landscape' : 'portrait', k.margin);
+    if (android) setPageRule('auto', 'portrait', '10mm 12mm');
+    else setPageRule(k.size, k.id.endsWith('landscape') ? 'landscape' : 'portrait', k.margin);
     return clearPageRule;
   }, [kertas]);
   const unitNo = ws.safeModulIndex + 1;
@@ -91,7 +96,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
     <div className="flex-1 flex flex-col">
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 space-y-5">
         <StepHero langkah="Langkah 4 dari 4 · Preview & Cetak" judul="Periksa dokumen, lalu cetak">
-          Pilih dokumen yang ingin dicetak, periksa tampilannya di bawah, lalu tekan tombol cetak di bilah bawah.
+          Pilih dokumen yang ingin dicetak, periksa tampilannya di bawah, lalu tekan tombol cetak {app ? 'di atas dokumen' : 'di bilah bawah'}.
           Semua pengaturan cetak ada di halaman ini.
         </StepHero>
 
@@ -162,43 +167,64 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
           <div className="space-y-2 pt-3 border-t border-[#e5e0da]">
             <span className="rt-label block">5 · Ukuran kertas</span>
-            <div role="group" aria-label="Ukuran kertas" className="flex flex-wrap gap-2">
-              {KERTAS.map((k) => (
-                <button
-                  key={k.id}
-                  type="button"
-                  aria-pressed={kertas === k.id}
-                  onClick={() => setKertas(k.id)}
-                  className="rt-tab"
-                >
-                  {k.label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-neutral-600">
-              Dicetak sebagai {kertasAktif.nama} ({kertasAktif.size.replace(' ', ' × ')}). Di jendela cetak, pilih ukuran kertas yang sama.
-            </p>
+            {android ? (
+              <p className="text-xs text-neutral-600">
+                Dokumen otomatis menyesuaikan kertas dan orientasi yang dipilih di jendela cetak. ATP paling nyaman dibaca dalam orientasi lanskap.
+              </p>
+            ) : (
+              <>
+                <div role="group" aria-label="Ukuran kertas" className="flex flex-wrap gap-2">
+                  {KERTAS.map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      aria-pressed={kertas === k.id}
+                      onClick={() => setKertas(k.id)}
+                      className="rt-tab"
+                    >
+                      {k.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-neutral-600">
+                  Dicetak sebagai {kertasAktif.nama} ({kertasAktif.size.replace(' ', ' × ')}). Di jendela cetak, pilih ukuran kertas yang sama.
+                </p>
+              </>
+            )}
           </div>
 
           <details className="rounded-lg bg-[#f8f6f3] border border-[#e5e0da] px-3 py-2 text-xs text-neutral-700">
             <summary className="cursor-pointer font-medium text-neutral-900">Cara mengatur kertas di jendela cetak</summary>
             <ol className="list-decimal pl-5 mt-2 space-y-1 leading-relaxed">
-              <li>Tekan tombol cetak di bawah (atau Ctrl + P).</li>
+              <li>{app ? 'Tekan tombol cetak di atas dokumen.' : 'Tekan tombol cetak di bawah (atau Ctrl + P).'}</li>
               <li>Tujuan: pilih printer, atau <b>Simpan sebagai PDF</b>.</li>
-              <li>Tata letak (orientasi): samakan dengan pilihan di atas, <b>{kertas.endsWith('landscape') ? 'Lanskap' : 'Potret'}</b>.</li>
-              <li>
-                Ukuran kertas: <b>{kertas.startsWith('f4') ? 'Folio / F4' : 'A4'}</b>.
-                {kertas.startsWith('f4') ? ' Jika tidak ada, pilih Legal.' : ''}
-              </li>
-              <li>Di ponsel/tablet Android, ukuran kertas dipilih di bagian atas jendela cetak (mis. &quot;ISO A4&quot;); pilih yang sama dengan di atas.</li>
+              {android ? (
+                <li>Buka panah ke bawah di bagian atas, lalu pilih ukuran kertas dan orientasi. Dokumen menyesuaikan sendiri.</li>
+              ) : (
+                <>
+                  <li>Tata letak (orientasi): samakan dengan pilihan di atas, <b>{kertas.endsWith('landscape') ? 'Lanskap' : 'Potret'}</b>.</li>
+                  <li>
+                    Ukuran kertas: <b>{kertas.startsWith('f4') ? 'Folio / F4' : 'A4'}</b>.
+                    {kertas.startsWith('f4') ? ' Jika tidak ada, pilih Legal.' : ''}
+                  </li>
+                </>
+              )}
               <li>Aktifkan <b>Grafik latar belakang</b> agar warna templat, watermark, dan garis tercetak.</li>
             </ol>
           </details>
         </section>
 
-        <div className="flex items-center gap-2 no-print">
-          <Eye className="w-4 h-4 text-[#0369A1]" />
-          <span className="rt-label">Preview · tampilan sama dengan hasil cetak</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+          <span className="flex items-center gap-2">
+            <Eye className="w-4 h-4 shrink-0 text-[#0369A1]" />
+            <span className="rt-label">Preview · tampilan sama dengan hasil cetak</span>
+          </span>
+          {app && (
+            <button type="button" onClick={() => window.print()} className="rt-btn rt-btn-primary">
+              {labelCetak}
+              <Printer className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <div className="rt-preview-scroll">
@@ -218,7 +244,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         hint="Periksa preview di atas. Ada yang perlu diubah? Kembali ke Langkah 2 (RPP) atau Langkah 3 (Materi, opsional)."
         backLabel="Kembali ke RPP"
         onBack={() => ws.goToStep('rpp')}
-        nextLabel={labelCetak}
+        nextLabel={app ? undefined : labelCetak}
         nextIcon={<Printer className="w-4 h-4" />}
         onNext={() => window.print()}
       />

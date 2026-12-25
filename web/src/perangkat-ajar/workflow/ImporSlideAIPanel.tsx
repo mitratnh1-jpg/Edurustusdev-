@@ -12,6 +12,8 @@ import { buatPromptKaya, drafDariTeksKaya, kenaliFormatTeks, type DrafKaya } fro
 import { PanduanKaya } from './SlideKayaTools';
 import { aiNotice } from '../../lib/aiNotice';
 import { muatJalur, type JalurPrompt } from './jalurPrompt';
+import { arahKonsep, catatanKonsep, CONTOH_BIASA_BAHASA, CONTOH_BIASA_UMUM, jenisUntukKonsep, NAMA_KONSEP, petunjukKonsep, terapkanKonsep, type KonsepSlide } from '../materi/utils/konsepSlide';
+import { PilihKonsepSlide } from './PilihKonsepSlide';
 import { JENIS_SOAL, type JenisSoal } from '../materi/utils/soalLatihan';
 import { batasiJumlahSoal, hitungJenisSoal, MAKS_SOAL_AI, OPSI_SOAL_AWAL, petunjukSoalAI, pisahSoalAI, terapkanSoalKeSlide, type ModeSoal } from '../materi/utils/soalAI';
 
@@ -33,6 +35,8 @@ interface Props {
   permintaanAwal?: string;
   /** Dipanggil saat soal AI diterapkan, agar soal yang sama tersimpan ke RPP (Lampiran 1) di Lesson Planner. */
   onSimpanSoalRpp?: (baris: string[], mode: ModeSoal) => void;
+  konsep?: KonsepSlide;
+  onKonsep?: (k: KonsepSlide) => void;
 }
 
 function jadikanSlide(draf: DrafKaya[], bagian: 'apersepsi' | 'materi', awalan: string, peta?: PetaKonsep): Slide[] {
@@ -52,7 +56,8 @@ const HasilPemeriksa: React.FC<{ temuan: string[] }> = ({ temuan }) => (
 );
 
 /** Impor keluaran AI: periksa dan normalisasi dahulu; kode mentah tidak pernah dijalankan atau ditempel ke HTML. */
-export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit, bukaAwal, permintaanAwal, onSimpanSoalRpp }) => {
+export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, sebelumTerapkan, konteksUnit, bukaAwal, permintaanAwal, onSimpanSoalRpp, konsep: konsepTersimpan, onKonsep }) => {
+  const konsep = onKonsep ? konsepTersimpan : undefined;
   const [buka, setBuka] = useState(!!bukaAwal); // tertutup bawaan; dibuka editor bila perlu
   const [teks, setTeks] = useState('');
   const [konteksGuru, setKonteksGuru] = useState(permintaanAwal ?? '');
@@ -79,7 +84,8 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
     void muatJalur().then((j) => { if (hidup && j) setJalur(() => j); });
     return () => { hidup = false; };
   }, [buka, jalur]);
-  const terbaca = useMemo(() => (jalur && konteksGuru.trim() ? jalur.ringkas(jalur.baca({ teks: konteksGuru, unit: konteksUnit }), 'slide') : []), [jalur, konteksGuru, konteksUnit]);
+  const terbaca = useMemo(() => (jalur && konteksGuru.trim() ? [...(konsep ? [NAMA_KONSEP[konsep]] : []), ...jalur.ringkas(terapkanKonsep(jalur.baca({ teks: konteksGuru, unit: konteksUnit }), konsep), 'slide')] : []), [jalur, konteksGuru, konteksUnit, konsep]);
+  const bentukPakai = konsep === 'kelas' ? 'sederhana' : bentuk;
 
   const periksa = () => {
     setPesan('');
@@ -99,7 +105,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
       return;
     }
     // Tiga bentuk diterima: JSON, teks bertag cepat ([SLIDE] [BACAAN] [VOCAB] ...), dan format teks sederhana ([Kosakata] [Dengar] [Dialog] ...).
-    if (kenaliFormatTeks(pisah.sisa) === 'kaya') { setDiperiksa(null); const d = drafDariTeksKaya(pisah.sisa); setKaya({ ...d, draf: rapikanSemua(d.draf) }); return; }
+    if (kenaliFormatTeks(pisah.sisa) === 'kaya') { setDiperiksa(null); const d = drafDariTeksKaya(pisah.sisa); setKaya({ ...d, draf: rapikanSemua(d.draf), temuan: [...catatanKonsep(konsep, d.jenis), ...d.temuan] }); return; }
     setKaya(null); setDiperiksa(parseTeksCepatSlide(pisah.sisa, ctx));
   };
   const pemeriksa = useMemo(() => {
@@ -149,11 +155,15 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
   };
   const buatPrompt = async () => {
     const pintar = jalur ?? (await muatJalur());
-    const hasil = pintar?.baca({ teks: konteksGuru, unit: konteksUnit });
+    const mentah = pintar?.baca({ teks: konteksGuru, unit: konteksUnit });
+    const hasil = mentah && terapkanKonsep(mentah, konsep);
+    const interaktif = hasil ? hasil.interaktif : konsep !== 'biasa';
     const suara = hasil?.bahasa?.kode ?? 'id-ID';
-    const arah = pintar && hasil ? pintar.arah(hasil, bentuk === 'json' ? 'json' : 'slide') : '';
-    const dasar = bentuk === 'sederhana'
-      ? buatPromptKaya({ konteksUnit, permintaan: konteksGuru, jenis: ['bacaan', 'kosakata', 'dengar', 'dialog', 'ilustrasi', 'info', 'langkah', 'jajak', 'terbuka', 'curah'], arah, bahasa: suara })
+    const arah = pintar && hasil ? arahKonsep(pintar.arah(hasil, bentukPakai === 'json' ? 'json' : 'slide'), konsep) : '';
+    const petunjuk = petunjukKonsep(konsep, interaktif, bentukPakai === 'json');
+    const contoh = konsep === 'biasa' && !interaktif ? (suara.startsWith('id') ? CONTOH_BIASA_UMUM : CONTOH_BIASA_BAHASA) : undefined;
+    const dasar = bentukPakai === 'sederhana'
+      ? buatPromptKaya({ konteksUnit, permintaan: konteksGuru, jenis: jenisUntukKonsep(interaktif, konsep), arah, bahasa: suara, konsep: petunjuk || undefined, contoh })
       : [
       'Buat bahan slide pembelajaran yang langsung siap dibaca dan dikerjakan murid berdasarkan konteks di bawah. Sesuaikan bahasa, contoh, tingkat kesulitan, dan jumlah materi dengan kelas serta waktu yang diberikan.',
       'Jika fitur pencarian web tersedia, cari dan verifikasi fakta dari sumber tepercaya/primer. Cantumkan atribusi ringkas yang benar-benar diperiksa pada source bacaan. Jangan mengarang fakta, kutipan, URL, atau mengaku telah mencari jika pencarian tidak tersedia; tulis hal yang perlu diverifikasi guru pada sourceNotes.',
@@ -162,9 +172,10 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
       'Keluarkan HANYA JSON valid berbentuk {"slides":[...]}. Setiap slide minimal memiliki id, role, title, content. Gunakan content type reading (heading, paragraphs, source), audio (label, text, kind: vocabulary|listening, language, phonetic, meaning), term, bullets/steps seperlunya, question, dan callout. Untuk ilustrasi gunakan visualIntent terstruktur (type, purpose, subject, keyElements, relationships, labels, context, altText). Jangan hasilkan HTML, CSS, JavaScript, URL gambar, atau SVG mentah; aplikasi akan membuat HTML aman setelah JSON diperiksa. Catatan guru hanya boleh berada pada speakerNotes/sourceNotes, bukan isi murid.',
       `KONTEKS GURU:\n${konteksGuru.trim()}`,
       arah,
+      petunjuk,
       `ID tujuan/konsep yang tersedia (gunakan hanya jika relevan): ${JSON.stringify(ctx)}`,
     ].filter(Boolean).join('\n\n');
-    const blokSoal = soalAktif ? petunjukSoalAI({ jenis: jenisSoal, jumlah: batasiJumlahSoal(jumlahSoal), dengar: hasil?.dengar ? suara : undefined }, bentuk === 'json') : '';
+    const blokSoal = soalAktif ? petunjukSoalAI({ jenis: jenisSoal, jumlah: batasiJumlahSoal(jumlahSoal), dengar: hasil?.dengar ? suara : undefined }, bentukPakai === 'json') : '';
     const prompt = [dasar, blokSoal].filter(Boolean).join('\n\n');
     if (!(await aiNotice())) return;
     setPromptSiap(prompt);
@@ -204,6 +215,7 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
       {buka && (
         <div className="space-y-3">
           <p className="text-xs text-neutral-700">Cukup ceritakan kegiatan dan cara belajar yang Anda mau. Aplikasi memilih alur, listening, ilustrasi bergerak, dan interaksi yang cocok, lalu menyusun prompt lengkap. HTML atau skrip mentah dari AI tidak dijalankan.</p>
+          {onKonsep && <PilihKonsepSlide konsep={konsep} ringkas onPilih={(k) => { onKonsep(k); setPromptSiap(''); }} />}
           <label className="block space-y-1"><span className="text-xs font-semibold">1. Ceritakan kegiatan dan cara belajarnya</span><textarea className="rt-input" style={{ fontSize: 16 }} rows={4} maxLength={4000} value={konteksGuru} onChange={(e) => { const teks = e.target.value; setKonteksGuru(teks); setPromptSiap(''); const n = jalur?.baca({ teks }).nSoal; if (n) setJumlahSoal(String(n)); }} placeholder="Contoh: Bahasa Inggris kelas VII, topik perkenalan diri. Murid masih pemula, belajar berpasangan, 40 menit." /></label>
           {terbaca.length > 0 && <p className="text-xs text-neutral-800 break-words" role="status"><b>Yang akan disusun:</b> {terbaca.join(' · ')}. Kurang cocok? Sebutkan di cerita, misalnya "tanpa listening" atau "pakai problem based learning".</p>}
           <fieldset className="space-y-2 border border-stone-300 rounded-lg p-2.5 bg-white/60 min-w-0">
@@ -237,8 +249,9 @@ export const ImporSlideAIPanel: React.FC<Props> = ({ slides, peta, onChange, seb
           </fieldset>
           <div className="flex flex-wrap items-center gap-3" role="radiogroup" aria-label="Bentuk jawaban AI">
             <span className="text-xs font-semibold">Bentuk jawaban AI</span>
-            <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" checked={bentuk === 'sederhana'} onChange={() => { setBentuk('sederhana'); setPromptSiap(''); }} /> Teks sederhana (disarankan)</label>
-            <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" checked={bentuk === 'json'} onChange={() => { setBentuk('json'); setPromptSiap(''); }} /> JSON (lanjutan)</label>
+            <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" checked={bentukPakai === 'sederhana'} onChange={() => { setBentuk('sederhana'); setPromptSiap(''); }} /> Teks sederhana (disarankan)</label>
+            <label className="text-xs flex items-center gap-1"><input type="radio" name="bentuk-ai" disabled={konsep === 'kelas'} checked={bentukPakai === 'json'} onChange={() => { setBentuk('json'); setPromptSiap(''); }} /> JSON (lanjutan)</label>
+            {konsep === 'kelas' && <span className="text-[11px] text-neutral-600">Interaksi Kelas memakai teks sederhana.</span>}
           </div>
           <button type="button" className="rt-btn rt-btn-sm rt-btn-primary" disabled={!konteksGuru.trim()} onClick={buatPrompt}>2. Siapkan & salin prompt AI</button>
           {promptSiap && <div className="space-y-1"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Prompt siap ditempel ke AI</span><button type="button" className="rt-btn rt-btn-sm" onClick={salinUlang}>Salin ulang</button></div><textarea className="rt-input font-mono text-[11px]" style={{ fontSize: 13 }} rows={5} readOnly value={promptSiap} aria-label="Prompt AI siap salin" /></div>}

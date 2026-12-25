@@ -33,6 +33,10 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
 | Server | Satu ruang sesi selama paling lama 90 menit | Tidak ada; tidak memakai jatah |
 | Murid hanya melihat | Tombol **Murid hanya melihat** di layar presentasi, atau dicentang sebelum sesi dimulai. Murid melihat pertanyaan dan hasil tanpa bisa menjawab; server juga menolak jawaban | Centang **Tanpa interaksi** (PRO, tampil bila ada slide interaktif). Slide interaktif tampil tanpa kolom jawaban; soal latihan tetap bisa dikerjakan. Tautan yang sudah ada berubah setelah guru menekan Perbarui tautan murid |
 
+   Tiap interaksi di daftar **1. Slide interaktif** punya tombol **Edit** (pertanyaan, pilihan, jawaban benar, boleh pilih banyak, grafik) dan **Hapus** (merah, dengan konfirmasi). Hapus membuang barisnya dari isi slide; slide yang tidak punya isi lain ikut terhapus, sedangkan slide bergambar atau berisi teks tetap ada. Titik Riwayat disimpan sebelum edit dan hapus. Logikanya `ubahLive` dan `susunBarisLive` di `interaksiKelas.ts`. Menekan tombol tambah yang sama dua kali menghasilkan dua pertanyaan berbeda, dan formulir editnya langsung terbuka.
+
+   Panel ini juga memuat **Cara murid mengikuti (5 langkah)** dengan gaya yang sama seperti "Cara murid mengerjakan" di Slide biasa. Buka-tutupnya diingat bersama (`edu.alur.murid`).
+
 3. **Panel kontrol guru** (hanya Interaksi Kelas; Slide biasa tidak punya kendali guru):
    - Pindah slide dengan tombol, daftar slide, atau tombol panah. Ponsel semua murid dan layar kelas ikut berpindah.
    - **Buka layar kelas** membuka jendela bersih untuk proyektor. Nama dan jawaban murid tidak tampil di sana kecuali guru menampilkannya. **Tampilkan di sini** dipakai bila hanya ada satu layar.
@@ -183,3 +187,14 @@ Pembanding HTTP polling tiap 2 detik:
 
 - Belum dicoba di Cloudflare produksi. Hibernasi nyata dan biaya per sesi aktual baru bisa diukur setelah deploy.
 - Belum diuji di jaringan seluler nyata. Sambung ulang diuji dengan menutup soket. Di uji peramban, mode offline Chromium belum tentu memutus sambungan ke localhost.
+
+## Konsep slide sejak awal (PRO)
+
+Guru memilih **Interaksi Kelas** atau **Slide biasa** di layar awal Learning Media Studio (langkah 2) dan di panel **Buat slide dengan AI** (juga di Lesson Planner). Kartunya bergambar, disertai 5 langkah pembuatan dan tabel perbedaan.
+
+- Pilihan disimpan di `opsi.konsep` (`'kelas'` atau `'biasa'`). Di Learning Media Studio berlaku per media; di Lesson Planner berlaku untuk semua unit karena opsi deck dipakai bersama.
+- Bila kosong (media lama, belum memilih, atau versi Free), prompt AI sama persis seperti sebelumnya.
+- Aturan prompt ada di `konsepSlide.ts`. Interaksi Kelas: teks singkat, 4 sampai 6 pertanyaan, tidak lebih dari dua slide berturut-turut tanpa interaksi, dan hanya bentuk teks sederhana. Slide biasa: penjelasan lengkap untuk belajar mandiri, contoh yang dikerjakan sampai selesai, latihan, rangkuman, tanpa `[Jajak]`, `[Terbuka]`, `[Curah]`.
+- Permintaan atau larangan yang ditulis guru di ceritanya tetap menang.
+- Bila hasil AI tidak sesuai konsep, langkah Periksa isi menampilkan catatan.
+- Panel Bagikan memberi tanda "Pilihan awal Anda". Pilihan tidak dibuka otomatis, supaya membuka panel tidak memanggil server atau memperbarui tautan lama.

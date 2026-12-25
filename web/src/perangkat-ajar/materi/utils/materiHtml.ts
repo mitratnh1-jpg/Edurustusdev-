@@ -130,6 +130,7 @@ export interface DeckOpsi {
   /** Slide Refleksi otomatis terkunci untuk murid sampai semua refleksi terisi (kosong = terkunci). `false` = gembok dibuka guru. */
   kunciRefleksi?: boolean;
   lihatLive?: boolean;
+  konsep?: 'kelas' | 'biasa';
 }
 
 export const DECK_AWAL: DeckOpsi = { gaya: 'saat-ini', logo: '', efek: 'geser' };

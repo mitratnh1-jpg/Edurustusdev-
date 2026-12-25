@@ -1,10 +1,12 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Copy, Download, MessageSquareText, Lightbulb, Monitor, Play, Square, Trash2 } from 'lucide-react';
+import { BarChart3, Copy, Download, MessageSquareText, Lightbulb, Monitor, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import type { Slide } from '../materi/utils/materiHtml';
-import { ambilKelas, ambilLive, CONTOH_LIVE, MAKS_KELAS, MAKS_LIVE, NAMA_LIVE, namaKelas, type JenisLive, type PertanyaanKelas } from '../materi/utils/interaksiKelas';
+import { ambilKelas, ambilLive, contohLiveBaru, MAKS_KELAS, MAKS_LIVE, NAMA_LIVE, namaKelas, ubahLive, type JenisLive, type PertanyaanKelas } from '../materi/utils/interaksiKelas';
 import { bacaDeck, deckLayar, deckMurid } from '../materi/utils/deckLangsung';
 import { PanelKendali } from './PanelKendali';
 import { KARTU_BIRU } from './slideKartu';
+import { AlurMuridKelas } from './AlurMuridKelas';
+import { EditorLive } from './EditorLive';
 import { FloatingSheet } from './FloatingSheet';
 import { tglPanjang } from '../../lib/tanggal';
 import { PilihKelasHadir } from '../../lib/PilihKelasHadir';
@@ -104,7 +106,8 @@ const Layar: React.FC<{ html: string; onPesan: (d: { n?: number; selesai?: numbe
 
 const TUNDA = 'Sesi selesai. Ringkasannya sedang disimpan dan muncul di Riwayat dalam beberapa menit.';
 
-export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htmlGuru: string; onTambah: (s: Slide) => void }> = ({ slides, judul, htmlGuru, onTambah }) => {
+export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htmlGuru: string; onTambah: (s: Slide) => void; onUbah: (next: Slide[], label: string) => void }> = ({ slides, judul, htmlGuru, onTambah, onUbah }) => {
+  const [edit, setEdit] = useState('');
   const qs = useMemo(() => ambilLive(slides), [slides]);
   const semua = useMemo(() => ambilKelas(slides, bacaDeck(htmlGuru).refleksi), [slides, htmlGuru]);
   const latihan = semua.filter((q) => q.s).length;
@@ -202,7 +205,16 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
     try { await jsonAtauGalat(await api(`live/${id}`, { method: 'DELETE' })); setLihat(null); void muat(); } catch (e) { setInfo(e instanceof Error ? e.message : 'Riwayat belum bisa dihapus.'); }
   };
   const salin = async (t: string) => { try { await navigator.clipboard.writeText(t); setInfo('Tautan gabung tersalin.'); } catch { setInfo('Gagal menyalin. Salin tautannya secara manual.'); } };
-  const tambah = (t: JenisLive) => onTambah({ id: `n${Date.now().toString(36)}`, judul: CONTOH_LIVE[t].judul, isi: CONTOH_LIVE[t].isi });
+  const tambah = (t: JenisLive) => {
+    const c = contohLiveBaru(t, qs.map((q) => q.id));
+    onTambah({ id: `n${Date.now().toString(36)}`, judul: c.judul, isi: c.isi });
+    setEdit(c.id);
+  };
+  const buang = (q: { id: string; t: JenisLive; x: string }) => {
+    if (!window.confirm(`Hapus ${NAMA_LIVE[q.t]} "${q.x.slice(0, 80)}"? Bila slide itu tidak punya isi lain, slidenya ikut terhapus. Bisa dikembalikan lewat Riwayat.`)) return;
+    onUbah(ubahLive(slides, q.id, null), `Sebelum hapus ${NAMA_LIVE[q.t]}`);
+    setEdit(''); setInfo(`${NAMA_LIVE[q.t]} dihapus.`);
+  };
 
   return (
     <section style={KARTU_BIRU} className="rt-card p-3 space-y-3" aria-label="Interaksi Kelas">
@@ -221,14 +233,21 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
         </div>
         {qs.length ? (
           <ul className="space-y-1">{qs.map((q) => (
-            <li key={q.id} className="flex items-start gap-2 text-sm bg-white border border-stone-300 rounded-lg px-2 py-1.5">
-              <span className="shrink-0 mt-0.5">{ikon[q.t]}</span>
-              <span className="min-w-0 break-words"><b className="text-xs">{NAMA_LIVE[q.t]}:</b> {q.x}{q.o.length ? <span className="text-neutral-600"> ({q.o.length} pilihan{q.m ? ', boleh lebih dari satu' : ''})</span> : null}</span>
+            <li key={q.id} className="text-sm bg-white border border-stone-300 rounded-lg px-2 py-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+              <span className="shrink-0">{ikon[q.t]}</span>
+              <span className="min-w-0 flex-[1_1_180px] break-words"><b className="text-xs">{NAMA_LIVE[q.t]}:</b> {q.x}{q.o.length ? <span className="text-neutral-600"> ({q.o.length} pilihan{q.m ? ', boleh lebih dari satu' : ''})</span> : null}</span>
+              <span className="flex gap-1.5 ml-auto">
+                <button type="button" className="rt-btn rt-btn-sm" aria-expanded={edit === q.id} aria-label={`Edit ${NAMA_LIVE[q.t]}: ${q.x}`} onClick={() => setEdit(edit === q.id ? '' : q.id)}><Pencil className="w-4 h-4" aria-hidden />Edit</button>
+                <button type="button" className="rt-btn rt-btn-sm" style={MERAH} aria-label={`Hapus ${NAMA_LIVE[q.t]}: ${q.x}`} onClick={() => buang(q)}><Trash2 className="w-4 h-4" aria-hidden />Hapus</button>
+              </span>
+              </div>
+              {edit === q.id && <EditorLive q={q} lain={qs.filter((v) => v.id !== q.id).map((v) => v.id)} onBatal={() => setEdit('')} onSimpan={(baris) => { onUbah(ubahLive(slides, q.id, baris), `Sebelum edit ${NAMA_LIVE[q.t]}`); setEdit(''); setInfo(`${NAMA_LIVE[q.t]} disimpan.`); }} />}
             </li>))}
           </ul>
         ) : <p className="text-xs text-neutral-700">Belum ada slide interaktif. Tekan tombol di atas, atau tulis baris <code>[Jajak]</code>, <code>[Terbuka]</code>, <code>[Curah]</code> di isi slide mana pun.</p>}
         <details className="text-xs">
-          <summary className="cursor-pointer font-semibold">Format baris</summary>
+          <summary className="cursor-pointer font-semibold">Cara menulis sendiri di isi slide</summary>
           <ul className="list-disc pl-5 mt-1 space-y-0.5 text-neutral-700">
             <li><code>[Jajak] Pertanyaan | pilihan A | pilihan B | Pilih: banyak | Kunci: B | Grafik: lingkaran</code></li>
             <li>Tanpa pilihan: <code>| Jenis: setuju</code>, <code>benar-salah</code>, <code>ya-tidak</code>, <code>skala</code>, atau <code>paham</code>. Tanpa <code>Kunci</code>, jajak tidak punya jawaban benar.</li>
@@ -240,6 +259,7 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
 
       <div className="space-y-2">
         <h4 className="text-xs font-bold text-neutral-900">2. Mulai sesi</h4>
+        <AlurMuridKelas />
         {daftar && <p className="text-[11px] text-neutral-700">Jatah bulan ini: {daftar.bulan} dari {daftar.batas} sesi. Maksimal {daftar.murid} murid per sesi, sesi berakhir otomatis setelah 90 menit.</p>}
         {daftar && !daftar.boleh && <p className="text-xs font-semibold text-red-800">Hak akses Anda belum mencakup Learning Media Studio atau Lesson Planner PRO.</p>}
         {sesi ? (

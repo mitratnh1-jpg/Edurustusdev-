@@ -5,7 +5,7 @@
 let sheet: CSSStyleSheet | null = null;
 
 export function setPageRule(size: string, orientation: 'landscape' | 'portrait', margin: string): void {
-  const ukuran = /\d/.test(size) ? size : `${size} ${orientation}`;
+  const ukuran = size === 'auto' || /\d/.test(size) ? size : `${size} ${orientation}`;
   const rule = `@media print { @page { size: ${ukuran}; margin: ${margin}; } }`;
   try {
     if (!sheet && typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {

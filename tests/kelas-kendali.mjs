@@ -41,7 +41,7 @@ w.EDU_CLOUD = { api: (p: string, i?: RequestInit) => fetch('/t/api/' + p, i) };
 const slides = ${JSON.stringify(slides)} as any;
 w.html = buildMateriHtml({ key: 'k', judul: 'Uji Kelas' } as any, { schoolName: '', fase: '' } as any, slides, { ...KIRIM_KOSONG, wa: '628123456789', email: 'guru@contoh.id' } as any, { gaya: new URLSearchParams(location.search).get('gaya') || 'saat-ini' } as any, {}, false, true);
 w.D = D;
-const App = () => { return <main style={{ padding: 12 }}><InteraksiKelasPanel slides={slides} judul="Uji Kelas" htmlGuru={w.html} onTambah={() => {}} /></main>; };
+const App = () => { return <main style={{ padding: 12 }}><InteraksiKelasPanel slides={slides} judul="Uji Kelas" htmlGuru={w.html} onTambah={() => {}} onUbah={() => {}} /></main>; };
 createRoot(document.getElementById('root')!).render(<App />);
 `);
 await build({ entryPoints: [join(T, 'uji.tsx')], bundle: true, outfile: join(T, 'uji.js'), format: 'iife', platform: 'browser', jsx: 'automatic', logLevel: 'error', define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' }, loader: { '.svg': 'dataurl' }, nodePaths: [join(R, 'node_modules')] });

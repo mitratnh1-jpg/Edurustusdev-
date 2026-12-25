@@ -123,4 +123,60 @@ await bagian('LKPD Free', async () => {
   await p.locator('#nav').getByRole('button', { name: 'Kirim', exact: true }).click(); const t = rapi(await p.locator('body').innerText());
   ok(/Tujuan hasil murid/.test(t) && /Google Spreadsheet guru/.test(t) && /Unduh HTML mandiri/.test(t) && /Tautan dan kode QR/.test(t), 'LKPD Free: jalur Connected lengkap seperti semula'); await x.c.close();
 });
+for (const lebar of [320, 800, 1280]) await bagian(`edit interaksi ${lebar}`, async () => {
+  const x = await lms({ lebar }), { p } = x, T = `edit interaksi ${lebar}px: `, daftar = p.getByRole('region', { name: 'Interaksi Kelas' });
+  const isi = () => p.evaluate(() => JSON.parse(localStorage.getItem('edu.lms.v1')).slides.map(s => s.isi));
+  await alat(p).getByRole('button', { name: 'Bagikan' }).click(); await pilih(p, 'Interaksi Kelas').click();
+  await p.getByText('Cara murid mengikuti (5 langkah)').click(); ok(await daftar.locator('.edc-alur li svg').count() === 5, T + 'cara murid mengikuti bergambar'); await daftar.locator('.edc-alur').scrollIntoViewIfNeeded(); await x.foto(`alur-kelas-${lebar}`); ok(await x.lebih() <= 0, T + 'langkah murid tidak meluber');
+  await p.getByRole('button', { name: '+ Jajak Pendapat' }).click(); const ed = p.getByRole('group', { name: 'Edit Jajak Pendapat' }); await ed.waitFor();
+  await ed.getByLabel('Pertanyaan').fill('Warna daun?'); await ed.getByLabel('Pilihan 1', { exact: true }).fill('Hijau'); await ed.getByLabel('Pilihan 2', { exact: true }).fill('Biru'); await ed.getByRole('button', { name: 'Hapus pilihan 4' }).click(); await ed.getByRole('button', { name: 'Hapus pilihan 3' }).click();
+  ok(await ed.getByRole('button', { name: 'Hapus pilihan 2' }).isDisabled(), T + 'minimal dua pilihan'); await ed.getByLabel('Pilihan 1 benar').check();
+  await ed.scrollIntoViewIfNeeded(); await x.foto(`edit-${lebar}`); ok(await x.lebih() <= 0, T + 'editor tidak meluber');
+  await ed.getByRole('button', { name: 'Simpan perubahan' }).click(); await p.waitForTimeout(700); ok((await isi()).includes('[Jajak] Warna daun? | Hijau | Biru | Kunci: A'), T + 'perubahan tersimpan ke slide');
+  await p.getByRole('button', { name: '+ Curah Pendapat' }).click(); await p.getByRole('button', { name: 'Batal' }).click(); ok(await daftar.locator('ul > li', { has: p.getByRole('button', { name: /^Hapus / }) }).count() === 2, T + 'dua interaksi di daftar');
+  await x.foto(`daftar-${lebar}`); await p.getByRole('button', { name: 'Hapus Jajak Pendapat: Warna daun?' }).click(); await p.waitForTimeout(700); const s = await isi();
+  ok(s.length === 2 && s[0] === 'Tumbuhan membuat makanan sendiri.' && /^\[Curah\]/.test(s[1]), T + 'hapus hanya menghapus yang dipilih'); ok(!x.galat.length, T + 'tanpa galat ' + x.galat.join()); await x.c.close();
+});
+
+const isiPrompt = async p => { await p.getByRole('button', { name: /Siapkan & salin prompt/ }).click(); return p.getByLabel('Prompt AI siap salin').inputValue(); };
+for (const lebar of [320, 800, 1280]) await bagian(`konsep ${lebar}`, async () => {
+  const x = await buka('learning-media-studio', { lebar }), { p } = x, T = `konsep awal PRO ${lebar}px: `, grup = p.getByRole('radiogroup', { name: 'Konsep slide' });
+  await grup.waitFor();
+  ok(await grup.getByRole('radio').count() === 2 && await grup.locator('[aria-checked=true]').count() === 0 && await grup.locator('svg').count() === 2, T + 'dua pilihan bergambar, belum ada yang dipilih');
+  const buku = p.locator('details', { hasText: 'Langkah pembuatan dan perbedaannya' });
+  ok(await buku.locator('ol li svg').count() === 10 && await buku.locator('tbody tr').count() === 6, T + 'langkah bergambar dan tabel perbedaan tampil');
+  await x.foto(`konsep-awal-${lebar}`); ok(await x.lebih() <= 0, T + 'tidak meluber');
+  await p.getByLabel(/Judul atau topik/).fill('Siklus Air'); await pilih(p, 'Interaksi Kelas').click();
+  ok(await buku.locator('ol li svg').count() === 5 && /Mulai sesi/.test(await buku.innerText()), T + 'langkah mengikuti pilihan');
+  await buku.scrollIntoViewIfNeeded(); await x.foto(`konsep-langkah-${lebar}`);
+  await p.getByRole('tab', { name: 'Dibantu AI' }).click(); await p.getByRole('button', { name: 'Mulai dengan AI' }).click(); await p.getByLabel(/Ceritakan kegiatan/).waitFor();
+  ok(await pilih(p, 'Interaksi Kelas').getAttribute('aria-checked') === 'true' && await p.getByRole('radio', { name: /JSON/ }).isDisabled(), T + 'pilihan terbawa ke panel AI');
+  await p.getByText('Yang akan disusun:').waitFor(); ok(/Yang akan disusun: Interaksi Kelas ·/.test(rapi(await p.locator('body').innerText())), T + 'ringkasan menyebut konsep');
+  await grup.scrollIntoViewIfNeeded(); await x.foto(`konsep-ai-${lebar}`); ok(await x.lebih() <= 0, T + 'panel AI tidak meluber');
+  const kelas = await isiPrompt(p); ok(/KONSEP SLIDE: INTERAKSI KELAS/.test(kelas) && /4 sampai 6 baris \[Jajak\]/.test(kelas), T + 'prompt Interaksi Kelas');
+  await pilih(p, 'Slide biasa').click(); const biasa = await isiPrompt(p);
+  ok(/KONSEP SLIDE: SLIDE BIASA/.test(biasa) && !/^\[(Jajak|Terbuka|Curah)\]/m.test(biasa), T + 'prompt Slide biasa tanpa elemen interaktif');
+  await p.getByLabel('Keluaran JSON atau teks slide dari AI').fill('[Slide] Uji | Bahasa: id-ID\n[Jajak] Setuju? | Ya | Tidak\n[Info] Catatan uji.');
+  await p.getByRole('button', { name: 'Periksa isi' }).click(); ok(await p.getByText(/Anda memilih Slide biasa, tetapi AI membuat 1 elemen interaktif/).count() === 1, T + 'hasil AI yang tidak sesuai konsep diberi catatan');
+  await p.getByRole('button', { name: '4. Terapkan ke slide' }).click(); await alat(p).getByRole('button', { name: 'Bagikan' }).click();
+  ok(/Pilihan awal Anda/.test(await p.getByRole('radiogroup', { name: 'Cara membagikan slide' }).getByRole('radio', { name: /^Slide biasa/ }).innerText()) && x.unggah.length === 0, T + 'Bagikan menandai pilihan awal tanpa mengunggah apa pun');
+  await x.foto(`konsep-bagikan-${lebar}`); await p.waitForTimeout(700); await p.reload(); await p.waitForTimeout(900);
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('edu.lms.v1')).opsi.konsep) === 'biasa', T + 'pilihan tersimpan setelah dimuat ulang'); ok(!x.galat.length, T + 'tanpa galat ' + x.galat.join()); await x.c.close();
+});
+await bagian('konsep Free', async () => {
+  const x = await buka('learning-media-studio', { pro: false }), { p } = x;
+  ok(await p.getByRole('radiogroup', { name: 'Konsep slide' }).count() === 0 && await p.getByRole('heading', { name: '2. Pilih cara mengisi' }).count() === 1, 'Free: layar awal tidak berubah');
+  await p.getByLabel(/Judul atau topik/).fill('Siklus Air'); await p.getByRole('tab', { name: 'Dibantu AI' }).click(); await p.getByRole('button', { name: 'Mulai dengan AI' }).click(); await p.getByLabel(/Ceritakan kegiatan/).waitFor();
+  const t = await isiPrompt(p); ok(!/KONSEP SLIDE/.test(t) && /2 sampai 4 baris \[Jajak\]/.test(t) && await p.getByRole('radiogroup', { name: 'Konsep slide' }).count() === 0, 'Free: panel dan prompt AI tidak berubah'); await x.c.close();
+});
+await bagian('Lesson Planner', async () => {
+  const x = await buka('lesson-planner', { lebar: 800, ls: { 'rpp-generator:v1:ui': JSON.stringify({ step: 'atp' }) } }), { p } = x, T = 'Lesson Planner PRO: ';
+  const tutup = p.locator('button:visible', { hasText: /^(Tutup|Lewati dulu)$/ }); if (await tutup.count()) await tutup.first().click();
+  await p.locator('input[type=file][accept*=".xls"]').first().setInputFiles({ name: 'r.csv', mimeType: 'text/csv', buffer: Buffer.from('No,Elemen,Capaian Pembelajaran,Lingkup Materi Pokok,JP\n1,Bilangan,CP satu,Pecahan,4\n') }); await p.waitForTimeout(1200);
+  await p.locator('button:visible', { hasText: /03\s*Materi/ }).first().click(); await p.waitForTimeout(900); await p.locator('button:visible', { hasText: 'Buka editor slide' }).first().click();
+  await alat(p).getByRole('button', { name: 'Susun Slide' }).click(); const ai = p.getByRole('region', { name: 'Buat slide dengan AI dan parser HTML' }); await ai.getByRole('button', { name: 'Buka', exact: true }).click();
+  await pilih(p, 'Interaksi Kelas').click(); await p.getByLabel(/Ceritakan kegiatan/).fill('Belajar pecahan.'); ok(/KONSEP SLIDE: INTERAKSI KELAS/.test(await isiPrompt(p)), T + 'konsep dipakai prompt AI');
+  await pilih(p, 'Interaksi Kelas').scrollIntoViewIfNeeded(); await x.foto('lp-konsep'); await alat(p).getByRole('button', { name: 'Bagikan' }).click();
+  ok(/Pilihan awal Anda/.test(await p.getByRole('radiogroup', { name: 'Cara membagikan slide' }).getByRole('radio', { name: /^Interaksi Kelas/ }).innerText()), T + 'Bagikan menandai pilihan'); ok(await x.lebih() <= 0 && !x.galat.length, T + 'tidak meluber, tanpa galat ' + x.galat.join()); await x.c.close();
+});
 await selesai(b);

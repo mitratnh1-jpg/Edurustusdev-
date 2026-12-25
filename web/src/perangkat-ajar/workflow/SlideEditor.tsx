@@ -16,6 +16,7 @@ import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
 import { modePro } from './TautanMurid';
+import { bacaKonsep } from '../materi/utils/konsepSlide';
 import { SlideRichEditor } from './SlideRichEditor';
 import { GulirPanah } from './GulirPanah';
 import { KARTU_BIRU } from './slideKartu';
@@ -171,7 +172,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
       {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka slides={slides} onSlides={onChange} kunciRefleksi={opsi.kunciRefleksi !== false} onKunciRefleksi={(v) => onOpsi({ ...opsi, kunciRefleksi: v ? undefined : false })} />}
 
-      {panel === 'ekspor' && pro && htmlBagikan && <BagikanSlidePanel slides={slides} onTambah={(x) => onChange([...slides, x])} opsi={opsi} onOpsi={onOpsi} judul={judulUnit || 'Materi'} kunci={kunciBagikan || kunciUnit || 'materi'} app={appBagikan} htmlGuru={htmlPratinjau} htmlMurid={htmlBagikan} cara={caraBagikan} onCara={setCaraBagikan} />}
+      {panel === 'ekspor' && pro && htmlBagikan && <BagikanSlidePanel slides={slides} onTambah={(x) => onChange([...slides, x])} onUbah={(next, label) => { simpanTitik(label); onChange(next); }} opsi={opsi} onOpsi={onOpsi} judul={judulUnit || 'Materi'} kunci={kunciBagikan || kunciUnit || 'materi'} app={appBagikan} htmlGuru={htmlPratinjau} htmlMurid={htmlBagikan} cara={caraBagikan} onCara={setCaraBagikan} />}
 
       {panel === 'ekspor' && !pro && (onCopyBlogger || onDownloadHtml) && (
         <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">
@@ -329,7 +330,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
             <p className="text-[11px] text-neutral-700 leading-relaxed">Satu tempat untuk menyusun slide: rapikan fungsi instruksional tiap slide secara otomatis, atau tempel hasil AI di bawah untuk membuat dan merevisi slide.</p>
             <button type="button" className="rt-btn rt-btn-primary" onClick={susun}>Susun fungsi instruksional</button>
           </section>
-          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} onSimpanSoalRpp={onSimpanSoalRpp} />
+          <ImporSlideAIPanel slides={slides} peta={peta} onChange={onChange} sebelumTerapkan={simpanTitik} konteksUnit={konteksAI} bukaAwal={bukaAI} permintaanAwal={permintaanAwal} onSimpanSoalRpp={onSimpanSoalRpp} konsep={bacaKonsep(opsi.konsep)} onKonsep={pro ? (k) => onOpsi({ ...opsi, konsep: k }) : undefined} />
         </div>
       )}
       {panel === 'periksa' && <SlideInspectorPanel slides={slides} onChange={onChange} peta={peta} />}
