@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from './lib/supabase';
 import { sinkronOtomatis } from '../akun/nilaiHadir';
@@ -17,7 +17,9 @@ import { JadwalHariIni } from './components/jadwal/JadwalHariIni';
 import { jamTeks, untukKelas, type Jadwal } from '../lib/jadwal';
 import { getJamPresets } from './utils/jamPresets';
 
-import { ActiveTab, ClassRoom, Student } from './types';
+import { ActiveTab, ClassRoom, Jalur, Student } from './types';
+import { PilihJalur } from './components/jalur/PilihJalur';
+import { belumBerperan, punyaJalur } from './utils/jalur';
 import { useAuth } from './contexts/AuthContext';
 import { useToast } from './contexts/ToastContext';
 import { useAuthFlow } from './hooks/useAuthFlow';
@@ -27,6 +29,8 @@ import { useWorkspace } from './hooks/useWorkspace';
 import { useWorkspaceActions } from './hooks/useWorkspaceActions';
 import { usePengirimAntrean } from './hooks/useAntrean';
 import { PenandaSimpan } from './components/common/PenandaSimpan';
+
+const AturPeran = lazy(() => import('./components/jalur/AturPeran').then((m) => ({ default: m.AturPeran })));
 
 type TeacherProfileApi = ReturnType<typeof useTeacherProfile>;
 type PrintSettingsApi = ReturnType<typeof usePrintSettings>;
@@ -104,8 +108,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   });
   usePengirimAntrean(actions.syncSessionId);
 
-  const { classes, activeClass, activeSession, selectClass, classesApi, studentsApi, recordsApi } =
-    workspace;
+  const { classes, activeClass, activeSession, selectClass, classesApi, jalur, pilihJalur } = workspace;
+  const [aturPeran, setAturPeran] = useState(false);
+  const [peranAwal, setPeranAwal] = useState<Jalur[] | null>(null);
 
   const openClassManagement = useCallback(() => setIsClassModalOpen(true), []);
   const jadwalApi = useJadwal(!workspace.isInitialLoading);
@@ -118,10 +123,16 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
       setActiveTab('jadwal');
       return;
     }
+    if (!punyaJalur(cls, 'mapel')) {
+      showToast('Anda belum menjadi guru mapel di kelas ini', `Pilih peran Guru mapel untuk ${cls.nama}, lalu mulai presensinya lagi.`);
+      setAturPeran(true);
+      return;
+    }
     if (activeClass?.id !== cls.id) selectClass(cls);
+    pilihJalur('mapel', [cls]);
     setActiveTab('presensi');
     setAwalSesi((x) => ({ mapel: j.mapel || cls.mapel, jam: jamTeks(j, getJamPresets()), n: (x?.n || 0) + 1 }));
-  }, [classes, activeClass?.id, selectClass, showToast]);
+  }, [classes, activeClass?.id, selectClass, pilihJalur, showToast]);
   const dariUrl = useRef(false);
   useEffect(() => {
     if (dariUrl.current || workspace.isInitialLoading || jadwalApi.isLoading) return;
@@ -140,18 +151,25 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   const [setupOn, setSetupOn] = useState(false);
   const [setupAdd, setSetupAdd] = useState(false);
   const needStudents = !!activeClass && !setupStudents.isLoading && setupStudents.students.length === 0;
-  const needJadwal =
-    !!activeClass &&
-    !setupStudents.isLoading &&
-    setupStudents.students.length > 0 &&
+  const kurangJadwal = (cls: ClassRoom) =>
+    punyaJalur(cls, 'mapel') &&
     jadwalApi.termuat &&
     !jadwalApi.error &&
-    untukKelas(jadwalApi.jadwal, { id: activeClass.id, nama: activeClass.nama, mapel: activeClass.mapel }).length === 0;
-  const needSetup = !workspace.isInitialLoading && (classes.length === 0 || needStudents || needJadwal);
+    untukKelas(jadwalApi.jadwal, { id: cls.id, nama: cls.nama, mapel: cls.mapel }).length === 0;
+  const needJadwal = !!activeClass && !setupStudents.isLoading && setupStudents.students.length > 0 && kurangJadwal(activeClass);
+  const needPeran = classes.some(belumBerperan);
+  const needSetup = !workspace.isInitialLoading && (classes.length === 0 || needPeran || needStudents || needJadwal);
+  const simpanPeran = async (pilihan: Record<string, Jalur[]> | Jalur[] | null): Promise<boolean> => {
+    if (!pilihan || Array.isArray(pilihan)) { setPeranAwal(pilihan); return true; }
+    const ok = await classesApi.simpanJalur(classes.filter((c) => pilihan[c.id]).map((c) => ({ ...c, jalur: pilihan[c.id] })));
+    if (ok && activeClass) setSetupOn(needStudents || (setupStudents.students.length > 0 && kurangJadwal({ ...activeClass, jalur: pilihan[activeClass.id] ?? activeClass.jalur })));
+    return ok;
+  };
+  const tampilJalur = workspace.jalurSiap && (activeTab === 'presensi' || activeTab === 'rekap');
   useEffect(() => { if (needSetup) setSetupOn(true); }, [needSetup]);
   const inSetup = needSetup || setupOn;
   const pilihTab = useCallback((t: ActiveTab) => {
-    if (inSetup) { showToast('Selesaikan langkah awal dulu', 'Buat kelas, isi daftar murid, lalu isi jadwal. Menu ini terbuka sesudahnya.'); return; }
+    if (inSetup) { showToast('Selesaikan langkah awal dulu', 'Pilih peran, isi data murid, lalu isi jadwal mapel bila Anda mengajar. Menu ini terbuka sesudahnya.'); return; }
     setActiveTab(t);
   }, [inSetup, showToast]);
   const openWhatsApp = useCallback((target?: Student) => {
@@ -176,7 +194,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
   };
 
   const addClass = async (input: Omit<ClassRoom, 'id'>) => {
-    const created = await classesApi.addClass(input);
+    const created = await classesApi.addClass(classes.length ? input : { ...input, jalur: peranAwal ?? undefined });
     if (created) selectClass(created);
     return created;
   };
@@ -224,6 +242,8 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 pb-12">
         {inSetup ? (
           <SetupWizard
+            peranAwal={peranAwal}
+            onPeran={simpanPeran}
             key={classes.length ? activeClass?.id : 'tanpa-kelas'}
             activeClass={classes.length ? activeClass : null}
             students={setupStudents.students}
@@ -239,7 +259,8 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
             onTambahBanyakJadwal={jadwalApi.tambahBanyak}
           />
         ) : <>
-        {activeTab === 'presensi' && <JadwalHariIni jadwal={jadwalApi.jadwal} classes={classes} onMulai={mulaiJadwal} onLihat={() => setActiveTab('jadwal')} />}
+        {tampilJalur && <PilihJalur classes={classes} activeClass={activeClass} jalur={jalur} onPilih={pilihJalur} onPilihKelas={selectClass} onAtur={() => setAturPeran(true)} />}
+        {activeTab === 'presensi' && jalur === 'mapel' && <JadwalHariIni jadwal={jadwalApi.jadwal} classes={classes} onMulai={mulaiJadwal} onLihat={() => setActiveTab('jadwal')} />}
         <TabContent
           activeTab={activeTab}
           onNavigateTab={setActiveTab}
@@ -273,12 +294,18 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         }}
         activeClass={activeClass}
         activeSession={activeSession}
-        students={studentsApi.students}
-        attendanceRecords={recordsApi.sessionRecords}
+        students={workspace.students}
+        attendanceRecords={workspace.presensiSesi}
         targetStudent={targetStudentWA}
         teacher={teacher}
         schoolName={schoolName}
       />
+
+      {aturPeran && (
+        <Suspense fallback={null}>
+          <AturPeran classes={classes} onClose={() => setAturPeran(false)} onSimpan={classesApi.simpanJalur} />
+        </Suspense>
+      )}
 
       <ClassManagementModal
         isOpen={isClassModalOpen}

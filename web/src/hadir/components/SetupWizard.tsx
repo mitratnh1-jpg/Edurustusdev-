@@ -1,10 +1,12 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { ClipboardPaste, GraduationCap, PencilLine, Users } from 'lucide-react';
-import { ClassRoom, Student } from '../types';
+import { ClassRoom, Jalur, Student } from '../types';
 import { StudentImportModal } from './StudentImportModal';
 import type { NewStudentInput } from '../hooks/useStudents';
 import { HARI, rentang, untukKelas, urut, type Jadwal } from '../../lib/jadwal';
 import { PRI, SEC } from './common/btn';
+import { belumBerperan, punyaJalur } from '../utils/jalur';
+import { KartuPeran, PeranKelas } from './jalur/PeranKelas';
 
 const JadwalForm = lazy(() => import('./jadwal/JadwalForm').then((m) => ({ default: m.JadwalForm })));
 const JadwalTempel = lazy(() => import('./jadwal/JadwalTempel').then((m) => ({ default: m.JadwalTempel })));
@@ -12,6 +14,8 @@ const JadwalTempel = lazy(() => import('./jadwal/JadwalTempel').then((m) => ({ d
 type BaruJadwal = Omit<Jadwal, 'id'>;
 
 interface SetupWizardProps {
+  peranAwal: Jalur[] | null;
+  onPeran: (pilihan: Record<string, Jalur[]> | Jalur[] | null) => Promise<boolean>;
   activeClass: ClassRoom | null;
   students: Student[];
   onCreateClass: () => void;
@@ -33,7 +37,7 @@ const Step = ({ n, on, done, label }: { n: number; on: boolean; done: boolean; l
   </li>
 );
 
-export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students, onCreateClass, onImport, onDone, classes, jadwal, jadwalError, mapelBawaan, sibuk, onSimpanJadwal, onTambahBanyakJadwal }) => {
+export const SetupWizard: React.FC<SetupWizardProps> = ({ peranAwal, onPeran, activeClass, students, onCreateClass, onImport, onDone, classes, jadwal, jadwalError, mapelBawaan, sibuk, onSimpanJadwal, onTambahBanyakJadwal }) => {
   const [mode, setMode] = useState<'pilih' | 'manual'>('pilih');
   const [teks, setTeks] = useState('');
   const [gender, setGender] = useState<'L' | 'P'>('L');
@@ -45,7 +49,23 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students,
   const [tempelJadwal, setTempelJadwal] = useState(false);
   const jadwalKelas = useMemo(() => (activeClass ? urut(untukKelas(jadwal, { id: activeClass.id, nama: activeClass.nama, mapel: activeClass.mapel })) : []), [jadwal, activeClass]);
   const adaJadwal = jadwalKelas.length > 0;
-  const step = !activeClass ? 1 : ke3 && students.length > 0 ? 3 : 2;
+  const belum = classes.filter(belumBerperan);
+  const peranSudah = classes.length ? belum.length === 0 : Boolean(peranAwal?.length);
+  const mengajar = activeClass ? punyaJalur(activeClass, 'mapel') : Boolean(peranAwal?.includes('mapel'));
+  const step = !peranSudah ? 1 : activeClass && mengajar && ke3 && students.length > 0 ? 3 : 2;
+  const [peranSatu, setPeranSatu] = useState<Jalur[]>([]);
+  const [peranBanyak, setPeranBanyak] = useState<Record<string, Jalur[]>>({});
+  const peranKelas = (id: string): Jalur[] => peranBanyak[id] ?? ['mapel'];
+
+  const simpanPeran = async () => {
+    const banyak = belum.length > 1;
+    const kosong = banyak ? belum.find((c) => !peranKelas(c.id).length) : undefined;
+    if (kosong || (!banyak && !peranSatu.length)) { setErr(kosong ? `Pilih minimal satu peran untuk ${kosong.nama}.` : 'Pilih minimal satu peran.'); return; }
+    setBusy(true); setErr('');
+    const ok = await onPeran(classes.length ? Object.fromEntries(belum.map((c) => [c.id, banyak ? peranKelas(c.id) : peranSatu])) : peranSatu);
+    setBusy(false);
+    if (!ok) setErr('Peran belum tersimpan. Periksa sambungan, lalu coba lagi.');
+  };
   const nama = teks.split(/\r?\n/).map(t => t.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
 
   const simpanManual = async () => {
@@ -59,17 +79,34 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students,
   return (
     <section className="max-w-2xl mx-auto my-4 sm:my-8 bg-white rounded-2xl border border-[#e5e0da] shadow-sm p-5 sm:p-7" aria-labelledby="setup-judul">
       <ol className="flex flex-wrap gap-x-6 gap-y-2 mb-5">
-        <Step n={1} on={step === 1} done={step > 1} label="Buat kelas" />
+        <Step n={1} on={step === 1} done={step > 1} label="Pilih peran" />
         <Step n={2} on={step === 2} done={students.length > 0} label="Isi data murid" />
-        <Step n={3} on={step === 3} done={adaJadwal} label="Isi jadwal mapel" />
+        {(!peranSudah || mengajar) && <Step n={3} on={step === 3} done={adaJadwal} label="Isi jadwal mapel" />}
       </ol>
 
       {step === 1 ? (
+        <div>
+          <h2 id="setup-judul" className="text-lg font-bold text-slate-900">Langkah 1: pilih peran Anda{belum.length === 1 ? ` di kelas ${belum[0].nama}` : ''}</h2>
+          <p className="text-sm text-slate-600 mt-1 mb-4">Boleh satu, dua, atau ketiganya. Peran menentukan cara absen dan bisa diubah kapan saja di menu Presensi.</p>
+          {belum.length > 1 ? (
+            <ul className="space-y-3">
+              {belum.map((c) => <PeranKelas key={c.id} nama={c.nama} nilai={peranKelas(c.id)} onUbah={(v) => { setErr(''); setPeranBanyak((p) => ({ ...p, [c.id]: v })); }} />)}
+            </ul>
+          ) : (
+            <KartuPeran nilai={peranSatu} onUbah={(v) => { setErr(''); setPeranSatu(v); }} />
+          )}
+          {err && <p role="alert" className="mt-3 text-sm text-red-700">{err}</p>}
+          <div className="mt-5 border-t border-[#e5e0da] pt-4 flex justify-end">
+            <button type="button" disabled={busy} onClick={simpanPeran} className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px] disabled:opacity-60 cursor-pointer">{busy ? 'Menyimpan…' : 'Simpan peran dan lanjut'}</button>
+          </div>
+        </div>
+      ) : step === 2 && !activeClass ? (
         <div className="text-center">
           <div className="w-14 h-14 rounded-2xl bg-[#0369a1] mx-auto flex items-center justify-center mb-3 text-white"><GraduationCap className="w-7 h-7" /></div>
-          <h2 id="setup-judul" className="text-lg font-bold text-slate-900">Langkah 1: buat kelas pertama</h2>
+          <h2 id="setup-judul" className="text-lg font-bold text-slate-900">Langkah 2: buat kelas, lalu isi muridnya</h2>
           <p className="text-sm text-slate-600 mt-1 mb-5">Presensi, nilai, jurnal, dan rekap semuanya tersimpan per kelas. Buat kelas dulu, lalu isi daftar muridnya.</p>
           <button type="button" onClick={onCreateClass} className="px-5 py-3 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px]">Buat kelas</button>
+          <p className="mt-3"><button type="button" onClick={() => void onPeran(null)} className="text-xs font-bold text-sky-800 underline cursor-pointer min-h-[44px]">Ubah peran</button></p>
         </div>
       ) : step === 2 ? (
         <div>
@@ -109,8 +146,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ activeClass, students,
             </div>
           )}
           <div className="mt-5 border-t border-[#e5e0da] pt-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">{students.length ? 'Data murid bisa diubah kapan saja di menu Data Murid.' : 'Langkah ini wajib, disusul jadwal mapel, sebelum memakai Hadir.'}</span>
-            <button type="button" disabled={!students.length} onClick={() => setKe3(true)} className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed">Lanjut: isi jadwal mapel</button>
+            <span className="text-xs text-slate-500">{students.length ? 'Data murid bisa diubah kapan saja di menu Data Murid.' : mengajar ? 'Langkah ini wajib, disusul jadwal mapel, sebelum memakai Hadir.' : 'Langkah ini wajib sebelum memakai Hadir.'}</span>
+            <button type="button" disabled={!students.length} onClick={() => (mengajar ? setKe3(true) : onDone())} className="px-5 py-2.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] font-bold text-sm text-white min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed">{mengajar ? 'Lanjut: isi jadwal mapel' : 'Selesai, mulai pakai Hadir'}</button>
           </div>
         </div>
       ) : (

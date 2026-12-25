@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   ActiveTab,
   PrintConfig,
@@ -20,6 +20,9 @@ import type { useJadwal } from '../hooks/useJadwal';
 import type { Workspace } from '../hooks/useWorkspace';
 import type { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useStudentCount } from '../hooks/useStudents';
+import { ringkas } from '../utils/jalur';
+
+const PresensiTanggal = lazy(() => import('./attendance/PresensiTanggal').then((m) => ({ default: m.PresensiTanggal })));
 
 interface TabContentProps {
   activeTab: ActiveTab;
@@ -81,6 +84,11 @@ export const TabContent: React.FC<TabContentProps> = ({
     activeClass,
     activeSession,
     selectSession,
+    jalur,
+    students,
+    sessions,
+    presensiSesi,
+    presensiKelas,
     classesApi,
     studentsApi,
     sessionsApi,
@@ -89,8 +97,6 @@ export const TabContent: React.FC<TabContentProps> = ({
     financesApi,
     journalsApi,
   } = workspace;
-  const { students } = studentsApi;
-  const { sessions } = sessionsApi;
   const totalStudents = useStudentCount(activeTab === 'profil');
 
   // Data tab dimuat lazy: tampilkan indikator muat agar tidak sempat terlihat sebagai "data kosong".
@@ -119,13 +125,36 @@ export const TabContent: React.FC<TabContentProps> = ({
 
   switch (activeTab) {
     case 'presensi':
+      if (activeClass && ringkas(jalur))
+        return (
+          <Suspense fallback={<TabLoading />}>
+            <PresensiTanggal
+              jalur={jalur}
+              activeClass={activeClass}
+              students={students}
+              sessions={sessions}
+              session={activeSession}
+              attendanceRecords={presensiSesi}
+              tanggal={workspace.tanggalAbsen}
+              onTanggal={workspace.setTanggalAbsen}
+              onMulai={actions.createNewSession}
+              onUbahSesi={actions.updateSession}
+              onHapusSesi={actions.deleteSession}
+              onUpdateRecord={actions.updateAttendanceRecord}
+              onOpenWhatsAppModal={onOpenWhatsApp}
+              schoolName={schoolName}
+              teacher={teacher}
+              printConfig={printConfig}
+            />
+          </Suspense>
+        );
       return (
         <AttendanceView
           activeClass={activeClass}
           students={students}
           sessions={sessions}
           activeSession={activeSession}
-          attendanceRecords={recordsApi.sessionRecords}
+          attendanceRecords={presensiSesi}
           onSelectSession={selectSession}
           onUpdateRecord={actions.updateAttendanceRecord}
           onSetAllHadir={actions.setAllHadir}
@@ -161,10 +190,11 @@ export const TabContent: React.FC<TabContentProps> = ({
     case 'rekap':
       return (
         <MonthlyRecapView
+          jalur={jalur}
           activeClass={activeClass}
           students={students}
           sessions={sessions}
-          attendanceRecords={recordsApi.classRecords}
+          attendanceRecords={presensiKelas}
           teacher={teacher}
           schoolName={schoolName}
           printConfig={printConfig}
@@ -193,7 +223,7 @@ export const TabContent: React.FC<TabContentProps> = ({
       return (
         <StudentManagementView
           activeClass={activeClass}
-          students={students}
+          students={studentsApi.students}
           onAddStudent={studentsApi.addStudent}
           onEditStudent={studentsApi.editStudent}
           onDeleteStudent={studentsApi.deleteStudent}
@@ -241,7 +271,7 @@ export const TabContent: React.FC<TabContentProps> = ({
           activeClass={activeClass}
           students={students}
           sessions={sessions}
-          attendanceRecords={recordsApi.classRecords}
+          attendanceRecords={presensiKelas}
           grades={gradesApi.grades}
           finances={financesApi.finances}
           onNavigateTab={onNavigateTab}
@@ -254,7 +284,7 @@ export const TabContent: React.FC<TabContentProps> = ({
         <RiskScoringView
           activeClass={activeClass}
           students={students}
-          attendanceRecords={recordsApi.classRecords}
+          attendanceRecords={presensiKelas}
           grades={gradesApi.grades}
           onApplyDescriptionsToGrades={actions.applyRiskDescriptions}
           onNavigateTab={onNavigateTab}

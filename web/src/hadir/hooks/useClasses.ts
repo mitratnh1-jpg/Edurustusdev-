@@ -65,7 +65,7 @@ export function useClasses() {
       queryClient.removeQueries({ queryKey: queryKeys.sessions(s, classId) });
       queryClient.removeQueries({ queryKey: queryKeys.grades(s, classId) });
       queryClient.removeQueries({ queryKey: queryKeys.finances(s, classId) });
-      queryClient.removeQueries({ queryKey: queryKeys.classRecords(s, classId) });
+      queryClient.removeQueries({ queryKey: queryKeys.semuaClassRecords(s, classId) });
       queryClient.invalidateQueries({ queryKey: recordsPrefix(s) });
       queryClient.invalidateQueries({ queryKey: queryKeys.journals(s) });
       queryClient.invalidateQueries({ queryKey: queryKeys.schedules(s) });
@@ -91,6 +91,24 @@ export function useClasses() {
     [deleteMutation.mutateAsync]
   );
 
+  const simpanJalur = useCallback(
+    async (daftar: ClassRoom[]): Promise<boolean> => {
+      try {
+        for (const cls of daftar) {
+          await repo!.classes.setJalur(cls);
+          queryClient.setQueryData<ClassRoom[]>(listKey, (prev) =>
+            (prev ?? []).map((c) => (c.id === cls.id ? { ...c, jalur: cls.jalur, bkMurid: cls.bkMurid } : c))
+          );
+        }
+        return true;
+      } catch (err) {
+        showToast('Jalur absen belum tersimpan', errorMessage(err, 'Periksa sambungan, lalu coba lagi.'));
+        return false;
+      }
+    },
+    [repo, queryClient, s, showToast]
+  );
+
   const hitungIsi = useCallback((classId: string) => repo!.classes.countData(classId), [repo]);
 
   return {
@@ -99,6 +117,7 @@ export function useClasses() {
     isLoading: query.isLoading,
     addClass,
     editClass,
+    simpanJalur,
     deleteClass: deleteClassById,
   };
 }

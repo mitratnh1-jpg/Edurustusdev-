@@ -2,6 +2,7 @@ import { AttendanceRecord, AttendanceSession, ClassRoom, Student } from '../../t
 import { AttendanceMetrics } from './attendanceMetrics';
 import type { SheetExcel, Sel } from '../../utils/unduhExcel';
 import { tglPanjang } from '../../../lib/tanggal';
+import { jalurSesi, judulSesi, ringkas } from '../../utils/jalur';
 
 interface WhatsAppReportInput {
   schoolName: string;
@@ -32,9 +33,8 @@ metrics,
 
   const text = `*LAPORAN PRESENSI HARIAN MURID*
  *${schoolName}*
- Kelas: ${activeClass ? `${activeClass.nama} | ${activeClass.mapel}` : '-'}
- Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (Pertemuan Ke-${activeSession ? activeSession.pertemuanKe : '-'})
- Materi: ${activeSession?.materi || '-'}
+ Kelas: ${activeClass ? (ringkas(jalurSesi(activeSession)) ? activeClass.nama : `${activeClass.nama} | ${activeClass.mapel}`) : '-'}
+ Tanggal: ${activeSession ? tglPanjang(activeSession.tanggal, true) : '-'} (${activeSession ? judulSesi(activeSession) : '-'})${ringkas(jalurSesi(activeSession)) && !activeSession?.materi ? '' : `\n Materi: ${activeSession?.materi || '-'}`}
 ━━━━━━━━━━━━━━━━━━
 📊 *Statistik Kehadiran:*
 • Total Murid: ${classStudents.length}
@@ -77,11 +77,15 @@ export function buildAttendanceSheets({ schoolName, activeClass, session, studen
     [],
     ['Kelas', activeClass.nama],
     ['Tahun ajaran', `${activeClass.tahunAjaran} (${activeClass.semester})`],
-    ['Mata pelajaran', session.mapel || activeClass.mapel || '-'],
-    ['Pertemuan ke-', session.pertemuanKe],
-    ['Tanggal', tglPanjang(session.tanggal, true)],
-    ['Jam pelajaran', session.jamPelajaran || '-'],
-    ['Materi', session.materi || '-'],
+    ...(ringkas(jalurSesi(session))
+      ? ([['Jenis', judulSesi(session)], ['Tanggal', tglPanjang(session.tanggal, true)], ...(session.materi ? [['Kegiatan', session.materi]] : [])] as Sel[][])
+      : ([
+          ['Mata pelajaran', session.mapel || activeClass.mapel || '-'],
+          ['Pertemuan ke-', session.pertemuanKe],
+          ['Tanggal', tglPanjang(session.tanggal, true)],
+          ['Jam pelajaran', session.jamPelajaran || '-'],
+          ['Materi', session.materi || '-'],
+        ] as Sel[][])),
     [],
     ['No', 'NISN', 'Nama Murid', 'L/P', 'Status', 'Keterangan Status', 'Catatan'],
   ];

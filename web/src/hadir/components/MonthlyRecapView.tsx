@@ -20,8 +20,10 @@ import {
   ClassRoom,
   TeacherProfile,
   PrintConfig,
+  Jalur,
 } from '../types';
 import { PrintableDocument } from './PrintableDocument';
+import { infoJalur, ringkas } from '../utils/jalur';
 import { daftarPeriode, rekapPresensi, sesiPeriode } from '../utils/periodeRekap';
 
 const warnaPredikat = (p: number | null) =>
@@ -36,6 +38,7 @@ const warnaPredikat = (p: number | null) =>
           : 'bg-[#dcfce7] text-slate-900 border-[#e5e0da]';
 
 interface MonthlyRecapViewProps {
+  jalur: Jalur;
   activeClass?: ClassRoom | null;
   students: Student[];
   sessions: AttendanceSession[];
@@ -47,6 +50,7 @@ interface MonthlyRecapViewProps {
 }
 
 export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
+  jalur,
   activeClass,
   students,
   sessions,
@@ -56,6 +60,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
   onOpenClassManagement,
   printConfig,
 }) => {
+  const { judul, satuan } = infoJalur(jalur);
   const unduh = useUnduhExcel();
   const [pilihan, setPilihan] = useState('bulan-ini');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -124,13 +129,13 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
 
   const handleExportExcel = () => {
     const baris: Sel[][] = [
-      ['REKAP PRESENSI MURID'],
-      ['Periode', `${periode.label}, ${overallMetrics.totalSesi} pertemuan`],
+      [ringkas(jalur) ? `REKAP PRESENSI MURID (${judul})` : 'REKAP PRESENSI MURID'],
+      ['Periode', `${periode.label}, ${overallMetrics.totalSesi} ${satuan}`],
       [],
       ['NO', 'NISN', 'NAMA MURID', 'L/P', 'KELAS', 'HADIR', 'SAKIT', 'IZIN', 'ALPA', 'DISPEN', 'PERSENTASE', 'KETERANGAN'],
       ...filteredRecaps.map((r, idx): Sel[] => [idx + 1, r.student.nisn || '', r.student.nama, r.student.gender, activeClass?.nama || 'Kelas', r.h, r.s, r.i, r.a, r.d, r.percentage === null ? '-' : `${r.percentage}%`, r.keterangan]),
     ];
-    unduh(`Rekap_Presensi_${activeClass?.nama || 'Kelas'}_${periode.label}`, [{ nama: 'Rekap Presensi', baris, lebar: lebarKolom(baris.slice(3)) }]);
+    unduh(`Rekap_${ringkas(jalur) ? judul.replace(' ', '_') : 'Presensi'}_${activeClass?.nama || 'Kelas'}_${periode.label}`, [{ nama: 'Rekap Presensi', baris, lebar: lebarKolom(baris.slice(3)) }]);
   };
 
   if (!activeClass) {
@@ -176,7 +181,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
               <span className="font-bold text-slate-700">Periode: {periode.label}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Rekap presensi
+              {ringkas(jalur) ? `Rekap ${judul.toLowerCase().replace('bk', 'BK')}` : 'Rekap presensi'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
               {schoolName} • Pendidik: {teacher.name} ({teacher.handle})
@@ -220,7 +225,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
 
       {classSessions.length === 0 && (
         <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
-          Belum ada pertemuan pada periode {periode.label}. Pilih periode lain untuk melihat rekap.
+          Belum ada {ringkas(jalur) ? 'absen' : 'pertemuan'} pada periode {periode.label}. Pilih periode lain untuk melihat rekap.
         </p>
       )}
 
@@ -234,7 +239,7 @@ export const MonthlyRecapView: React.FC<MonthlyRecapViewProps> = ({
           <p className="text-2xl font-bold text-slate-950 font-mono mt-0.5">
             {overallMetrics.totalSesi}
           </p>
-          <span className="text-[10px] font-bold text-slate-600">pertemuan KBM</span>
+          <span className="text-[10px] font-bold text-slate-600">{ringkas(jalur) ? satuan : 'pertemuan KBM'}</span>
         </div>
 
         {/* Hadir */}

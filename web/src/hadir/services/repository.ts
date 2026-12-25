@@ -19,7 +19,7 @@ import {
   TeacherProfile,
 } from '../types';
 import { fetchProfile, updateProfile, type HasilSimpanProfil } from './profileService';
-import { fetchClasses, createClass, updateClass, deleteClassWithNotes, countClassData, type IsiKelas } from './classService';
+import { fetchClasses, createClass, updateClass, updateClassJalur, deleteClassWithNotes, countClassData, type IsiKelas } from './classService';
 import {
   fetchStudents,
   createStudent,
@@ -68,6 +68,7 @@ export interface Repository {
     list(): Promise<ClassRoom[]>;
     create(cls: ClassRoom): Promise<ClassRoom>;
     update(cls: ClassRoom): Promise<ClassRoom>;
+    setJalur(cls: ClassRoom): Promise<ClassRoom>;
     remove(classId: string): Promise<void>;
     countData(classId: string): Promise<IsiKelas>;
   };
@@ -89,7 +90,7 @@ export interface Repository {
     remove(sessionId: string): Promise<void>;
   };
   records: {
-    listBySessions(sessionIds: string[]): Promise<AttendanceRecord[]>;
+    listBySessions(sessionIds: string[], ringkas?: boolean): Promise<AttendanceRecord[]>;
     upsertBatch(records: AttendanceRecord[]): Promise<void>;
     removeMany(sessionId: string, studentIds: string[]): Promise<void>;
   };
@@ -161,6 +162,10 @@ function createSupabaseRepository(userId: string): Repository {
         ensureOk(await updateClass(cls), 'Gagal memperbarui kelas.');
         return cls;
       },
+      setJalur: async (cls) => {
+        await updateClassJalur(cls);
+        return cls;
+      },
       remove: async (classId) => {
         ensureOk(await deleteClassWithNotes(classId), 'Kelas belum terhapus seluruhnya. Periksa sambungan, lalu coba lagi.');
       },
@@ -204,7 +209,7 @@ function createSupabaseRepository(userId: string): Repository {
       },
     },
     records: {
-      listBySessions: (sessionIds) => fetchAttendanceRecords(sessionIds),
+      listBySessions: (sessionIds, ringkas) => fetchAttendanceRecords(sessionIds, ringkas),
       upsertBatch: (records) => upsertAttendanceRecordsBatch(records),
       removeMany: (sessionId, studentIds) => deleteAttendanceRecords(sessionId, studentIds),
     },
@@ -268,9 +273,14 @@ function createDemoRepository(): Repository {
       },
     },
     classes: {
-      list: async () => demo.readCollection('classes'),
+      list: async () => demo.readCollection('classes').map((c) => ({ ...c, jalur: c.jalur === undefined ? ['mapel'] : c.jalur })),
       create: async (cls) => {
-        demo.updateCollection('classes', (list) => [...list, cls]);
+        const baru: ClassRoom = { jalur: null, bkMurid: null, ...cls };
+        demo.updateCollection('classes', (list) => [...list, baru]);
+        return baru;
+      },
+      setJalur: async (cls) => {
+        demo.updateCollection('classes', (list) => list.map((c) => (c.id === cls.id ? cls : c)));
         return cls;
       },
       update: async (cls) => {

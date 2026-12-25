@@ -396,9 +396,9 @@ export function denganAntrean(repo: Repository, antrean: Antrean): Repository {
     ...repo,
     records: {
       ...repo.records,
-      listBySessions: async (ids) => {
+      listBySessions: async (ids, ringkas) => {
         const sejak = antrean.tanda();
-        return antrean.tindihPresensi(await repo.records.listBySessions(ids), ids, sejak);
+        return antrean.tindihPresensi(await repo.records.listBySessions(ids, ringkas), ids, sejak);
       },
     },
     grades: {

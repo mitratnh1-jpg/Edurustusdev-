@@ -19,6 +19,7 @@ import {
   jurnalSama,
   mergeSessionIntoJournal,
 } from '../services/journalSync';
+import { jalurSesi, sesiJalur } from '../utils/jalur';
 
 const EMPTY_JOURNALS: JournalEntry[] = [];
 
@@ -150,7 +151,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
         req.students.filter((st) => st.classId === session.classId),
         req.records.filter((rec) => rec.sessionId === session.id)
       );
-      const sesiKelas = queryClient.getQueryData<AttendanceSession[]>(queryKeys.sessions(sc, session.classId)) ?? [];
+      const sesiKelas = sesiJalur(queryClient.getQueryData<AttendanceSession[]>(queryKeys.sessions(sc, session.classId)) ?? [], 'mapel');
       const existing = findJournalForSession(journals, session, asal, sesiKelas);
 
       if (existing) {
@@ -245,6 +246,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
 
   const syncSession = useCallback(
     (req: JournalSyncRequest, options?: { immediate?: boolean }): Promise<void> => {
+      if (jalurSesi(req.session) !== 'mapel') return Promise.resolve();
       const sessionId = req.session.id;
       waiting.current.set(sessionId, { ...req, asal: waiting.current.get(sessionId)?.asal ?? req.asal });
       if (options?.immediate) return release(sessionId);
@@ -295,7 +297,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
     if (!r) return 0;
     gagal.current = 0;
     for (const cls of classList) {
-      const [students, sessions] = await Promise.all([
+      const [students, semuaSesi] = await Promise.all([
         queryClient.ensureQueryData({
           queryKey: queryKeys.students(sc, cls.id),
           queryFn: () => r.students.listByClass(cls.id),
@@ -305,8 +307,10 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
           queryFn: () => r.sessions.listByClass(cls.id),
         }),
       ]);
+      const sessions = sesiJalur(semuaSesi, 'mapel');
+      if (!sessions.length) continue;
       const records = await queryClient.ensureQueryData({
-        queryKey: queryKeys.classRecords(sc, cls.id),
+        queryKey: queryKeys.classRecords(sc, cls.id, 'mapel'),
         queryFn: () => r.records.listBySessions(sessions.map((x) => x.id)),
       });
       sessions.forEach((session) => {
@@ -319,6 +323,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
 
   const hapusAgendaSesi = useCallback(
     async (session: AttendanceSession, sesiKelas: AttendanceSession[]): Promise<'dihapus' | 'disimpan' | 'tidak-ada' | 'gagal'> => {
+      if (jalurSesi(session) !== 'mapel') return 'tidak-ada';
       const id = session.id;
       const timer = timers.current.get(id);
       if (timer !== undefined) clearTimeout(timer);
@@ -334,7 +339,7 @@ export function useJournalSync(teacherName: string, classes: ClassRoom[]) {
       const key = queryKeys.journals(sc);
       try {
         const journals = await queryClient.ensureQueryData({ queryKey: key, queryFn: () => r.journals.list() });
-        const agenda = findJournalForSession(journals, session, undefined, sesiKelas);
+        const agenda = findJournalForSession(journals, session, undefined, sesiJalur(sesiKelas, 'mapel'));
         if (!agenda) return 'tidak-ada';
         if (!jurnalOtomatisMurni(agenda, session)) return 'disimpan';
         await r.journals.remove(agenda.id);

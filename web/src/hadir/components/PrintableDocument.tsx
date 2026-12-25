@@ -21,6 +21,7 @@ import {
   TUT_WURI_LOGO_URL,
 } from '../utils/printConfig';
 import { tglAngka, tglPanjang } from '../../lib/tanggal';
+import { infoJalur, jalurSesi, judulSesi, ringkas } from '../utils/jalur';
 import { rekapPresensi, sesiBawaan } from '../utils/periodeRekap';
 
 export type PrintableDocumentType =
@@ -229,10 +230,10 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
           <div className="text-black bg-white">
             <div className="text-center mb-4">
               <h2 className="text-base font-bold uppercase tracking-wider underline">
-                DAFTAR HADIR MURID PERTEMUAN TATAP MUKA
+                {ringkas(jalurSesi(activeSess)) ? `DAFTAR HADIR MURID (${infoJalur(jalurSesi(activeSess)).judul})` : 'DAFTAR HADIR MURID PERTEMUAN TATAP MUKA'}
               </h2>
               <p className="text-xs font-semibold mt-1">
-                Pertemuan Ke-{activeSess?.pertemuanKe || 1} • Tanggal:{' '}
+                {activeSess ? judulSesi(activeSess) : 'Pertemuan Ke-1'} • Tanggal:{' '}
                 {activeSess ? tglPanjang(activeSess.tanggal, true) : todayFormatted}
               </p>
             </div>
@@ -359,7 +360,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   <td className="py-0.5 font-bold">{cfg.schoolName}</td>
                   <td className="w-28 font-semibold py-0.5">Jumlah Sesi Selesai</td>
                   <td className="w-3 py-0.5">:</td>
-                  <td className="py-0.5">{sessions.length} Pertemuan</td>
+                  <td className="py-0.5">{sessions.length} {ringkas(jalurSesi(sessions[0])) ? infoJalur(jalurSesi(sessions[0])).satuan : 'Pertemuan'}</td>
                 </tr>
                 <tr>
                   <td className="font-semibold py-0.5">Kelas / Rombel</td>

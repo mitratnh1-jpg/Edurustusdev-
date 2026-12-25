@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AttendanceRecord, AttendanceSession, ClassRoom } from '../types';
+import { AttendanceRecord, AttendanceSession, ClassRoom, Jalur } from '../types';
 import { queryKeys } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
 import { errorMessage, settle } from './mutationUtils';
+import { jalurSesi, ringkas, sesiJalur } from '../utils/jalur';
 
 const EMPTY_SESSIONS: AttendanceSession[] = [];
 const EMPTY_RECORDS: AttendanceRecord[] = [];
@@ -47,10 +48,12 @@ export function useAttendanceSessions(activeClass: ClassRoom | null, enabled = t
         (prev) => [created, ...(prev ?? [])]
       );
       // Rekap gabungan kelas perlu memuat ulang daftar sesinya.
-      queryClient.invalidateQueries({ queryKey: queryKeys.classRecords(s, created.classId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.semuaClassRecords(s, created.classId) });
     },
-    onError: (err) =>
-      showToast('Gagal Membuat Sesi', errorMessage(err, 'Tidak dapat menyimpan sesi presensi ke database cloud.')),
+    onError: (err, session) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.sessions(s, session.classId) });
+      showToast('Gagal Membuat Sesi', errorMessage(err, 'Tidak dapat menyimpan sesi presensi ke database cloud.'));
+    },
   });
 
   const updateMutation = useMutation({
@@ -78,7 +81,7 @@ export function useAttendanceSessions(activeClass: ClassRoom | null, enabled = t
       antrean?.buang((b) => b.jenis === 'presensi' && b.sessionId === session.id);
       queryClient.removeQueries({ queryKey: queryKeys.sessionRecords(s, session.id) });
       queryClient.setQueryData<AttendanceRecord[]>(
-        queryKeys.classRecords(s, session.classId),
+        queryKeys.classRecords(s, session.classId, jalurSesi(session)),
         (old) => (old ? old.filter((r) => r.sessionId !== session.id) : old)
       );
     },
@@ -115,6 +118,7 @@ interface UseAttendanceRecordsOptions {
   sessionEnabled: boolean;
   /** Catatan seluruh sesi satu kelas (rekap, statistik, risk scoring, cetak, portal wali). */
   classEnabled: boolean;
+  jalur: Jalur;
 }
 
 export function useAttendanceRecords({
@@ -122,6 +126,7 @@ export function useAttendanceRecords({
   activeSessionId,
   sessionEnabled,
   classEnabled,
+  jalur,
 }: UseAttendanceRecordsOptions) {
   const { scope, repo, antrean } = useDataSource();
   const queryClient = useQueryClient();
@@ -137,14 +142,14 @@ export function useAttendanceRecords({
   });
 
   const classQuery = useQuery<AttendanceRecord[]>({
-    queryKey: queryKeys.classRecords(s, classId),
+    queryKey: queryKeys.classRecords(s, classId, jalur),
     queryFn: async () => {
       // ID sesi dibaca saat query dijalankan, bukan dari closure render lama.
       const sessions = await queryClient.ensureQueryData({
         queryKey: queryKeys.sessions(s, classId),
         queryFn: () => repo!.sessions.listByClass(classId),
       });
-      return repo!.records.listBySessions(sessions.map((x) => x.id));
+      return repo!.records.listBySessions(sesiJalur(sessions, jalur).map((x) => x.id), ringkas(jalur));
     },
     enabled: Boolean(scope && repo && classId && classEnabled),
     meta: { label: 'rekap presensi' },
@@ -153,12 +158,15 @@ export function useAttendanceRecords({
   /** Terapkan perubahan ke cache sesi & cache kelas (bila sedang dimuat) agar tetap konsisten. */
   const patchCaches = useCallback(
     (targetClassId: string, targetSessionId: string, fn: (list: AttendanceRecord[]) => AttendanceRecord[]) => {
+      const sesi = queryClient
+        .getQueryData<AttendanceSession[]>(queryKeys.sessions(s, targetClassId))
+        ?.find((x) => x.id === targetSessionId);
       queryClient.setQueryData<AttendanceRecord[]>(
         queryKeys.sessionRecords(s, targetSessionId),
         (old) => (old ? fn(old) : old)
       );
       queryClient.setQueryData<AttendanceRecord[]>(
-        queryKeys.classRecords(s, targetClassId),
+        queryKeys.classRecords(s, targetClassId, jalurSesi(sesi)),
         (old) => (old ? fn(old) : old)
       );
     },
