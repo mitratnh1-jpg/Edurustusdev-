@@ -20,7 +20,7 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 | Tingkat | Untuk siapa | Batas |
 | --- | --- | --- |
 | Free | Tanpa akun, aplikasi mandiri | Data di perangkat; tidak ada ruang kerja akun |
-| PRO Gratis | Akun guru yang belum pernah berlangganan dan sudah disetujui admin | Kuota 30 murid untuk seluruh akun (kumulatif, sekali per akun), 1 kelas Hadir, per bulan kalender WIB: 20 sesi presensi, 10 jurnal, 30 catatan kas, 60 kiriman murid; 2 cadangan cloud, 20 MB berkas |
+| PRO Gratis | Akun guru yang belum pernah berlangganan dan sudah disetujui admin | Kuota 30 murid untuk seluruh akun (kumulatif, sekali per akun), 1 kelas Hadir, per bulan kalender WIB: 24 sesi presensi, 10 jurnal, 30 catatan kas, 60 kiriman murid; 2 cadangan cloud, 20 MB berkas |
 | PRO Berbayar | Paket di `edu.plans` | Sesuai paket dan periode langganan |
 
 - **Hak akses:** `edu.entitlement` (migrasi `20261225000000_edu_pro_gratis.sql`) memberi `plan = 'trial'`, `trial = true`, fitur `studio` + `hadir`, bila akun tidak ditangguhkan, tidak punya langganan/akses sementara yang hidup, dan **belum pernah** punya langganan (`edu.last_end` kosong). Pernah membayar lalu berakhir tidak kembali ke PRO Gratis (masa tenggang lalu retensi berlaku seperti biasa).

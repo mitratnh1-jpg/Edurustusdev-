@@ -5,6 +5,7 @@ import '../perangkat-ajar/styles/rutus.css';
 document.querySelectorAll<HTMLLinkElement>('link[data-async]').forEach((l) => { l.media = 'all'; });
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { pasangFokusDialog } from '../lib/fokusDialog';
+import { muatVersiBaru } from '../lib/versiBaru';
 
 pasangFokusDialog();
 
@@ -34,5 +35,8 @@ if (new URLSearchParams(window.location.search).has('p')) {
         </AppErrorBoundary>
       );
     }
-  );
+  ).catch((e) => {
+    console.error('Hadir gagal dimuat', e);
+    void muatVersiBaru();
+  });
 }

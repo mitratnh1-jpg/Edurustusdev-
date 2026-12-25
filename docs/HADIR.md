@@ -90,7 +90,7 @@ psql -d th -v ON_ERROR_STOP=1 -f supabase/tests/hadir_smoke.sql
 
 Sebelumnya, pasang `pgcrypto` di skema `extensions` dan buat peran `service_role`, sama seperti uji SADIRA. Hasil yang diharapkan: `HADIR: semua uji lulus`.
 
-Batas PRO Gratis (kuota 30 murid untuk seluruh akun lewat `edu.student_quota_take`, 1 kelas, 20 sesi presensi, 10 jurnal, dan 30 catatan kas per bulan; aktif setelah disetujui admin) dan batas 200 murid terdaftar PRO Guru/PRO Sekolah 20 ditegakkan trigger database; lihat `docs/EDU-PRO.md` bagian Tiga tingkat dan uji `supabase/tests/edu_pro_gratis.sql`.
+Batas PRO Gratis (kuota 30 murid untuk seluruh akun lewat `edu.student_quota_take`, 1 kelas, 24 sesi presensi, 10 jurnal, dan 30 catatan kas per bulan; aktif setelah disetujui admin) dan batas 200 murid terdaftar PRO Guru/PRO Sekolah 20 ditegakkan trigger database; lihat `docs/EDU-PRO.md` bagian Tiga tingkat dan uji `supabase/tests/edu_pro_gratis.sql`.
 
 Yang diperiksa uji ini:
 
@@ -190,7 +190,7 @@ Peran melekat pada kelas, bukan pada akun. Satu guru boleh menjadi guru mapel di
 - Membuka halaman tidak menulis apa pun. Baris sesi baru dibuat saat guru menekan **Mulai absen**. Satu kelas hanya punya satu absen harian dan satu absen BK per tanggal; dijaga indeks unik.
 - Absen harian dan BK tidak membuat agenda jurnal dan tidak ikut dihitung sebagai nomor pertemuan.
 - **Beban:** tidak ada tabel baru, polling, atau cron. Ketiga jalur memakai satu permintaan daftar sesi yang sudah ada, jadi berganti peran tidak memuat ulang daftar. Kelas 30 murid dengan dua yang tidak hadir menulis 3 baris per hari, bukan 31. Ada satu indeks kecil baru yang hanya memuat sesi harian dan BK.
-- **PRO Gratis:** batas 20 sesi per bulan dihitung dari ketiga jalur bersama-sama.
+- **PRO Gratis:** batas 24 sesi per bulan dihitung dari ketiga jalur bersama-sama. Angkanya dinaikkan dari 20 oleh `supabase/migrations/20270112000000_edu_gratis_24_sesi.sql`; angka yang sudah diubah admin di panel tidak ditimpa. Uji: `supabase/tests/edu_gratis_24_sesi.sql`.
 - **Sebelum SQL dipasang,** Hadir berjalan seperti semula dan pilihan peran tidak ditampilkan di menu Presensi.
 - Uji: `tests/hadir-jalur.mjs`, `tests/e2e-hadir-jalur.mjs`, `supabase/tests/hadir_jalur_absen.sql`.
 
@@ -255,3 +255,11 @@ notify pgrst, 'reload schema';
 - Dipakai oleh Quiz Studio, Worksheet Studio, tautan tugas Game Studio, slide **Langsung di kelas**, dan Main Bersama Ekspedisi Nusantara. Quiz Studio dan Worksheet Studio sudah punya jalurnya sendiri sejak sebelumnya dan tidak diubah; tiga yang lain memakai kode bersama di `web/src/lib/`: `PilihKelasHadir.tsx`, `sambungHadir.ts`, `daftarMurid.ts`, `PilihNama.tsx`, dan `KeHadir.tsx`. Pemeriksaan server ada di `worker/daftar.ts` (paling banyak 12 kelas, 60 murid per kelas, 400 nama).
 - Nilai ditulis dari peramban guru langsung ke Supabase dengan RLS. Worker tidak memegang nilai Hadir.
 - Tautan murid tanpa akun (`#main=` dan `#ekspedisi`) tidak menyentuh server, jadi murid tetap mengetik nama dan nilainya dikirim ke WhatsApp, email, atau Spreadsheet guru.
+
+## Halaman yang sedang terbuka saat versi baru terbit
+
+Aplikasi Android dan peramban bisa masih memegang halaman lama ketika web diperbarui. Berkas lama lalu tidak ada lagi di server, sehingga bagian yang belum termuat gagal tampil.
+
+- `web/src/lib/versiBaru.ts` membandingkan berkas utama halaman yang terbuka dengan yang ada di server. Halaman dimuat ulang **hanya** bila tampilannya sudah gagal dan versinya memang berbeda, jadi isian yang masih tampil tidak terganggu dan tidak ada muat ulang berulang.
+- Dipakai oleh `hadir/components/AppErrorBoundary.tsx`, `hadir/main.tsx`, dan `akun/Batas.tsx`. Tanpa polling: permintaan hanya dikirim saat ada kegagalan.
+- Uji: `tests/e2e-versi-baru.mjs`.

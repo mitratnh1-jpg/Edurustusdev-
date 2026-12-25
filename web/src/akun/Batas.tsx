@@ -1,9 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { muatVersiBaru } from '../lib/versiBaru';
 
 export class Batas extends Component<{ children: ReactNode }, { gagal: boolean }> {
   state = { gagal: false };
   static getDerivedStateFromError() { return { gagal: true }; }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error('Akun: galat tampilan', error, info.componentStack); }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error('Akun: galat tampilan', error, info.componentStack); void muatVersiBaru(); }
   render() {
     if (!this.state.gagal) return this.props.children;
     return (

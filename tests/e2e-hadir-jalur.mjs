@@ -184,4 +184,40 @@ for (const [nama, dipilih] of [['wali kelas saja', ['Wali kelas']], ['ketiga per
   await c.close();
 }
 
+for (const [lebar, tinggi] of [[360, 740], [1180, 760]]) {
+  const { c, p, db, galat } = await guru(b, { lebar, tinggi, db: data() });
+  await p.goto(ORIGIN + '/akun/?app=1#app/hadir');
+  const f = p.frameLocator('iframe');
+  await peran(f, /Wali kelas/).click({ timeout: 20000 });
+  await f.getByRole('button', { name: 'Mulai absen' }).click();
+  await status(f, 'Murid Uji 1', 'Sakit').click();
+  await status(f, 'Murid Uji 30', 'Alfa').click();
+  ok(await tersimpan(db, 'AS') && db.attendance_sessions.filter(s => s.jalur === 'harian').length === 1, `aplikasi Android ${lebar}: absen harian tersimpan sampai murid terakhir`);
+  await f.locator('body').evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForTimeout(300);
+  await foto(p, `android-harian-${lebar}`);
+  const hapus = await f.getByRole('button', { name: 'Hapus absen tanggal ini' }).boundingBox(), bulat = await p.locator('.edu-nav-c').boundingBox();
+  ok(hapus.y + hapus.height <= bulat.y || hapus.x >= bulat.x + bulat.width || hapus.x + hapus.width <= bulat.x, `aplikasi Android ${lebar}: tombol hapus absen tidak tertutup navigasi (${Math.round(hapus.y + hapus.height)} dan ${Math.round(bulat.y)})`);
+  await peran(f, /Guru BK/).click();
+  await f.getByRole('heading', { name: /BK/ }).first().waitFor();
+  await peran(f, /Guru mapel/).click();
+  await f.getByRole('button', { name: /Pertemuan Ke-1/ }).first().waitFor();
+  ok(await p.locator('.edu-nav').isVisible(), `aplikasi Android ${lebar}: berganti peran tetap di dalam aplikasi`);
+  ok(galat.length === 0, `aplikasi Android ${lebar}: tanpa galat ${galat.join('; ')}`);
+  await c.close();
+}
+
+{
+  const { c, p, db } = await guru(b, { lebar: 360, tinggi: 740, db: { ...data(), classes: [kelas({ jalur: null })] } });
+  await p.goto(ORIGIN + '/akun/?app=1#app/hadir');
+  const f = p.frameLocator('iframe');
+  await f.getByRole('heading', { name: 'Langkah 1: pilih peran Anda' }).waitFor({ timeout: 20000 });
+  await foto(p, 'android-peran-360');
+  await f.getByRole('button', { name: /Wali kelas/ }).first().click();
+  await f.getByRole('button', { name: 'Simpan peran dan lanjut' }).click();
+  await f.getByRole('heading', { name: 'Langkah 1: pilih peran Anda' }).waitFor({ state: 'detached' });
+  ok(db.classes[0].jalur.join() === 'harian', 'aplikasi Android: peran wajib tersimpan untuk kelas lama');
+  await c.close();
+}
+
 await selesai(b);

@@ -35,7 +35,7 @@ export function ProGratis({ ringkas }: { ringkas?: boolean }) {
       <p className="mt-2 text-sm text-neutral-700">Setelah mendaftar, akun mendapat PRO Gratis dengan kuota terbatas: aktif langsung untuk email sekolah sch.id, atau setelah disetujui admin untuk email lain. Kelas dan murid dibuat sekali di Hadir lalu dipakai di semua modul mengajar.</p>
       <ul className="mt-2 list-disc pl-5 text-sm text-neutral-700">
         <li>1 kelas Hadir dan kuota 30 murid sekali per akun.</li>
-        <li>Per bulan: 20 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid.</li>
+        <li>Per bulan: 24 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid.</li>
         <li>Data lama tetap bisa dibuka dan diekspor saat kuota penuh.</li>
         <li>{APP_NOTE}</li>
       </ul>
@@ -54,7 +54,7 @@ export function ProGratis({ ringkas }: { ringkas?: boolean }) {
           ['Dasbor kuota', 'Pemakaian, sisa kuota, dan bagian yang terkunci terlihat jelas.'],
           ['Data tetap aman', 'Setelah kuota habis, data lama tetap bisa dibuka, diubah, dan diekspor.'],
           isApp() ? ['Langganan', APP_NOTE] : ['Upgrade kapan saja', 'Harga, pilihan durasi, dan checkout ada di dasbor setelah masuk.'],
-          ['Batas pemakaian', '1 kelas Hadir. Per bulan: 20 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid. 2 cadangan cloud dan 20 MB berkas.'],
+          ['Batas pemakaian', '1 kelas Hadir. Per bulan: 24 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid. 2 cadangan cloud dan 20 MB berkas.'],
         ].map(([t, d]) => <li key={t} className="rt-card-sand p-3"><b className="block">{t}</b><span className="text-neutral-700">{d}</span></li>)}
       </ul>
       <p className="mt-4 text-xs text-neutral-700">Kuota murid diberikan satu kali untuk setiap akun. Batas bulanan diisi ulang setiap awal bulan (WIB). PRO Gratis hanya untuk akun yang belum pernah berlangganan dan aktif setelah disetujui admin, agar kuota tidak dipakai berulang lewat akun ganda.</p>
