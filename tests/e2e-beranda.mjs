@@ -34,13 +34,21 @@ const ORIGIN = `http://localhost:${srv.address().port}`;
 let gagal = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) gagal++; };
 const b = await chromium.launch();
-const buka = async (lebar, tinggi, opsi = {}) => {
+const FON = { wajar: 'inter-700-normal.woff2', lebar: 'montserrat-latin-800-normal.woff2' };
+const fon = (r, nama) => {
+  const u = new URL(r.request().url());
+  if (u.hostname === 'fonts.googleapis.com') return r.fulfill({ contentType: 'text/css', body: "@font-face{font-family:'Plus Jakarta Sans';font-weight:200 800;src:url(https://fonts.gstatic.com/uji.woff2) format('woff2')}" });
+  if (u.hostname === 'fonts.gstatic.com') return r.fulfill({ contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(`${ROOT}.claude/kit/fonts/${FON[nama]}`) });
+  return r.fulfill({ body: '' });
+};
+const buka = async (lebar, tinggi, opsi = {}, nama = 'wajar') => {
   const c = await b.newContext({ viewport: { width: lebar, height: tinggi }, serviceWorkers: 'block', ...opsi });
-  await c.route((u) => u.origin !== ORIGIN, (r) => r.fulfill({ body: '' }));
+  await c.route((u) => u.origin !== ORIGIN, (r) => fon(r, nama));
   const p = await c.newPage(), galat = [];
   p.on('pageerror', (e) => galat.push(e.message));
   await p.goto(ORIGIN + '/');
   await p.locator('.hero-ui').waitFor();
+  await p.evaluate(() => document.fonts.load("700 40px 'Plus Jakarta Sans'").then(() => document.fonts.ready));
   return { c, p, galat };
 };
 const keKartu = async (p) => {
@@ -51,13 +59,20 @@ const diam = async (p) => { let x = -1; for (let i = 0; i < 40; i++) { const n =
 const posisi = (p) => p.locator('.geser').evaluate((e) => Math.round(e.scrollLeft));
 const sejajar = (p) => p.locator('.geser').evaluate((e) => { const t = parseFloat(getComputedStyle(e).scrollPaddingLeft) || 0, k = e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft); return e.scrollLeft >= e.scrollWidth - e.clientWidth - 2 || [...e.children].some((x) => Math.abs(x.getBoundingClientRect().left - k) < 3); });
 
-for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360], [768, 1024], [820, 1100], [901, 560], [1000, 542], [1024, 600], [1280, 720], [1440, 900], [1920, 1000]]) {
-  const { c, p, galat } = await buka(l, t);
+for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360], [768, 1024], [820, 1100], [901, 560], [1000, 542], [1024, 600], [1280, 720], [1440, 900], [1920, 1000]]) {
+  const { c, p, galat } = await buka(l, t, {}, nama);
   const m = await p.evaluate(() => {
     const k = (s) => document.querySelector(s).getBoundingClientRect(), h = k('.hslide-intro .h0'), a = k('.intro .cta'), g = k('.intro-art'), u = k('.hero-ui');
-    return { atas: h.top - k('.hd').bottom, bawah: u.top - Math.max(a.bottom, g.bottom), lebar: document.documentElement.scrollWidth - innerWidth, baris: Math.round(h.height / parseFloat(getComputedStyle(document.querySelector('.hslide-intro .h0')).lineHeight)) };
+    return { atas: h.top - k('.hd').bottom, bawah: u.top - Math.max(a.bottom, g.bottom), lebar: document.documentElement.scrollWidth - innerWidth, fon: document.fonts.check("700 40px 'Plus Jakarta Sans'") && [...document.fonts].some((f) => f.status === 'loaded'), baris: Math.round(h.height / parseFloat(getComputedStyle(document.querySelector('.hslide-intro .h0')).lineHeight)) };
   });
-  ok(m.atas >= 8 && m.bawah >= 8 && m.lebar <= 0 && m.baris === 2 && !galat.length, `hero ${l}x${t}: judul dan tombol tidak tertutup ${JSON.stringify(m)} ${galat.join('; ')}`);
+  ok(m.atas >= 8 && m.bawah >= 8 && m.lebar <= 0 && m.fon && (nama === 'lebar' || m.baris === 2) && !galat.length, `hero ${l}x${t} fon ${nama}: judul dan tombol tidak tertutup ${JSON.stringify(m)} ${galat.join('; ')}`);
+  await c.close();
+}
+
+{
+  const { c, p } = await buka(1000, 542);
+  const tanpaVersi = await p.evaluate(() => [...document.querySelectorAll('script[src="/edu.js"],link[href="/edu.css"]')].length);
+  ok(tanpaVersi === 0, 'skrip dan gaya utama bernomor versi, simpanan lama di browser tidak terpakai');
   await c.close();
 }
 
