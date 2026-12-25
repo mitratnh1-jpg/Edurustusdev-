@@ -2,6 +2,8 @@
 
 ## Ringkasan
 
+- **Aplikasi Android: tombol cetak Lesson Planner ada di atas dokumen.** Guru tidak perlu menggulir sampai akhir dokumen untuk mencetak. Versi web tetap memakai bilah bawah. Bilah atas berisi tombol Identitas juga tidak lagi ikut tercetak di ruang kerja PRO. Di perangkat Android, dokumen kini selalu mengikuti kertas dan orientasi yang dipilih di jendela cetak, sehingga tidak lagi mengecil dan menyisakan halaman kosong; pilihan ukuran kertas di halaman hanya tampil di komputer. Dokumen: `docs/TEMPLAT-CETAK.md`. Tanpa migrasi, tanpa beban server. **Deploy:** web saja. Uji: `npm run test:templat:e2e`.
+
 ### Konsep slide sejak awal, serta edit dan hapus interaksi (PRO)
 
 - Layar awal Learning Media Studio dan panel Buat slide dengan AI menyediakan pilihan Interaksi Kelas atau Slide biasa, lengkap dengan gambar langkah dan tabel perbedaan. Prompt AI mengikuti pilihan itu.

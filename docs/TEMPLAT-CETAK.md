@@ -30,3 +30,14 @@ Lesson Planner, langkah 4 "Preview & Cetak", punya enam tampilan cetak untuk RPP
 ## Mengembalikan
 
 Hapus impor `templat-cetak.css` di `main.tsx` dan bagian "Templat" di `CetakStep.tsx`. Data guru tidak terpengaruh.
+
+## Mencetak di Android
+
+Jendela cetak Android menentukan sendiri kertas dan orientasinya. Bila halaman ikut menetapkan ukuran lain, Chrome mengecilkan dokumen agar muat dan sisa kertas menjadi kosong. Karena itu:
+
+- `cetakAndroid()` di `web/src/lib/appMode.ts` mengenali aplikasi Hadir, peramban Android, dan tablet Android dalam mode situs desktop. Di sana ukuran `@page` menjadi `auto` dan pilihan "Ukuran kertas" diganti keterangan.
+- `data-paper` bernilai `android`. Penyesuaian huruf untuk potret memakai `@media print and (orientation: portrait)` di akhir `app.css`; bila aturan `a4-portrait` diubah, samakan juga di sana.
+- Pilihan kertas yang tersimpan untuk komputer tidak ditimpa.
+- Di aplikasi Hadir, tombol cetak berada tepat di atas dokumen. Di web tetap di bilah bawah.
+- Aturan bilah atas ruang kerja PRO di `web/public/edu-head.css` dibatasi `@media screen`, supaya tidak mengalahkan aturan sembunyi saat cetak.
+- Uji: `tests/e2e-cetak-ruang.mjs`.

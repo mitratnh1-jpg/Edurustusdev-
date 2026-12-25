@@ -76,7 +76,7 @@
 .edu-nav-toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:61;padding:10px 14px;border-radius:12px;background:#0d0d0e;color:#fff;font:500 14px/1.45 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .edu-nav-toast[hidden]{display:none}
 @media print{.edu-nav,.edu-sheet,.edu-nav-toast{display:none!important}.edu-nav-on body{padding-bottom:0}}
-@media (max-width:899px){
+@media screen and (max-width:899px){
 .edu-app-top.edu-ruang:has(.edu-sub-nav,.ws-nav,.al-nav,.edu-top-steps) .eh-top.eh-top{display:block!important}
 .edu-app-top:has(.edu-sub-nav,.ws-nav,.al-nav,.edu-top-steps) .eh-nav{min-height:50px}
 .edu-app-top .edu-sub-nav,.edu-app-top .ws-nav,.edu-app-top .al-nav,.edu-app-top .edu-top-steps{position:fixed!important;top:13px!important;bottom:auto!important;left:max(16px,calc((100vw - 1240px)/2 + 16px))!important;right:calc(max(16px,calc((100vw - 1240px)/2 + 16px)) + var(--eh-r,0px))!important;transform:none!important;max-width:none!important;width:auto!important;height:40px;margin:0!important;z-index:55!important;display:flex!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px!important;border:0!important;border-radius:10px!important;background:#f3f0ec!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font:600 12.5px/1.2 Inter,system-ui,sans-serif}
@@ -90,7 +90,7 @@
 .edu-app-top .edu-sub-toast{bottom:16px!important}
 .edu-app-top .edu-desk-nav{display:none!important}
 }
-@media (min-width:900px){
+@media screen and (min-width:900px){
 .edu-web-top.edu-ruang:has(.ws-nav,.al-nav) .eh-top.eh-top{display:block!important}
 .edu-web-top:has(.ws-nav,.al-nav) .eh-nav{min-height:50px}
 .edu-web-top .ws-nav,.edu-web-top .al-nav{position:fixed!important;top:13px!important;bottom:auto!important;left:max(16px,calc((100vw - 1240px)/2 + 16px))!important;right:calc(max(16px,calc((100vw - 1240px)/2 + 16px)) + var(--eh-r,0px))!important;transform:none!important;max-width:none!important;width:auto!important;height:40px;margin:0!important;z-index:55!important;display:flex!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px!important;border:0!important;border-radius:10px!important;background:#f3f0ec!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font:600 12.5px/1.2 Inter,system-ui,sans-serif}

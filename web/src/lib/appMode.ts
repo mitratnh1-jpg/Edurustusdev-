@@ -18,6 +18,14 @@ export function isApp(): boolean {
   return cached;
 }
 
+export function cetakAndroid(): boolean {
+  if (isApp()) return true;
+  try {
+    const ua = navigator.userAgent;
+    return /Android/i.test(ua) || (/Linux/i.test(ua) && navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches);
+  } catch { return false; }
+}
+
 const TANDA = 'edu.twa';
 const RUJUKAN = /^android-app:\/\/com\.rutusdev\.edu\.hadir(?:\/|$)/;
 
