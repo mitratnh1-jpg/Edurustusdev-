@@ -4,6 +4,7 @@ import { ErrorBoundary } from './ErrorBoundary.tsx';
 import './index.css';
 import './styles/app.css';
 import './styles/rutus.css';
+import './styles/templat-cetak.css';
 import { pasangFokusDialog } from '../lib/fokusDialog';
 
 pasangFokusDialog();
