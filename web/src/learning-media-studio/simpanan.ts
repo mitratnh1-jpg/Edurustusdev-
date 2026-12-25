@@ -1,5 +1,6 @@
 import { CONTOH_KAYA, drafDariTeksKaya } from '../perangkat-ajar/materi/utils/slideKaya';
 import { rapikanSemua } from '../perangkat-ajar/materi/utils/aturanSlide';
+import { bacaKonsep, type KonsepSlide } from '../perangkat-ajar/materi/utils/konsepSlide';
 import { DECK_AWAL, slideTersimpanValid, type DeckOpsi, type Slide } from '../perangkat-ajar/materi/utils/materiHtml';
 import { migrasiSlideTersimpan } from '../perangkat-ajar/materi/utils/slideRiwayat';
 
@@ -79,20 +80,20 @@ export function slideAwal(jalur: JalurAwal): Slide[] {
   return drafDariTeksKaya(CONTOH_KAYA).draf.map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi }));
 }
 
-export type TemplateSlide = { judul: string; mapel: string; kelas: string; teks: string };
+export type TemplateSlide = { judul: string; mapel: string; kelas: string; teks: string; konsep?: KonsepSlide };
 
 export function ambilTemplateSlide(): TemplateSlide | null {
   try {
     const d = JSON.parse(localStorage.getItem('edu.template.impor') || 'null');
     if (!d || d.app !== 'learning-media-studio' || Date.now() - (Number(d.at) || 0) > 900_000 || typeof d.teks !== 'string') return null;
     localStorage.removeItem('edu.template.impor');
-    return { judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), teks: teks(d.teks, 40000) };
+    return { judul: teks(d.judul, 120), mapel: teks(d.mapel, 80), kelas: teks(d.kelas, 30), teks: teks(d.teks, 40000), konsep: bacaKonsep(d.konsep) };
   } catch { return null; }
 }
 
 export function dataDariTemplate(t: TemplateSlide): DataStudio {
   const slides = rapikanSemua(drafDariTeksKaya(t.teks).draf).map((d) => ({ id: idSlideBaru(), bagian: 'materi' as const, kind: d.kind ?? ('kartu' as const), judul: d.judul, isi: d.isi }));
-  return { v: 1, judul: t.judul || 'Media pembelajaran', mapel: t.mapel, kelas: t.kelas, slides, opsi: DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG, kid: kidBaru() };
+  return { v: 1, judul: t.judul || 'Media pembelajaran', mapel: t.mapel, kelas: t.kelas, slides, opsi: t.konsep ? { ...DECK_AWAL, konsep: t.konsep } : DECK_AWAL, jalur: 'tulis', kirim: KIRIM_DATA_KOSONG, kid: kidBaru() };
 }
 
 export type Identitas = { judul: string; mapel: string; kelas: string };

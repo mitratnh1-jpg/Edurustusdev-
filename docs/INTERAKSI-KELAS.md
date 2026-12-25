@@ -190,7 +190,11 @@ Pembanding HTTP polling tiap 2 detik:
 
 ## Konsep slide sejak awal (PRO)
 
-Guru memilih **Interaksi Kelas** atau **Slide biasa** di layar awal Learning Media Studio (langkah 2) dan di panel **Buat slide dengan AI** (juga di Lesson Planner). Kartunya bergambar, disertai 5 langkah pembuatan dan tabel perbedaan.
+Guru memilih **Interaksi Kelas** atau **Slide biasa** di layar awal Learning Media Studio (langkah 2) dan di panel **Buat slide dengan AI** (juga di Lesson Planner). Kartunya bergambar.
+
+- **Panduan di awal.** "Langkah pembuatan dan perbedaannya" (5 langkah bergambar dan tabel) tampil paling atas di layar awal, sebelum langkah 1, dan bisa dilipat (`LangkahKonsep`). Di panel Buat slide dengan AI panduan tetap di bawah pilihan konsep dan terlipat.
+- **Langkah terkunci.** Langkah 2 dan 3 terkunci sampai judul, mata pelajaran, dan kelas di langkah 1 terisi (spasi tidak dihitung). Kotak kunci menyebut isian yang masih kurang. Bila isian dikosongkan lagi, langkah terkunci lagi; pilihan konsep yang sudah dibuat tidak hilang. Hanya PRO; versi Free tidak berubah.
+- **Template dua jenis.** Tab Template memakai pilihan konsep sebagai saringan. Susunan tiap jenis ada di `docs/COMMUNITY-LIBRARY.md`.
 
 - Pilihan disimpan di `opsi.konsep` (`'kelas'` atau `'biasa'`). Di Learning Media Studio berlaku per media; di Lesson Planner berlaku untuk semua unit karena opsi deck dipakai bersama.
 - Bila kosong (media lama, belum memilih, atau versi Free), prompt AI sama persis seperti sebelumnya.

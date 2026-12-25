@@ -4,8 +4,8 @@ import { adaJalurKirim, kirimDariQuiz } from '../perangkat-ajar/materi/utils/kir
 import type { QuizSettings } from '../perangkat-ajar/materi/types';
 import { blogger } from '../perangkat-ajar/materi/utils/bloggerWrap';
 import { buildMateriAppsScript, normalizeScriptUrl } from '../perangkat-ajar/materi/utils/appsScript';
-import { PilihKonsepSlide } from '../perangkat-ajar/workflow/PilihKonsepSlide';
-import type { KonsepSlide } from '../perangkat-ajar/materi/utils/konsepSlide';
+import { LangkahKonsep, PilihKonsepSlide } from '../perangkat-ajar/workflow/PilihKonsepSlide';
+import { bacaKonsep, type KonsepSlide } from '../perangkat-ajar/materi/utils/konsepSlide';
 import { modePro } from '../perangkat-ajar/workflow/TautanMurid';
 import { duaTab } from '../lib/duaTab';
 import { ambilTemplateSlide, CSV_SLIDE, dataDariBaris, dataDariTeks, dataDariTemplate, hapusDataStudio, kosong, KIRIM_DATA_KOSONG, kidBaru, kunciMateri, muatDataStudio, simpanDataStudio, slideAwal, type DataKirim, type DataStudio, type JalurAwal } from './simpanan';
@@ -27,21 +27,30 @@ const PILIHAN: { jalur: JalurAwal; judul: string; isi: string; tombol: string }[
   { jalur: 'contoh', judul: 'Lihat contoh dulu', isi: 'Muat contoh lengkap (kosakata, bacaan, listening, dialog). Ubah seperlunya atau hapus slidenya.', tombol: 'Buka contoh' },
 ];
 
-type PanelTpl = { ada: () => boolean; panel: (app: string, pakai: (d: Record<string, unknown>) => void) => HTMLElement };
+type PanelTpl = { ada: () => boolean; panel: (app: string, pakai: (d: Record<string, unknown>) => void, lokal?: undefined, atur?: { konsep?: KonsepSlide }) => HTMLElement & { aturKonsep?: (k?: KonsepSlide) => void } };
 const tplApi = (): PanelTpl | undefined => (window as unknown as { EDU_TPL?: PanelTpl }).EDU_TPL;
 
-const PanelTemplate: React.FC<{ pakai: (d: Record<string, unknown>) => void }> = ({ pakai }) => {
-  const ref = useRef<HTMLDivElement>(null), fn = useRef(pakai);
+const PanelTemplate: React.FC<{ pakai: (d: Record<string, unknown>) => void; konsep?: KonsepSlide }> = ({ pakai, konsep }) => {
+  const ref = useRef<HTMLDivElement>(null), fn = useRef(pakai), panel = useRef<ReturnType<PanelTpl['panel']> | null>(null);
   fn.current = pakai;
   useEffect(() => {
     const api = tplApi(), el = ref.current;
     if (!api || !el) return;
-    const p = api.panel('learning-media-studio', (d) => fn.current(d));
+    const p = api.panel('learning-media-studio', (d) => fn.current(d), undefined, { konsep });
+    panel.current = p;
     el.append(p);
-    return () => { p.remove(); };
+    return () => { p.remove(); panel.current = null; };
   }, []);
+  useEffect(() => { panel.current?.aturKonsep?.(konsep); }, [konsep]);
   return <div ref={ref} />;
 };
+
+const Terkunci: React.FC<{ kurang: string[]; umumkan?: boolean }> = ({ kurang, umumkan }) => (
+  <div className="rounded-xl border-2 border-dashed border-stone-300 bg-[#f4f1ec] p-3 flex items-center gap-3 text-sm text-neutral-700" data-terkunci>
+    <svg viewBox="0 0 24 24" width="22" height="22" className="shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+    <p className="min-w-0 m-0" role={umumkan ? 'status' : undefined}><b>Terkunci.</b> Isi dulu {kurang.join(', ').replace(/, ([^,]*)$/, ' dan $1')} di langkah 1.</p>
+  </div>
+);
 
 type Cara = JalurAwal | 'template' | 'file';
 
@@ -66,6 +75,8 @@ export default function App() {
   const pakaiKonsep = (d: DataStudio): DataStudio => (pro && konsep ? { ...d, opsi: { ...d.opsi, konsep } } : d);
   const [mapel, setMapel] = useState('');
   const [kelas, setKelas] = useState('');
+  const kurang = pro ? [!judul.trim() && 'judul', !mapel.trim() && 'mata pelajaran', !kelas.trim() && 'kelas'].filter(Boolean) as string[] : [];
+  const terkunci = kurang.length > 0;
   const [info, setInfo] = useState('');
   const [gagalSimpan, setGagalSimpan] = useState(false);
   const tunda = useRef<number | undefined>(undefined);
@@ -170,22 +181,24 @@ export default function App() {
           <section aria-label="Mulai media baru" className="space-y-4">
             <div>
               <h2 className="text-xl font-bold">Mau membuat media apa hari ini?</h2>
-              <p className="text-sm text-neutral-700">Isi identitas media, lalu pilih satu cara mengisi slide.</p>
+              <p className="text-sm text-neutral-700">{pro ? 'Isi identitas media lebih dulu. Langkah 2 dan 3 terbuka setelah judul, mata pelajaran, dan kelas terisi.' : 'Isi identitas media, lalu pilih satu cara mengisi slide.'}</p>
             </div>
+            {pro && <LangkahKonsep konsep={konsep} />}
             <h3 className="font-bold text-sm">1. Identitas</h3>
             <div className="rt-card p-3 grid gap-2 sm:grid-cols-3">
-              <label className="block sm:col-span-3 space-y-1"><span className="text-xs font-semibold">Judul atau topik (wajib untuk Manual dan Dibantu AI)</span>
+              <label className="block sm:col-span-3 space-y-1"><span className="text-xs font-semibold">{pro ? 'Judul atau topik (wajib)' : 'Judul atau topik (wajib untuk Manual dan Dibantu AI)'}</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={120} value={judul} onChange={(e) => setJudul(e.target.value)} placeholder="Contoh: Introducing Yourself, Siklus Air, Prosedur K3 Bengkel" /></label>
-              <label className="block sm:col-span-2 space-y-1"><span className="text-xs font-semibold">Mata pelajaran</span>
+              <label className="block sm:col-span-2 space-y-1"><span className="text-xs font-semibold">{pro ? 'Mata pelajaran (wajib)' : 'Mata pelajaran'}</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={80} value={mapel} onChange={(e) => setMapel(e.target.value)} placeholder="Contoh: Bahasa Inggris" /></label>
-              <label className="block space-y-1"><span className="text-xs font-semibold">Kelas</span>
+              <label className="block space-y-1"><span className="text-xs font-semibold">{pro ? 'Kelas (wajib)' : 'Kelas'}</span>
                 <input className="rt-input" style={{ fontSize: 16 }} maxLength={30} value={kelas} onChange={(e) => setKelas(e.target.value)} placeholder="Contoh: VII" /></label>
             </div>
             {pro && (<>
               <h3 className="font-bold text-sm">2. Pilih konsep slide</h3>
-              <div className="rt-card p-3"><PilihKonsepSlide konsep={konsep} onPilih={setKonsep} /></div>
+              {terkunci ? <Terkunci kurang={kurang} umumkan /> : <div className="rt-card p-3"><PilihKonsepSlide konsep={konsep} onPilih={setKonsep} /></div>}
             </>)}
             <h3 className="font-bold text-sm">{pro ? 3 : 2}. Pilih cara mengisi</h3>
+            {terkunci ? <Terkunci kurang={kurang} /> : (<>
             <div className="flex flex-wrap gap-1 rounded-xl bg-[#f4f1ec] p-1" role="tablist" aria-label="Pilih cara membuat">
               {([['tulis', 'Manual'], ...(adaTpl ? [['template', 'Template']] : []), ['file', 'Excel / File'], ['ai', 'Dibantu AI']] as [Cara, string][]).map(([k, l]) => (
                 <button key={k} type="button" role="tab" aria-selected={cara === k} className={`flex-auto min-h-[44px] rounded-lg px-3 text-sm font-bold ${cara === k ? 'bg-neutral-900 text-white' : 'text-neutral-800'}`} onClick={() => setCara(k)}>{l}</button>
@@ -193,8 +206,8 @@ export default function App() {
             </div>
             <div role="tabpanel" className="rt-card p-3 space-y-2">
               {cara === 'template' && adaTpl ? (<>
-                <p className="text-xs text-neutral-700">Template slide dari Pustaka sesuai Kurikulum Merdeka. Judul mengikuti template; mata pelajaran dan kelas memakai Identitas bila sudah diisi.</p>
-                <PanelTemplate pakai={(d) => setData(pakaiKonsep(dataDariTemplate({ judul: String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 40000) })))} />
+                <p className="text-xs text-neutral-700">Setiap topik punya dua template: <b>Interaksi Kelas</b> (teks singkat, murid menjawab langsung) dan <b>Slide biasa</b> (penjelasan lengkap, tanpa jajak pendapat). Keduanya memuat contoh nyata, bagian MOTS, dan bagian HOTS. Judul, mata pelajaran, dan kelas memakai Identitas.</p>
+                <PanelTemplate konsep={konsep} pakai={(d) => setData(dataDariTemplate({ konsep: bacaKonsep(d.konsep) ?? konsep, judul: judul.trim() || String(d.judul || '').slice(0, 120), mapel: mapel.trim() || String(d.mapel || '').slice(0, 80), kelas: kelas.trim() || String(d.kelas || '').slice(0, 30), teks: String(d.teks || '').slice(0, 40000) }))} />
               </>) : cara === 'file' ? (<>
                 <ol className="list-decimal pl-5 space-y-3 text-sm">
                   <li><b>Unduh template.</b> Satu baris satu slide: kolom <b>judul</b> dan <b>isi</b>. Buka di Excel atau Google Sheets, lalu simpan sebagai .xlsx atau .csv.
@@ -213,6 +226,7 @@ export default function App() {
                 </div>
               ))}
             </div>
+            </>)}
             <p className="text-[11px] text-neutral-600">AI hanya menyusun teks. Aplikasi memeriksa jawabannya dan membuat HTML yang aman; kode dari AI tidak pernah dijalankan.</p>
           </section>
         ) : (

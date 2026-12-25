@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { buildSync } from 'esbuild';
 import { chromium, ok, selesai, ORIGIN, API, sesi } from './lib/browser.mjs';
 
 const REF = new URL(API).hostname.split('.')[0], FOTO = process.env.FOTO;
@@ -141,13 +142,19 @@ for (const lebar of [320, 800, 1280]) await bagian(`edit interaksi ${lebar}`, as
 const isiPrompt = async p => { await p.getByRole('button', { name: /Siapkan & salin prompt/ }).click(); return p.getByLabel('Prompt AI siap salin').inputValue(); };
 for (const lebar of [320, 800, 1280]) await bagian(`konsep ${lebar}`, async () => {
   const x = await buka('learning-media-studio', { lebar }), { p } = x, T = `konsep awal PRO ${lebar}px: `, grup = p.getByRole('radiogroup', { name: 'Konsep slide' });
-  await grup.waitFor();
-  ok(await grup.getByRole('radio').count() === 2 && await grup.locator('[aria-checked=true]').count() === 0 && await grup.locator('svg').count() === 2, T + 'dua pilihan bergambar, belum ada yang dipilih');
+  const isian = [p.getByLabel(/Judul atau topik/), p.getByLabel('Mata pelajaran'), p.getByLabel('Kelas (wajib)')], kunci = p.locator('[data-terkunci]');
+  await kunci.first().waitFor();
+  ok(await kunci.count() === 2 && await grup.count() === 0 && await p.getByRole('tab').count() === 0 && /Isi dulu judul, mata pelajaran dan kelas di langkah 1/.test(await kunci.first().innerText()), T + 'langkah 2 dan 3 terkunci sebelum Identitas diisi');
   const buku = p.locator('details', { hasText: 'Langkah pembuatan dan perbedaannya' });
   ok(await buku.locator('ol li svg').count() === 10 && await buku.locator('tbody tr').count() === 6, T + 'langkah bergambar dan tabel perbedaan tampil');
+  ok(await buku.evaluate(d => !!(d.compareDocumentPosition([...document.querySelectorAll('h3')].find(h => h.textContent === '1. Identitas')) & 4)), T + 'langkah pembuatan tampil di awal, sebelum langkah 1');
+  await x.foto(`terkunci-${lebar}`); ok(await x.lebih() <= 0, T + 'kunci tidak meluber');
+  await isian[0].fill('Siklus Air'); await isian[1].fill('   '); await isian[2].fill('V'); ok(await kunci.count() === 2 && /Isi dulu mata pelajaran di langkah 1/.test(await kunci.first().innerText()), T + 'spasi tidak dihitung, isian yang kurang disebut');
+  await isian[1].fill('IPAS'); await grup.waitFor(); ok(await kunci.count() === 0 && await p.getByRole('tab').count() >= 3, T + 'terbuka setelah Identitas lengkap');
+  ok(await grup.getByRole('radio').count() === 2 && await grup.locator('[aria-checked=true]').count() === 0 && await grup.locator('svg').count() === 2, T + 'dua pilihan bergambar, belum ada yang dipilih');
   await x.foto(`konsep-awal-${lebar}`); ok(await x.lebih() <= 0, T + 'tidak meluber');
-  await p.getByLabel(/Judul atau topik/).fill('Siklus Air'); await pilih(p, 'Interaksi Kelas').click();
-  ok(await buku.locator('ol li svg').count() === 5 && /Mulai sesi/.test(await buku.innerText()), T + 'langkah mengikuti pilihan');
+  await pilih(p, 'Interaksi Kelas').click();
+  ok(await buku.locator('ol li svg').count() === 10 && await buku.locator('th[scope=col].bg-\\[\\#e0f2fe\\]').innerText() === 'Interaksi Kelas', T + 'langkah tetap tampil, kolom pilihan ditandai');
   await buku.scrollIntoViewIfNeeded(); await x.foto(`konsep-langkah-${lebar}`);
   await p.getByRole('tab', { name: 'Dibantu AI' }).click(); await p.getByRole('button', { name: 'Mulai dengan AI' }).click(); await p.getByLabel(/Ceritakan kegiatan/).waitFor();
   ok(await pilih(p, 'Interaksi Kelas').getAttribute('aria-checked') === 'true' && await p.getByRole('radio', { name: /JSON/ }).isDisabled(), T + 'pilihan terbawa ke panel AI');
@@ -163,9 +170,26 @@ for (const lebar of [320, 800, 1280]) await bagian(`konsep ${lebar}`, async () =
   await x.foto(`konsep-bagikan-${lebar}`); await p.waitForTimeout(700); await p.reload(); await p.waitForTimeout(900);
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('edu.lms.v1')).opsi.konsep) === 'biasa', T + 'pilihan tersimpan setelah dimuat ulang'); ok(!x.galat.length, T + 'tanpa galat ' + x.galat.join()); await x.c.close();
 });
+const jembatan = buildSync({ stdin: { contents: "import { pasangJembatanTemplate } from './web/src/akun/templateJembatan'; pasangJembatanTemplate();", resolveDir: process.cwd() }, bundle: true, format: 'iife', write: false, logLevel: 'silent' }).outputFiles[0].text;
+for (const lebar of [320, 800, 1280]) await bagian(`template ${lebar}`, async () => {
+  const x = await buka('learning-media-studio', { lebar }), { p } = x, T = `template slide ${lebar}px: `;
+  await p.route(ORIGIN + '/uji-template', r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0}iframe{border:0;width:100%;height:100vh;display:block}</style><script>${jembatan.replace(/<\/script/g, '<\\/script')}</script><iframe name="studio" src="/tools/learning-media-studio/"></iframe>` }));
+  await p.goto(ORIGIN + '/uji-template'); const f = p.frameLocator('iframe'), fr = () => p.frame('studio'), lebih = () => fr().evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await f.getByLabel(/Judul atau topik/).fill('Siklus Air Desaku'); await f.getByLabel('Mata pelajaran').fill('IPAS'); await f.getByLabel('Kelas (wajib)').fill('V');
+  await f.getByRole('tab', { name: 'Template' }).click(); const kartu = f.locator('.etp-l li:not(.etp-s)'), jenis = f.getByLabel('Jenis slide'); await kartu.first().waitFor();
+  ok(/^296 template/.test(await f.locator('.etp-n').innerText()) && await jenis.inputValue() === '', T + 'tanpa konsep: kedua jenis tampil');
+  await f.getByRole('radio', { name: /^Slide biasa/ }).click(); await p.waitForTimeout(200);
+  ok(await jenis.inputValue() === 'biasa' && /^148 template/.test(await f.locator('.etp-n').innerText()) && (await f.locator('.etp-c').allInnerTexts()).every(t => /Slide biasa/.test(t)), T + 'panel mengikuti konsep di langkah 2');
+  await f.getByLabel('Cari template').fill('wujud zat'); await p.waitForTimeout(400); await jenis.scrollIntoViewIfNeeded(); await x.foto(`template-panel-${lebar}`); ok(await lebih() <= 0, T + 'panel tidak meluber');
+  await jenis.selectOption('kelas'); ok(await kartu.count() === 1 && /Interaksi Kelas/.test(await kartu.innerText()), T + 'jenis bisa diganti di panel');
+  await kartu.getByRole('button', { name: /^Pakai template .*Interaksi Kelas$/ }).click(); await f.getByRole('toolbar', { name: 'Alat slide' }).waitFor(); await p.waitForTimeout(700);
+  const d = await fr().evaluate(() => JSON.parse(localStorage.getItem('edu.lms.v1')));
+  ok(d.opsi.konsep === 'kelas' && d.judul === 'Siklus Air Desaku' && d.slides.length >= 20 && d.slides.some(s => /^\[Jajak\]/m.test(s.isi)), T + 'jenis template menentukan konsep, judul dari Identitas');
+  await x.foto(`template-editor-${lebar}`); ok(await lebih() <= 0 && !x.galat.length, T + 'editor tidak meluber, tanpa galat ' + x.galat.join()); await x.c.close();
+});
 await bagian('konsep Free', async () => {
   const x = await buka('learning-media-studio', { pro: false }), { p } = x;
-  ok(await p.getByRole('radiogroup', { name: 'Konsep slide' }).count() === 0 && await p.getByRole('heading', { name: '2. Pilih cara mengisi' }).count() === 1, 'Free: layar awal tidak berubah');
+  ok(await p.getByRole('radiogroup', { name: 'Konsep slide' }).count() === 0 && await p.getByRole('heading', { name: '2. Pilih cara mengisi' }).count() === 1 && await p.locator('[data-terkunci]').count() === 0, 'Free: layar awal tidak berubah');
   await p.getByLabel(/Judul atau topik/).fill('Siklus Air'); await p.getByRole('tab', { name: 'Dibantu AI' }).click(); await p.getByRole('button', { name: 'Mulai dengan AI' }).click(); await p.getByLabel(/Ceritakan kegiatan/).waitFor();
   const t = await isiPrompt(p); ok(!/KONSEP SLIDE/.test(t) && /2 sampai 4 baris \[Jajak\]/.test(t) && await p.getByRole('radiogroup', { name: 'Konsep slide' }).count() === 0, 'Free: panel dan prompt AI tidak berubah'); await x.c.close();
 });

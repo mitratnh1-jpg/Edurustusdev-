@@ -1,6 +1,6 @@
 import type { Tpl } from './templateTurunan';
 
-export type Ringkas = { key: string; title: string; level: string; mapel: string; jenj: string; kelas: string; desc: string; cari: string };
+export type Ringkas = { key: string; title: string; level: string; mapel: string; jenj: string; kelas: string; desc: string; konsep: string; cari: string };
 
 const APP_EDITOR = ['quiz-studio', 'worksheet-studio', 'learning-media-studio'];
 
@@ -12,7 +12,7 @@ export const punyaTemplateEditor = (slug: string): boolean => APP_EDITOR.include
 export function pasangJembatanTemplate(): void {
   (window as unknown as { EDU_TEMPLATE?: unknown }).EDU_TEMPLATE = {
     daftar: (app: string): Promise<Ringkas[]> => APP_EDITOR.includes(app)
-      ? ambil().then(l => l.filter(t => t.app === app).map(t => ({ key: t.key, title: t.title, level: t.level, mapel: t.mapel || '', jenj: t.jenj || '', kelas: t.kelas || '', desc: t.desc, cari: t.cari })))
+      ? ambil().then(l => l.filter(t => t.app === app).map(t => ({ key: t.key, title: t.title, level: t.level, mapel: t.mapel || '', jenj: t.jenj || '', kelas: t.kelas || '', desc: t.desc, konsep: t.konsep || '', cari: t.cari })))
       : Promise.resolve([]),
     muat: (key: string): Promise<Record<string, unknown> | null> => ambil().then(l => {
       const t = l.find(x => x.key === key);

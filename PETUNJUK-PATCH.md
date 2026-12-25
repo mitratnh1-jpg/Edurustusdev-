@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Template slide dua jenis dan langkah awal terkunci (PRO)
+
+- Setiap topik di Library Template kini punya dua template slide: **Interaksi Kelas** (teks singkat, murid menjawab langsung) dan **Slide biasa** (penjelasan lengkap untuk belajar mandiri). Keduanya kontekstual, memakai tahap Memahami, Mengaplikasi, Merefleksi, serta bagian MOTS dan HOTS.
+- Panel Template di editor dan Library Template punya pilihan Jenis slide. Di editor, pilihan itu mengikuti konsep di langkah 2.
+- Layar awal Learning Media Studio: panduan langkah pembuatan tampil paling atas; langkah 2 dan 3 terkunci sampai judul, mata pelajaran, dan kelas terisi.
+- Versi Free dan media yang sudah tersimpan tidak berubah. Tanpa SQL, tanpa dependensi baru, tanpa beban server tambahan (template disusun di peramban). Pembatalan: kembalikan PR ini. Rincian: `docs/COMMUNITY-LIBRARY.md`, `docs/INTERAKSI-KELAS.md`.
+
 - **Aplikasi Android: tombol cetak Lesson Planner ada di atas dokumen.** Guru tidak perlu menggulir sampai akhir dokumen untuk mencetak. Versi web tetap memakai bilah bawah. Bilah atas berisi tombol Identitas juga tidak lagi ikut tercetak di ruang kerja PRO. Di perangkat Android, dokumen kini selalu mengikuti kertas dan orientasi yang dipilih di jendela cetak, sehingga tidak lagi mengecil dan menyisakan halaman kosong; pilihan ukuran kertas di halaman hanya tampil di komputer. Dokumen: `docs/TEMPLAT-CETAK.md`. Tanpa migrasi, tanpa beban server. **Deploy:** web saja. Uji: `npm run test:templat:e2e`.
 
 ### Konsep slide sejak awal, serta edit dan hapus interaksi (PRO)

@@ -21,7 +21,11 @@ for (const app of ['quiz-studio', 'worksheet-studio', 'learning-media-studio']) 
   ok(d && d.app === app, `${app}: template termuat untuk aplikasi yang sama`);
   if (app === 'quiz-studio') ok(typeof d.md === 'string' && /ANSWER:/.test(d.md), 'kuis: template berisi Markdown berkunci');
   if (app === 'worksheet-studio') ok(d.ws && d.ws.schemaVersion === 1 && d.ws.blocks.length > 3, 'LKPD: template berisi lembar lengkap');
-  if (app === 'learning-media-studio') ok(typeof d.teks === 'string' && d.teks.length > 200, 'slide: template berisi teks slide');
+  if (app === 'learning-media-studio') {
+    ok(typeof d.teks === 'string' && d.teks.length > 200, 'slide: template berisi teks slide');
+    ok(l.filter(t => t.konsep === 'kelas').length === l.length / 2 && l.filter(t => t.konsep === 'biasa').length === l.length / 2, 'slide: separuh Interaksi Kelas, separuh Slide biasa');
+    ok((await E.muat(l.find(t => t.konsep === 'biasa').key)).konsep === 'biasa', 'slide: jenis ikut dimuat');
+  } else ok(l.every(t => t.konsep === ''), `${app}: tanpa jenis slide`);
 }
 ok((await E.daftar('game-studio')).length === 0 && (await E.daftar('lesson-planner')).length === 0, 'jembatan hanya untuk editor kuis, LKPD, dan slide');
 ok((await E.muat('lesson-planner-kur-1')) === null && (await E.muat('tidak-ada')) === null, 'template aplikasi lain tidak bisa dimuat lewat jembatan');
