@@ -138,6 +138,8 @@ Dijual sejak migrasi `20261226000000_edu_harga_persetujuan.sql`:
 - Tagihan `pending` kedaluwarsa setelah 72 jam.
 - Laju pembuatan tagihan dibatasi lewat `sadira.hit_limit`.
 
+**Teks syarat penggunaan:** `TERMS_WEB` dan `TERMS_APP` di `worker/public.ts`. Bila aturan tagihan (72 jam), akses sementara (7 hari), periode (3, 6, 12 bulan), masa tenggang (30 hari), penghapusan data (hari ke-120), atau pengembalian dana berubah, perbarui teks web dan tanggal "Diperbarui". Teks app tidak boleh menyebut harga atau cara bayar di luar Google Play.
+
 ## Sekolah dan kursi
 
 - Paket sekolah membuat sekolah dan langsung memberi kursi pertama kepada pemiliknya.

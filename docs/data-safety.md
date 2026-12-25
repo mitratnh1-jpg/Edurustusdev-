@@ -2,6 +2,14 @@
 
 Bahan untuk mengisi formulir Data safety aplikasi Android **Hadir Guru** (`com.rutusdev.edu.hadir`, TWA ke `app.edu.rutusdev.com`). Disusun dari audit kode pada 18 Desember 2026, bukan dari ingatan. Perbarui bila skema atau alur data berubah.
 
+Halaman "Pengumpulan dan keamanan data":
+
+- Mengumpulkan atau membagikan data: **Ya**. Dienkripsi saat pengiriman: **Ya**.
+- Metode pembuatan akun: **Nama pengguna dan sandi** (email dan kata sandi) serta **OAuth** (tombol Google).
+- URL penghapusan akun: `https://edu.rutusdev.com/hapus-akun/`.
+
+Formulir ini tidak wajib selama aplikasi hanya ada di uji internal, dan wajib sebelum uji tertutup.
+
 Jawaban umum untuk formulir:
 
 - Aplikasi **mengumpulkan** data. Jangan isi "tidak mengumpulkan data".
