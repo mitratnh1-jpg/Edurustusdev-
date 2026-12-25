@@ -44,7 +44,7 @@ ok(K_ISI.size === K.TEMPLATE_KURIKULUM.length, `isi lengkap untuk ${K_ISI.size} 
 
 const semua = T.templateTurunan();
 const nIng = K.TEMPLATE_KURIKULUM.filter(k => /Bahasa Inggris/.test(k.mapel)).length;
-ok(nIng === 8 && semua.length === K.TEMPLATE_KURIKULUM.length * 5 + nIng * 3, `template turunan ${semua.length} = topik x 5 + varian British ${nIng} x 3`);
+ok(nIng === 8 && semua.length === K.TEMPLATE_KURIKULUM.length * 6 + nIng * 4, `template turunan ${semua.length} = topik x 6 + varian British ${nIng} x 4`);
 const CA = await bangun('../web/src/game-studio/contentAdapter.ts', 'ca.mjs');
 const mapelSort = new Set();
 for (const k of K.TEMPLATE_KURIKULUM) {
@@ -102,41 +102,48 @@ for (const k of K.TEMPLATE_KURIKULUM) {
   ok(!r.questions.some(q => q.review) && r.warnings.length === 0, `${tag}: tidak ada soal perlu ditinjau (${r.warnings.join(' / ')})`);
   ok(!/…|Konsep 1:|Guru: tuliskan/.test(md), `${tag}: kuis tanpa isian kosong`);
 
-  const sl = T.slideTeks(k);
-  const baris = sl.split('\n');
-  const deck = M.dataDariTemplate({ judul: k.topik, mapel: k.mapel, kelas: k.kelas, teks: sl }).slides.map((x, n) => ({ ...x, id: `s${n}` }));
-  const lapor = P.laporanOtomatis(deck);
-  ok(lapor.length === 0, `${tag}: lolos pemeriksa otomatis editor slide: ${lapor.slice(0, 2).join(' / ')}`);
-  const temuan = S.periksaKaya(baris);
-  ok(temuan.length === 0, `${tag}: slide bersih dari temuan (${temuan.slice(0, 2).join(' / ')})`);
-  const draf = S.drafDariTeksKaya(sl).draf;
-  ok(draf.length >= 14, `${tag}: slide ${draf.length} halaman`);
-  const soalDraf = draf.filter(d => d.kind === 'soal');
-  const barisSoal = soalDraf.flatMap(d => d.isi.split('\n')).map(l => SL.parseSoalBaris(l));
-  const tipeSoal = new Set(barisSoal.map(q => q.tipe));
-  ok(soalDraf.length === 4 && /(Ayo Cocokkan|Match It)$/.test(soalDraf[0].judul) && soalDraf.slice(1).every(d => /(Latihan|Practice) \d/.test(d.judul)), `${tag}: 1 slide mencocokkan dan 3 slide latihan menjadi slide soal interaktif`);
-  ok(['pg', 'bs', 'jodoh', 'isian', 'uraian'].every(x => tipeSoal.has(x)), `${tag}: latihan memuat PG, benar/salah, menjodohkan, isian, dan uraian (${[...tipeSoal].join(',')})`);
-  ok(barisSoal.filter(q => q.tipe === 'pg').every(q => q.opsi.length >= 3 && q.kunci < q.opsi.length) && barisSoal.filter(q => q.tipe === 'jodoh').every(q => q.pasangan.length >= 2), `${tag}: soal berkunci sah`);
-  ok((sl.match(/^\[Ilustrasi\]/gm) || []).length >= 5 && /^\[Kosakata\]/m.test(sl), `${tag}: slide memuat ilustrasi bergerak dan istilah bersuara`);
-  if (/^Bahasa (Indonesia|Inggris|Arab)/.test(k.mapel)) ok(/^\[(Dengar|Dialog)\]/m.test(sl) && barisSoal.some(q => q.audio && q.bahasa), `${tag}: mapel bahasa memuat listening dan soal dengar`);
-  const judul = baris.filter(x => x.startsWith('[Slide]')).map(x => x.slice(8).split(' | ')[0]);
-  const urut = [/^Tujuan Pembelajaran/, /^Apersepsi dan Pemantik/, /^MOTS · (Gambaran Umum|Overview)/, /^MOTS · (Ayo Cocokkan|Match It)/, /^MOTS · (Contoh Terbimbing|Guided Example)/, /^MOTS · (Cek Pemahaman|Quick Check)/, /^MOTS · Hindari Miskonsepsi/, /^MOTS · (Latihan|Practice) 1/, /^MOTS · (Latihan|Practice) 2/, /^HOTS · (Studi Kasus|Case Study)/, /^HOTS · (Adu Pendapat|Weigh)/, /^HOTS · (Latihan|Practice) 3/, /^HOTS · (Tantangan Mencipta|Create)/, /^(Pembahasan|Discussion)/, /^(Refleksi|Reflection)/].map(n => judul.findIndex(j => n.test(j)));
-  ok(urut.every((v, i) => v > 0 && (i === 0 || v > urut[i - 1])), `${tag}: urutan slide sesuai standar (${urut.join(',')})`);
-  const iH = judul.findIndex(j => j.startsWith('HOTS · '));
-  ok(judul.every((j, i) => !(j.startsWith('MOTS · ') && i > iH)), `${tag}: semua slide MOTS mendahului slide HOTS`);
-  const potong = sl.split('[Slide] ').slice(1);
-  const hidup = (sl.match(/^\[(Jajak|Terbuka|Curah)\]/gm) || []).length;
-  ok(hidup >= 15 && hidup <= 20, `${tag}: ${hidup} interaksi daring, tidak melebihi batas 20`);
-  ok(potong.filter(b => /^(Apersepsi|MOTS · (Contoh|Example|Guided|Cek|Quick)|HOTS · (Studi|Case|Adu|Weigh|Tantangan|Create)|Refleksi|Reflection)/.test(b)).every(b => /^\[(Jajak|Terbuka|Curah)\]/m.test(b)), `${tag}: setiap pertanyaan punya tempat menjawab`);
-  ok(potong.every(b => b.length >= 100), `${tag}: tidak ada slide yang hampir kosong`);
-  ok(sl.length < 40000, `${tag}: panjang teks ${sl.length} di bawah batas studio`);
-  for (const m of sl.matchAll(/^\[Jajak\].*\| Kunci: ([A-E])$/gm)) kunciJajak[m[1]] = (kunciJajak[m[1]] || 0) + 1;
-  ok(!/Menenangkan Diri|Tantangan Seru|Mindful, Meaningful|^Guru:/m.test(sl), `${tag}: slide tanpa bagian generik`);
-  const iM = judul.findIndex(j => /^MOTS · (Gambaran Umum|Overview)/.test(j)), iC = judul.findIndex(j => /^MOTS · (Ayo Cocokkan|Match It)/.test(j));
-  ok(judul.slice(iM + 1, iC).filter(j => !/^MOTS · (Contoh|Example): /.test(j)).length === K_ISI.get(Number(k.id.replace('kur-', ''))).konsep.length, `${tag}: satu konsep per slide`);
-  const blok = sl.split('[Slide]').slice(1).map(b => b.split('\n').filter(Boolean).length - 1);
-  ok(blok.every(n => n >= 1 && n <= 9), `${tag}: isi per slide wajar (${blok.join(',')})`);
-  ok(!/…|Konsep 1:|Guru: tuliskan/.test(sl), `${tag}: slide tanpa isian kosong`);
+  const kaya = K_ISI.get(Number(k.id.replace('kur-', '')));
+  for (const konsep of ['kelas', 'biasa']) {
+    const tk = `${tag} [${konsep}]`, sl = T.slideTeks(k, 'us', konsep), kelas = konsep === 'kelas';
+    const dek = M.dataDariTemplate({ judul: k.topik, mapel: k.mapel, kelas: k.kelas, konsep, teks: sl });
+    const lapor = P.laporanOtomatis(dek.slides.map((x, n) => ({ ...x, id: `s${n}` })));
+    ok(dek.opsi.konsep === konsep, `${tk}: konsep terbawa ke editor`);
+    ok(lapor.length === 0, `${tk}: lolos pemeriksa otomatis editor slide: ${lapor.slice(0, 2).join(' / ')}`);
+    const temuan = S.periksaKaya(sl.split('\n'));
+    ok(temuan.length === 0, `${tk}: slide bersih dari temuan (${temuan.slice(0, 2).join(' / ')})`);
+    const draf = S.drafDariTeksKaya(sl).draf;
+    ok(draf.length >= (kelas ? 20 : 24) && draf.length <= 30 && dek.slides.length === draf.length, `${tk}: ${draf.length} slide, tidak ada yang terpecah`);
+    const soalDraf = draf.filter(d => d.kind === 'soal'), barisSoal = soalDraf.flatMap(d => d.isi.split('\n')).map(l => SL.parseSoalBaris(l)), tipe = new Set(barisSoal.map(q => q.tipe));
+    ok((kelas ? ['pg', 'bs', 'jodoh'] : ['pg', 'bs', 'jodoh', 'isian', 'uraian']).every(x => tipe.has(x)), `${tk}: jenis latihan (${[...tipe].join(',')})`);
+    ok(barisSoal.filter(q => q.tipe === 'pg').every(q => q.opsi.length >= 2 && new Set(q.opsi).size === q.opsi.length && q.opsi.every(o => !/^[A-E]\. /.test(o)) && q.kunci >= 0 && q.kunci < q.opsi.length) && barisSoal.filter(q => q.tipe === 'jodoh').every(q => q.pasangan.length >= 2), `${tk}: soal berkunci sah`);
+    ok((sl.match(/^\[Ilustrasi\]/gm) || []).length >= 8 && /^\[Kosakata\]/m.test(sl), `${tk}: ilustrasi dan istilah bersuara`);
+    if (/^Bahasa (Indonesia|Inggris|Arab)/.test(k.mapel)) ok(/^\[(Dengar|Dialog)\]/m.test(sl) && barisSoal.some(q => q.audio && q.bahasa), `${tk}: mapel bahasa memuat listening dan soal dengar`);
+    const judul = draf.map(d => d.judul), ada = r => judul.findIndex(j => r.test(j));
+    const urut = (kelas
+      ? [/^Tujuan Pembelajaran/, /^Apersepsi/, /^Tebak Dulu/, /^MOTS · (Contoh|Example): /, /^MOTS · (Ayo Cocokkan|Match It)/, /^MOTS · (Kerjakan Bersama|Work It Out)/, /^MOTS · (Langkah Terakhir|The Last)/, /^MOTS · (Cek Pemahaman|Quick Check)/, /^MOTS · Hindari/, /^MOTS · (Latihan: Kuis|Practice: Quick)/, /^HOTS · (Studi Kasus|Case)/, /^HOTS · (Adu Pendapat|Weigh)/, /^HOTS · (Buktikan|Prove)/, /^HOTS · (Uji Nalar|Think)/, /^HOTS · (Tantangan|Create)/, /^(Refleksi|Reflection)/]
+      : [/^Tujuan Pembelajaran/, /^Apersepsi/, /^MOTS · (Gambaran|Overview)/, /^MOTS · (Contoh|Example): /, /^MOTS · (Contoh Terbimbing|Guided)/, /^MOTS · (Ayo Cocokkan|Match It)/, /^MOTS · Hindari/, /^MOTS · (Latihan|Practice) 1/, /^MOTS · (Latihan|Practice) 2/, /^HOTS · (Studi Kasus|Case)/, /^HOTS · (Cara Menganalisis|How to)/, /^HOTS · (Menilai Dua|Weigh)/, /^HOTS · (Latihan|Practice) 3/, /^HOTS · (Latihan|Practice) 4/, /^HOTS · (Tantangan|Create)/, /^(Pembahasan|Discussion)/, /^(Periksa Dugaan|Check Your First)/, /^(Rangkuman|Summary)/]).map(ada);
+    ok(urut.every((v, i) => v > 0 && (i === 0 || v > urut[i - 1])), `${tk}: urutan memahami, mengaplikasi, merefleksi (${urut.join(',')})`);
+    const iH = judul.findIndex(j => j.startsWith('HOTS · '));
+    ok(judul.every((j, i) => !(j.startsWith('MOTS · ') && i > iH)) && judul.filter(j => j.startsWith('MOTS · ')).length >= 10 && judul.filter(j => j.startsWith('HOTS · ')).length >= 5, `${tk}: minimal 10 slide MOTS lalu 5 slide HOTS`);
+    const live = /^\[(Jajak|Terbuka|Curah)\]/gm, hidup = (sl.match(live) || []).length;
+    ok(kelas ? hidup >= 12 && hidup <= 16 : hidup === 0, `${tk}: ${hidup} interaksi langsung`);
+    if (kelas) {
+      const isi = draf.map(d => d.kind === 'soal' || /^\[(Jajak|Terbuka|Curah)\]/m.test(d.isi));
+      ok(isi.every((x, i) => x || isi[i + 1] || isi[i + 2]) && draf.every(d => (d.isi.match(live) || []).length <= (/^Ref/.test(d.judul) ? 2 : 1)), `${tk}: tidak lebih dari dua slide berturut-turut tanpa jawaban murid, satu interaksi per slide`);
+      ok(draf.filter(d => !d.kind).every(d => (d.isi.match(/^\[Bacaan\].*$/gm) || []).every(x => x.length <= 460)), `${tk}: teks singkat untuk kelas`);
+      ok(sl.includes(kaya.miskonsepsi[0].keliru.replace(/[.?!]*$/, '')), `${tk}: dugaan awal memakai kekeliruan umum topik ini`);
+    } else {
+      ok(!/jawaban kelasmu|teman sebangku selama|hasil kelas tampil|semua ide terkumpul|Tebak Dulu/i.test(sl), `${tk}: tidak ada instruksi yang menunggu kelas`);
+      ok(kaya.kaya.every(x => sl.includes((/Inggris/.test(k.mapel) ? T.logatBaris(x.jelas, 'us') : x.jelas).replace(/\s*\|\s*/g, ' / '))), `${tk}: penjelasan konsep lengkap`);
+      ok((sl.match(/\| Suara: ya/g) || []).length >= 5, `${tk}: bacaan utama bisa didengarkan`);
+    }
+    ok([...kaya.kaya.map(x => x.contoh), kaya.kasus.situasi, kaya.tugas.q].every(x => sl.includes((/Inggris/.test(k.mapel) ? T.logatBaris(x, 'us') : x).replace(/\s*\|\s*/g, ' / '))), `${tk}: contoh nyata, kasus, dan tugas khusus topik`);
+    ok(sl.split('[Slide] ').slice(1).every(x => x.length >= 100), `${tk}: tidak ada slide yang hampir kosong`);
+    ok(sl.length < 40000 && !/…|Konsep 1:|Guru: tuliskan|Mindful, Meaningful|undefined|^Guru:/m.test(sl), `${tk}: tanpa isian kosong atau bagian generik`);
+    for (const m of sl.matchAll(/^\[Jajak\].*\| Kunci: ([A-E])$/gm)) kunciJajak[m[1]] = (kunciJajak[m[1]] || 0) + 1;
+  }
+  const kartu = semua.filter(x => x.app === 'learning-media-studio' && x.key.startsWith(`learning-media-studio-${k.id}`) && /^(-gb)?(-biasa)?$/.test(x.key.slice(`learning-media-studio-${k.id}`.length)));
+  ok(kartu.filter(x => x.konsep === 'kelas').length === kartu.filter(x => x.konsep === 'biasa').length && kartu.every(x => x.muat().konsep === x.konsep && (x.konsep === 'biasa') === x.key.endsWith('-biasa')) && new Set(kartu.map(x => x.desc)).size === kartu.length, `${tag}: kartu Interaksi Kelas dan Slide biasa terpisah`);
 
   const ws = T.lkpdSpek(k);
   ok(ws.blocks.every(b => TIPE[b.type]), `${tag}: semua blok LKPD dikenal Worksheet Studio`);

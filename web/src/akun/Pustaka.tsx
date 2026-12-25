@@ -4,6 +4,7 @@ import { Skeleton } from './Skel';
 import { FloatingSheet } from '../perangkat-ajar/workflow/FloatingSheet';
 import { metaJenis, JENIS, normal, urutJenis } from './templateWarna';
 import type { Tpl } from './templateTurunan';
+import { NAMA_KONSEP, type KonsepSlide } from '../perangkat-ajar/materi/utils/konsepSlide';
 import { isApp } from '../lib/appMode';
 
 type Item = {
@@ -23,6 +24,7 @@ const STATUS: Record<string, [string, string]> = {
   rejected: ['Ditolak', 'bg-red-50 text-red-900 border-red-200'], withdrawn: ['Ditarik', 'bg-neutral-100 text-neutral-800 border-neutral-300'], removed: ['Diturunkan admin', 'bg-red-50 text-red-900 border-red-200'],
 };
 const REASONS: [string, string][] = [['hak_cipta', 'Melanggar hak cipta'], ['tidak_pantas', 'Isi tidak pantas'], ['salah_isi', 'Isi atau kunci keliru'], ['data_pribadi', 'Memuat data pribadi'], ['spam', 'Spam atau promosi'], ['lain', 'Alasan lain']];
+const SLIDE = 'learning-media-studio';
 const IMPOR = 'edu.pustaka.impor';
 type View = 'template' | 'jelajah' | 'favorit' | 'saya' | 'profil';
 const TPL_IMPOR = 'edu.template.impor';
@@ -152,7 +154,7 @@ function Jelajah({ me, show, fav }: { me: Me; show: (id: string) => void; fav: S
 
 export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; jelajah: () => void }) {
   const [semua, setSemua] = useState<Tpl[] | null>(null), [err, setErr] = useState('');
-  const [jenis, setJenis] = useState(''), [jenj, setJenj] = useState(''), [kelas, setKelas] = useState(''), [mapel, setMapel] = useState(''), [cari, setCari] = useState(''), [tampil, setTampil] = useState(24);
+  const [jenis, setJenis] = useState(''), [konsep, setKonsep] = useState(''), [jenj, setJenj] = useState(''), [kelas, setKelas] = useState(''), [mapel, setMapel] = useState(''), [cari, setCari] = useState(''), [tampil, setTampil] = useState(24);
   useEffect(() => {
     Promise.all([import('../game-studio/templates'), import('./templateTurunan')]).then(([g, d]) => {
       const lkpd: Tpl[] = LKPD_AWAL.map(([n, title, level, desc]) => ({ key: `ws-awal-${n}`, app: 'worksheet-studio', title, desc, level, jenj: level, muat: () => ({ n }), cari: normal(`${title} ${desc} ${level} lkpd lembar kerja worksheet`) }));
@@ -164,15 +166,15 @@ export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; j
       setSemua([...d.templateTurunan().filter(t => !(app && t.app === 'game-studio')), ...lkpd, ...(app ? [] : game)]);
     }).catch(() => setSemua([]));
   }, []);
-  useEffect(() => { setTampil(24); }, [jenis, jenj, kelas, mapel, cari]);
+  useEffect(() => { setTampil(24); }, [jenis, konsep, jenj, kelas, mapel, cari]);
   const pakai = (t: Tpl) => {
     try { localStorage.setItem(TPL_IMPOR, JSON.stringify({ app: t.app, ...t.muat(), at: Date.now() })); } catch { setErr('Penyimpanan peramban penuh atau diblokir.'); return; }
     open(t.app);
   };
-  const reset = () => { setJenis(''); setJenj(''); setKelas(''); setMapel(''); setCari(''); };
+  const reset = () => { setJenis(''); setKonsep(''); setJenj(''); setKelas(''); setMapel(''); setCari(''); };
   const tokens = useMemo(() => normal(cari).split(' ').filter(Boolean), [cari]);
   const cocok = (t: Tpl, abaikan: 'jenis' | 'jenj' | 'kelas' | 'mapel' | '' = '') =>
-    (abaikan === 'jenis' || !jenis || t.app === jenis) && (abaikan === 'jenj' || !jenj || t.jenj === jenj) && (abaikan === 'kelas' || !kelas || t.kelas === kelas)
+    (abaikan === 'jenis' || !jenis || t.app === jenis) && (abaikan === 'jenis' || jenis !== SLIDE || !konsep || t.konsep === konsep) && (abaikan === 'jenj' || !jenj || t.jenj === jenj) && (abaikan === 'kelas' || !kelas || t.kelas === kelas)
     && (abaikan === 'mapel' || !mapel || t.mapel === mapel) && tokens.every(k => (k.length <= 3 ? ` ${t.cari} `.includes(` ${k} `) : ` ${t.cari}`.includes(` ${k}`)));
   const daftar = (semua || []).filter(t => cocok(t));
   const hitung = (a: string) => (semua || []).filter(t => cocok(t, 'jenis') && t.app === a).length;
@@ -199,6 +201,9 @@ export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; j
             <input type="search" value={cari} onChange={e => setCari(e.target.value)} placeholder="Contoh: matematika kelas IV kuis, fase D, otomotif, Problem Based Learning" className={sel} />
             <span className="text-xs text-neutral-600">Boleh beberapa kata sekaligus. Pencarian mencakup topik, mapel, jenjang, kelas, fase, jurusan, model belajar, dimensi, dan jenis template.</span>
           </label>
+          {jenis === SLIDE && <label className="text-sm min-w-0 sm:col-span-2 lg:col-span-4">Jenis slide
+            <select value={konsep} onChange={e => setKonsep(e.target.value)} className={sel}><option value="">Semua jenis</option>{(Object.keys(NAMA_KONSEP) as KonsepSlide[]).map(k => <option key={k} value={k}>{NAMA_KONSEP[k]}</option>)}</select>
+          </label>}
           <label className="text-sm min-w-0">Jenjang
             <select value={jenj} onChange={e => setJenj(e.target.value)} className={sel}><option value="">Semua jenjang</option>{jenjList.map(j => <option key={j} value={j}>{j === 'SD' ? 'SD/MI' : j === 'SMP' ? 'SMP/MTs' : j === 'SMK' ? 'SMK/MAK' : j}</option>)}</select>
           </label>
@@ -218,7 +223,7 @@ export function TemplateTab({ open, jelajah }: { open: (slug: string) => void; j
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {daftar.slice(0, tampil).map(t => { const m = metaJenis(t.app); return (
               <li key={t.key} className="rt-card p-4 flex flex-col gap-2 min-w-0" style={{ ...aksen(t.app), background: `linear-gradient(${m.bg}, #fff 3.5rem)` }}>
-                <div className="flex flex-wrap gap-1.5"><Chip app={t.app}>{m.nama}</Chip><Chip>{t.level}</Chip>{t.jurusan && <Chip>{t.jurusan}</Chip>}</div>
+                <div className="flex flex-wrap gap-1.5"><Chip app={t.app}>{m.nama}</Chip>{t.konsep && <Chip>{NAMA_KONSEP[t.konsep]}</Chip>}<Chip>{t.level}</Chip>{t.jurusan && <Chip>{t.jurusan}</Chip>}</div>
                 {t.mapel && <p className="text-xs text-neutral-700 break-words">{t.mapel}</p>}
                 <h3 className="text-base font-semibold break-words">{t.title}</h3>
                 <p className="text-sm text-neutral-700 break-words line-clamp-3">{t.desc}</p>
