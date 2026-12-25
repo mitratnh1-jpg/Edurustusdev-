@@ -85,21 +85,63 @@ export function jenisTag(nama: string): JenisLive | null {
   return null;
 }
 
+const bacaBarisLive = (l: string): PertanyaanLive | null => {
+  const m = RE_TAG.exec(l), t = m && jenisTag(m[1]);
+  return m && t ? bacaLive(t, m[2]) : null;
+};
+
 export function ambilLive(slides: { isi?: string; kind?: string }[]): PertanyaanLive[] {
   const out: PertanyaanLive[] = [], ada = new Set<string>();
   for (const s of slides) {
     if (s.kind === 'soal') continue;
     for (const l of String(s.isi ?? '').split(/\r?\n/)) {
-      const m = RE_TAG.exec(l);
-      if (!m) continue;
-      const t = jenisTag(m[1]);
-      const q = t && bacaLive(t, m[2]);
+      const q = bacaBarisLive(l);
       if (!q || ada.has(q.id)) continue;
       ada.add(q.id); out.push(q);
       if (out.length >= MAKS_LIVE) return out;
     }
   }
   return out;
+}
+
+const TAG_LIVE: Record<JenisLive, string> = { j: 'Jajak', b: 'Terbuka', c: 'Curah' };
+
+export function susunBarisLive(d: Pick<PertanyaanLive, 't' | 'x' | 'o' | 'm' | 'k' | 'g'>): string {
+  const aman = (v: string, n: number) => { const t = bersih(v.replace(/\|/g, '/'), n); return RE_LAB.test(t) ? t.replace(/\s*:\s*/, ' ') : t; };
+  const bagian = [aman(d.x, 300)];
+  if (d.t === 'j') {
+    const isi = d.o.map((v, i) => ({ v: aman(v, 100), i })).filter((p) => p.v);
+    const kunci = isi.map((p, n) => (d.k.includes(p.i) ? String.fromCharCode(65 + n) : '')).filter(Boolean);
+    bagian.push(...isi.map((p) => p.v));
+    if (d.m) bagian.push('Pilih: banyak');
+    if (kunci.length) bagian.push(`Kunci: ${kunci.join(', ')}`);
+    if (d.g === 'l') bagian.push('Grafik: lingkaran');
+  }
+  return `[${TAG_LIVE[d.t]}] ${bagian.join(' | ')}`;
+}
+
+type SlideLive = { isi: string; kind?: string; rich?: string; gambar?: string; video?: string; media?: unknown[]; content?: unknown[]; visualIntent?: { type: string } };
+
+export function ubahLive<T extends SlideLive>(slides: T[], id: string, baris: string | null): T[] {
+  const out: T[] = [];
+  let kosong: T | null = null;
+  for (const s of slides) {
+    const lama = s.kind === 'soal' ? [] : String(s.isi ?? '').split(/\r?\n/);
+    if (!lama.some((l) => bacaBarisLive(l)?.id === id)) { out.push(s); continue; }
+    const isi = lama.flatMap((l) => (bacaBarisLive(l)?.id === id ? (baris === null ? [] : [baris]) : [l])).join('\n').trim();
+    const baru = { ...s, isi };
+    if (isi || s.rich || s.gambar || s.video || s.media?.length || s.content?.length || (s.visualIntent && s.visualIntent.type !== 'none')) out.push(baru);
+    else kosong ??= baru;
+  }
+  return out.length || !kosong ? out : [kosong];
+}
+
+export function contohLiveBaru(t: JenisLive, ada: string[]): { judul: string; isi: string; id: string } {
+  const dasar = bacaBarisLive(CONTOH_LIVE[t].isi) as PertanyaanLive;
+  for (let n = 1; ; n++) {
+    const x = n === 1 ? dasar.x : `${dasar.x} (${n})`, id = idLive(t, x, dasar.o);
+    if (!ada.includes(id)) return { id, judul: CONTOH_LIVE[t].judul, isi: susunBarisLive({ ...dasar, x }) };
+  }
 }
 
 export function namaKelas(q: { t: PertanyaanKelas['t']; s?: 0 | 1; ni?: 0 | 1; m?: 0 | 1 }): string {

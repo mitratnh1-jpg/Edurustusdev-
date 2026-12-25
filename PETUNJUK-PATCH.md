@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Konsep slide sejak awal, serta edit dan hapus interaksi (PRO)
+
+- Layar awal Learning Media Studio dan panel Buat slide dengan AI menyediakan pilihan Interaksi Kelas atau Slide biasa, lengkap dengan gambar langkah dan tabel perbedaan. Prompt AI mengikuti pilihan itu.
+- Bagikan → Interaksi Kelas: tiap jajak pendapat, jawaban terbuka, dan curah pendapat bisa diedit dan dihapus. Ada juga "Cara murid mengikuti (5 langkah)".
+- Versi Free dan media lama tidak berubah. Tanpa SQL dan tanpa beban server tambahan. Rincian: `docs/INTERAKSI-KELAS.md`.
+- Mengembalikan: batalkan commit ini. Data `opsi.konsep` yang tertinggal diabaikan versi lama.
+
 - **PRO: satu tombol Bagikan.** Di editor slide, tombol Interaksi Kelas dan Bagikan digabung. Guru menekan Bagikan, lalu memilih **Interaksi Kelas** (murid mengikuti guru dengan kode) atau **Slide biasa** (murid membuka tautan sendiri, dengan centang Tanpa interaksi). Quiz Studio dan Worksheet Studio PRO kini memakai nama langkah yang sama, Bagikan, tanpa keterangan berulang dan tanpa baris jenis implementasi yang tidak bisa dipilih. Tautan yang sudah dibagikan tetap berlaku. Versi Free tidak berubah: Basic dan Connected tetap ada. Tanpa migrasi, tanpa beban server tambahan. **Deploy:** web saja. Dokumen: `docs/INTERAKSI-KELAS.md`, `docs/EDU-PRO.md`. Uji: `npm run test:bagikan:e2e`.
 - **Kelas langsung: layar murid wajib penuh.** Begitu murid menekan Gabung di `/ikut`, layarnya menjadi penuh. Bila keluar dari layar penuh, slide ditutup sampai ia kembali; tulisan yang belum dikirim tidak hilang. iPhone tidak menyediakan layar penuh untuk halaman web, jadi di sana murid tetap ikut seperti biasa. Tanpa migrasi, tanpa beban server tambahan. **Deploy:** web saja. Dokumen: `docs/INTERAKSI-KELAS.md`. Uji: `npm run test:ikut:e2e`.
 - **Beranda lebih rapi dan semua aplikasi bisa digeser.** Judul Hero tidak lagi tertutup bilah atas di tablet mendatar, laptop kecil, dan HP. Delapan aplikasi tampil dalam satu baris: usap di HP dan tablet, tombol panah atau tarik dengan mouse di PC. Klik tepat di gambar kartu kini membuka aplikasinya. Tanpa migrasi. **Deploy:** Worker dan web bersamaan. Dokumen: `docs/BERANDA.md`. Uji: `npm run test:beranda:e2e`.

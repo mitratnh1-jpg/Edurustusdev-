@@ -12,7 +12,7 @@ vm.runInThisContext(fs.readFileSync(join(P, 'tools/jalur-prompt.js'), 'utf8'));
 vm.runInThisContext(fs.readFileSync(join(P, 'tools/worksheet-studio/excel.js'), 'utf8'));
 await import(join(P, 'tools/quiz-studio/core.js'));
 const J = globalThis.JALUR_PROMPT, X = globalThis.WSX, QS = globalThis.QS;
-await build({ stdin: { contents: `export * from '${R}/web/src/perangkat-ajar/materi/utils/slideKaya'; export * from '${R}/web/src/perangkat-ajar/materi/utils/soalAI'; export { laporanOtomatis } from '${R}/web/src/perangkat-ajar/materi/utils/qualityInspector'; export { BATAS_INSPEKSI, panjangTampil, rapikanSlide } from '${R}/web/src/perangkat-ajar/materi/utils/aturanSlide'; export { barisSlideVisualPrompt } from '${R}/web/src/perangkat-ajar/materi/utils/slideModel'; export { parseSoalBaris, JENIS_SOAL } from '${R}/web/src/perangkat-ajar/materi/utils/soalLatihan';`, resolveDir: R, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'k.mjs'), logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
+await build({ stdin: { contents: `export * from '${R}/web/src/perangkat-ajar/materi/utils/slideKaya'; export * from '${R}/web/src/perangkat-ajar/materi/utils/konsepSlide'; export * from '${R}/web/src/perangkat-ajar/materi/utils/soalAI'; export { laporanOtomatis } from '${R}/web/src/perangkat-ajar/materi/utils/qualityInspector'; export { BATAS_INSPEKSI, panjangTampil, rapikanSlide } from '${R}/web/src/perangkat-ajar/materi/utils/aturanSlide'; export { barisSlideVisualPrompt } from '${R}/web/src/perangkat-ajar/materi/utils/slideModel'; export { parseSoalBaris, JENIS_SOAL } from '${R}/web/src/perangkat-ajar/materi/utils/soalLatihan';`, resolveDir: R, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'k.mjs'), logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.svg': 'dataurl' } });
 const K = await import(join(dir, 'k.mjs'));
 
 const en = J.baca({ teks: 'Perkenalan diri, murid pemula, 40 menit', mapel: 'Bahasa Inggris', kelas: 'VII' });
@@ -47,6 +47,24 @@ for (const [nama, h, kode] of [['bahasa', en, 'en-GB'], ['umum', lms, 'id-ID']])
   ok(lapor.length === 0 && /contoh/i.test(contoh) === (nama === 'umum') && /Refle/.test(contoh), `contoh prompt slide ${nama} lolos pemeriksa otomatis: ${lapor}`);
   ok(p.includes(`${K.BATAS_INSPEKSI.teksSlide} karakter`) && p.includes(`${K.BATAS_INSPEKSI.judul} karakter`) && p.includes(`${K.BATAS_INSPEKSI.baris} baris`), `prompt slide ${nama} menyebut batas pemeriksa otomatis`);
 }
+
+const susunKonsep = (h0, konsep) => {
+  const h = K.terapkanKonsep(h0, konsep), kode = h.bahasa ? h.bahasa.kode : 'id-ID';
+  return K.buatPromptKaya({ permintaan: 'x', jenis: K.jenisUntukKonsep(h.interaktif, konsep), arah: K.arahKonsep(J.arah(h, 'slide'), konsep), bahasa: kode, konsep: K.petunjukKonsep(konsep, h.interaktif) || undefined, contoh: konsep === 'biasa' && !h.interaktif ? (kode === 'id-ID' ? K.CONTOH_BIASA_UMUM : K.CONTOH_BIASA_BAHASA) : undefined });
+};
+for (const [nama, h] of [['bahasa', en], ['umum', lms]]) {
+  const tanpa = susunKonsep(h), kelas = susunKonsep(h, 'kelas'), biasa = susunKonsep(h, 'biasa');
+  ok(!/KONSEP SLIDE/.test(tanpa) && /2 sampai 4 baris \[Jajak\]/.test(tanpa), `konsep ${nama}: belum dipilih = prompt lama`);
+  ok(/KONSEP SLIDE: INTERAKSI KELAS/.test(kelas) && /4 sampai 6 baris \[Jajak\]/.test(kelas) && !/2 sampai 4 baris \[Jajak\]/.test(kelas), `konsep ${nama}: Interaksi Kelas meminta lebih banyak pertanyaan`);
+  const larang = /jangan menulis \[Jajak\], \[Terbuka\], atau \[Curah\]/;
+  ok(/KONSEP SLIDE: SLIDE BIASA/.test(biasa) && larang.test(biasa) && !/\[(Jajak|Terbuka|Curah)\]/.test(biasa.replace(larang, '')), `konsep ${nama}: Slide biasa tidak meminta elemen interaktif di mana pun`);
+  const c = /```markdown\n(\[Slide\][\s\S]*?)\n```/.exec(biasa)[1], d = K.drafDariTeksKaya(c), lapor = K.laporanOtomatis(d.draf.map((x, i) => ({ id: `s${i}`, bagian: 'materi', ...x })));
+  ok(d.temuan.length === 0 && lapor.length === 0 && d.draf.length >= 5, `konsep ${nama}: contoh Slide biasa lolos pemeriksa ${JSON.stringify([d.temuan, lapor])}`);
+  ok([tanpa, kelas, biasa].every((p) => !/undefined|null|NaN/.test(p)), `konsep ${nama}: prompt tanpa sisa templat`);
+}
+ok(/\[Jajak\]/.test(susunKonsep(J.baca({ teks: 'Siklus air, pakai polling' }), 'biasa')) && !/jangan menulis \[Jajak\]/.test(susunKonsep(J.baca({ teks: 'Siklus air, pakai polling' }), 'biasa')), 'Slide biasa: permintaan polling dari guru tetap menang');
+ok(!/Pola wajib/.test(susunKonsep(no, 'kelas')), 'Interaksi Kelas: larangan polling dari guru tetap menang');
+ok(K.catatanKonsep('kelas', {}).length === 1 && K.catatanKonsep('kelas', { jajak: 1 }).length === 0 && K.catatanKonsep('biasa', { curah: 2 }).length === 1 && K.catatanKonsep(undefined, {}).length === 0, 'hasil AI yang tidak sesuai konsep diberi catatan');
 {
   const j = K.barisSlideVisualPrompt().join('\n');
   ok(['keyMessage', 'altText', 'purpose', 'accuracyNotes', 'worked-example', 'reflection', `${K.BATAS_INSPEKSI.teksSlide} karakter`, `${K.BATAS_INSPEKSI.labelPanjang} karakter`].every((x) => j.includes(x)), 'prompt JSON menyebut aturan pemeriksa otomatis');

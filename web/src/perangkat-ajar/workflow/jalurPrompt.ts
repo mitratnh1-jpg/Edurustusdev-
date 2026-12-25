@@ -1,4 +1,4 @@
-export interface HasilJalur { dengar: boolean; asing: boolean; interaktif: boolean; nSoal: number; bahasa: { nama: string; kode: string; asing: boolean } | null }
+export interface HasilJalur { dengar: boolean; asing: boolean; interaktif: boolean; minta?: Record<string, number>; nSoal: number; bahasa: { nama: string; kode: string; asing: boolean } | null }
 export interface JalurPrompt {
   baca: (o: { teks: string; unit?: string; mapel?: string; kelas?: string; jenjang?: string; topik?: string; tujuan?: string }) => HasilJalur;
   ringkas: (h: HasilJalur, alat: 'slide' | 'kuis' | 'lkpd') => string[];

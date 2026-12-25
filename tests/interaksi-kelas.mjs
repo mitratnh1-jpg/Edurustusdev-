@@ -10,7 +10,7 @@ const ok = (c, n) => { if (c) { pass++; console.log('PASS', n); } else { fail++;
 const dir = mkdtempSync(join(tmpdir(), 'ik-'));
 const entry = join(dir, 'in.ts'), R = process.cwd();
 writeFileSync(entry, `
-export { bacaLive, htmlLive, ambilLive, idLive, CONTOH_LIVE } from '${R}/web/src/perangkat-ajar/materi/utils/interaksiKelas';
+export { bacaLive, htmlLive, ambilLive, susunBarisLive, ubahLive, contohLiveBaru, idLive, CONTOH_LIVE } from '${R}/web/src/perangkat-ajar/materi/utils/interaksiKelas';
 export { renderKaya, periksaKaya, untukCetak } from '${R}/web/src/perangkat-ajar/materi/utils/slideKaya';
 export { buildMateriHtml } from '${R}/web/src/perangkat-ajar/materi/utils/materiHtml';
 export { KIRIM_KOSONG } from '${R}/web/src/perangkat-ajar/materi/utils/kirimHasil';
@@ -35,6 +35,20 @@ const q = M.ambilLive([{ isi }, { isi: '[Jajak] Soal | a | b', kind: 'soal' }]);
 ok(q.length === 3 && q.map(x => x.t).join('') === 'jbc', 'ambilLive: tiga jenis, duplikat & slide soal dilewati');
 ok(M.renderKaya(isi).split('data-lq=').length - 1 === 4, 'renderKaya menampilkan kartu interaktif di slide');
 ok(M.periksaKaya(['[Jajak] Hanya satu pilihan | Ya']).some(p => /satu pilihan/.test(p)), 'periksa: jajak dengan satu pilihan diberi peringatan');
+{
+  const sama = (t) => { const a = M.ambilLive([{ isi: t }])[0], b = M.ambilLive([{ isi: M.susunBarisLive(a) }])[0]; return JSON.stringify(a) === JSON.stringify(b); };
+  ok(['[Jajak] Setuju? | Ya | Tidak | Kunci: B | Grafik: lingkaran', '[Jajak] Prima | 2 | 4 | 5 | Kunci: A, C', '[Jajak] Paham? | Jenis: paham', '[Terbuka] Mengapa?', '[Curah] Satu kata'].every(sama), 'edit: baris yang disusun ulang terbaca sama persis');
+  const aneh = M.ambilLive([{ isi: M.susunBarisLive({ t: 'j', x: 'Mana | benar?', o: ['a|b', '', 'Kunci: B', 'c'], m: 0, k: [3], g: 'b' }) }])[0];
+  ok(aneh.x === 'Mana / benar?' && aneh.o.length === 3 && aneh.o[1] === 'Kunci B' && aneh.k.join() === '2', 'edit: tanda | dan kata kunci tidak merusak baris: ' + JSON.stringify(aneh));
+  const sl = [{ id: 'a', isi: 'Isi biasa\n[Curah] Satu kata' }, { id: 'b', isi: '[Terbuka] Mengapa?' }, { id: 'c', isi: '[Curah] Satu kata' }, { id: 'd', isi: '[Terbuka] Foto', gambar: 'https://x/y.png' }, { id: 'e', kind: 'soal', isi: '[Curah] Satu kata' }];
+  const cr = M.ambilLive(sl), idC = cr.find((v) => v.t === 'c').id;
+  const h1 = M.ubahLive(sl, idC, null);
+  ok(h1.map((v) => v.id).join('') === 'abde' && h1[0].isi === 'Isi biasa' && h1[3].isi === '[Curah] Satu kata' && !M.ambilLive(h1).some((v) => v.t === 'c'), 'hapus: baris hilang, slide lain dan soal utuh, slide kosong ikut terhapus');
+  ok(M.ubahLive(sl, cr.find((v) => v.x === 'Foto').id, null).some((v) => v.id === 'd' && v.isi === ''), 'hapus: slide bergambar tidak ikut terhapus');
+  ok(M.ubahLive([sl[1]], cr.find((v) => v.x === 'Mengapa?').id, null).length === 1, 'hapus: slide terakhir tidak menghilang');
+  ok(M.ambilLive(M.ubahLive(sl, idC, '[Curah] Dua kata')).filter((v) => v.x === 'Dua kata').length === 1 && sl[0].isi.includes('Satu kata'), 'edit: isi berganti tanpa mengubah data asal');
+  const c1 = M.contohLiveBaru('j', []), c2 = M.contohLiveBaru('j', [c1.id]); ok(c1.id !== c2.id && M.ambilLive([c1, c2]).length === 2 && M.ambilLive([c1])[0].id === c1.id, 'tambah dua kali menghasilkan dua pertanyaan yang tampil');
+}
 ok(M.bersihQ(q) && M.bersihQ(q).length === 3, 'server menerima pertanyaan dari editor');
 ok(M.bersihQ([{ id: 'q1', t: 'j', x: 'x', o: ['a'] }]) === null, 'server menolak jajak dengan satu pilihan');
 ok(M.bersihQ([{ id: 'Q!', t: 'b', x: 'x' }]) === null && M.bersihQ([{ id: 'q1', t: 'z', x: 'x' }]) === null, 'server menolak id/jenis asing');

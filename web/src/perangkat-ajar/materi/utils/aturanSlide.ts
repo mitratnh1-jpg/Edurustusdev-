@@ -31,7 +31,7 @@ export const adaVisualSlide = (s: Dasar): boolean =>
   !!s.gambar || !!s.video || (!!s.visualIntent && s.visualIntent.type !== 'none') || /^\s*\[ilustrasi\]|\|\s*ikon\s*:/im.test(String(s.isi || ''));
 
 export const adaLatihanSlide = (s: Dasar): boolean =>
-  s.kind === 'soal' || s.bagian === 'soal' || /^\s*\[(?:soal|jajak|terbuka)\]/im.test(String(s.isi || ''));
+  s.kind === 'soal' || s.bagian === 'soal' || (/^\s*(?:latihan|practice)\b/i.test(String(s.judul || '')) && !!String(s.isi || '').trim()) || /^\s*\[(?:soal|jajak|terbuka)\]/im.test(String(s.isi || ''));
 
 export function peranDariJudul(judul: string): SlideRole | null {
   const j = String(judul || '').toLowerCase();

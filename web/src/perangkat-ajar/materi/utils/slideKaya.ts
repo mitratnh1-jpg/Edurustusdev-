@@ -635,6 +635,8 @@ export interface OpsiPromptKaya {
   jenis: JenisKaya[];
   arah?: string;
   bahasa?: string;
+  konsep?: string;
+  contoh?: string;
 }
 
 /** Prompt siap tempel ke AI mana pun. AI menjawab dengan format teks di atas, yang kemudian dibaca parser di aplikasi. */
@@ -661,6 +663,8 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     '',
     o.arah ?? '',
     '',
+    o.konsep ?? '',
+    '',
     'FORMAT (satu baris = satu elemen; setiap slide diawali baris [Slide]):',
     '[Slide] Judul slide singkat | Bahasa: id-ID',
     ...baris,
@@ -681,11 +685,11 @@ export function buatPromptKaya(o: OpsiPromptKaya): string {
     '- Selesaikan sampai baris terakhir. Bila terlalu panjang, pendekkan kalimat, bukan mengurangi jumlah atau berhenti di tengah.',
     '- Baris pertama di dalam blok kode harus [Slide]. Jangan memakai tabel, HTML, atau emoji di luar elemen [Ilustrasi].',
     '',
-    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; setiap [Slide] punya kode Bahasa; nama ikon [Ilustrasi] dari daftar; judul, panjang teks, dan jumlah baris tidak melewati batas; ada slide contoh, latihan, dan refleksi; semua tahap pada ARAH PEMBELAJARAN sudah ada.',
+    'PERIKSA SEBELUM MEMBALAS (jangan tulis hasil pemeriksaan): hanya satu blok kode tanpa teks di luarnya; setiap slide diawali [Slide]; setiap elemen satu baris; setiap [Slide] punya kode Bahasa; nama ikon [Ilustrasi] dari daftar; judul, panjang teks, dan jumlah baris tidak melewati batas; ada slide contoh, latihan, dan refleksi; semua tahap pada ARAH PEMBELAJARAN sudah ada.' + (o.konsep ? ' Gaya semua slide mengikuti KONSEP SLIDE.' : ''),
     '',
     'CONTOH KELUARAN (salin strukturnya, ganti isinya):',
     '```markdown',
-    o.bahasa && !o.bahasa.startsWith('id') ? CONTOH_PROMPT_BAHASA : CONTOH_PROMPT_UMUM,
+    o.contoh ?? (o.bahasa && !o.bahasa.startsWith('id') ? CONTOH_PROMPT_BAHASA : CONTOH_PROMPT_UMUM),
     '```',
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
 }
