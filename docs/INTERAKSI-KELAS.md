@@ -49,6 +49,17 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
 
 4. **Riwayat sesi langsung**: daftar 30 sesi terakhir. Tiap sesi bisa dibuka ringkasannya, diekspor sebagai CSV (UTF-8, aman dari injeksi rumus spreadsheet), atau dihapus. Riwayat terhapus otomatis setelah 365 hari.
 
+## Layar penuh di perangkat murid
+
+- Begitu murid menekan **Gabung**, halaman `/ikut` masuk ke layar penuh. Tetap berlaku pada mode hanya lihat.
+- Bila murid keluar dari layar penuh, penahan "Layar penuh wajib" menutup slide sampai ia menekan **Lanjutkan di layar penuh** atau **Keluar dari kelas**. Sambungan dan tulisan yang belum dikirim tetap ada.
+- Browser hanya mengizinkan layar penuh setelah ketukan. Karena itu halaman yang dimuat ulang bisa menampilkan penahan dulu.
+- Layar penuh dilepas saat sesi selesai, murid keluar, atau murid kembali ke formulir kode.
+- Browser yang tidak menyediakan layar penuh untuk halaman web (umumnya iPhone) tidak ditahan, supaya murid tetap bisa ikut. Hal yang sama berlaku bila browser tetap menolak setelah tombol ditekan.
+- Web tidak bisa mencegah murid keluar dari layar penuh atau berpindah aplikasi; yang bisa dilakukan hanya menahan slidenya.
+- Kode game (diawali N) berpindah ke halaman game dan tidak memakai penahan ini.
+- Tidak ada pesan tambahan ke server.
+
 ## Nama murid dan nilai ke Hadir
 
 - Sebelum memulai sesi langsung, guru bisa mencentang kelas Hadir. Murid lalu memilih kelas dan nama di `/ikut`. Tanpa kelas, nama tetap boleh kosong seperti dulu.
@@ -92,6 +103,7 @@ Free tanpa akun tetap bisa memakai **Cara standar**. Sesi langsung butuh akun gu
   - Sambung ulang setelah soket ditutup; ringkasan ke D1; kode mati setelah selesai.
   - Alur peramban: layar guru dan 3 ponsel murid (320/390/360 px).
 
+- `npm run test:ikut:e2e`: layar penuh di `/ikut` pada lima ukuran layar, penahan, muat ulang, sesi selesai, kelas penuh, serta browser yang menolak atau tidak mendukung.
 - `npm run test:kendali`: panel kontrol guru, layar kelas, dan 3 ponsel murid di workerd lokal. Slide berpindah bersama, jawaban latihan masuk ke panel, kunci tidak bocor ke ponsel, jeda, hanya melihat, dan ringkasan per murid.
 
 ## Laporan efisiensi pada harga saat ini
