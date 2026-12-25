@@ -41,6 +41,7 @@ async function jsonAtauGalat<T>(r: Response): Promise<T> {
 function bacaSesi(): Sesi | null {
   try { const s = JSON.parse(sessionStorage.getItem(KUNCI_SESI) || 'null') as Sesi | null; return s && s.exp > Date.now() ? s : null; } catch { return null; }
 }
+export const adaSesiKelas = (): boolean => !!bacaSesi();
 function simpanSesi(s: Sesi | null) { try { if (s) sessionStorage.setItem(KUNCI_SESI, JSON.stringify(s)); else sessionStorage.removeItem(KUNCI_SESI); } catch { } }
 
 let qrJanji: Promise<void> | null = null;
@@ -103,7 +104,7 @@ const Layar: React.FC<{ html: string; onPesan: (d: { n?: number; selesai?: numbe
 
 const TUNDA = 'Sesi selesai. Ringkasannya sedang disimpan dan muncul di Riwayat dalam beberapa menit.';
 
-export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htmlGuru: string; onTambah: (s: Slide) => void; lihatSaja: boolean; onLihatSaja: (v: boolean) => void }> = ({ slides, judul, htmlGuru, onTambah, lihatSaja, onLihatSaja }) => {
+export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htmlGuru: string; onTambah: (s: Slide) => void }> = ({ slides, judul, htmlGuru, onTambah }) => {
   const qs = useMemo(() => ambilLive(slides), [slides]);
   const semua = useMemo(() => ambilKelas(slides, bacaDeck(htmlGuru).refleksi), [slides, htmlGuru]);
   const latihan = semua.filter((q) => q.s).length;
@@ -112,7 +113,6 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
   const [info, setInfo] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [anon, setAnon] = useState(false);
-  const [cara, setCara] = useState<'langsung' | 'standar'>(() => 'langsung');
   const [kelas, setKelas] = useState<string[]>([]);
   const [mulaiLihat, setMulaiLihat] = useState(false);
   const [layar, setLayar] = useState(false);
@@ -208,7 +208,7 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
     <section style={KARTU_BIRU} className="rt-card p-3 space-y-3" aria-label="Interaksi Kelas">
       <div>
         <h3 className="font-semibold text-sm text-neutral-900">Interaksi Kelas</h3>
-        <p className="text-[11px] text-neutral-700 leading-relaxed">Belajar bukan hanya mendengarkan. Pilih caranya: langsung di kelas (guru mengendalikan slide di semua ponsel murid dan melihat jawaban tiap murid seketika) atau cara standar (murid membuka dan menjawab slide yang dibagikan sendiri).</p>
+        <p className="text-[11px] text-neutral-700 leading-relaxed">Belajar bukan hanya mendengarkan. Guru mengendalikan slide di semua perangkat murid dan melihat jawaban tiap murid seketika. Latihan, Ayo Cocokkan, dan jajak dijawab langsung; jawabannya masuk ke panel kontrol.</p>
       </div>
       {info && <p role="status" className="text-xs font-semibold text-neutral-900 bg-white border-2 border-stone-900 rounded-lg p-2">{info}</p>}
 
@@ -239,23 +239,7 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
       </div>
 
       <div className="space-y-2">
-        <h4 className="text-xs font-bold text-neutral-900">2. Pilih cara</h4>
-        <div role="radiogroup" aria-label="Cara memakai slide interaktif" className="grid gap-2 sm:grid-cols-2">
-          {([['langsung', 'Langsung di kelas', 'Slide tampil di ponsel murid dan berpindah mengikuti guru. Latihan, Ayo Cocokkan, dan jajak dijawab langsung; jawabannya masuk ke panel kontrol guru. Memakai jatah sesi bulanan.'], ['standar', 'Cara standar', 'Tanpa kendali guru dan tanpa jatah. Bagikan slide seperti biasa; murid menjawab di slide masing-masing dan jawabannya ikut terkirim bersama hasil latihan.']] as const).map(([k, n, d]) => (
-            <button key={k} type="button" role="radio" aria-checked={cara === k} onClick={() => setCara(k)} className={`text-left rounded-xl border-2 p-2.5 ${cara === k ? 'border-[#0369a1] bg-[#e0f2fe]' : 'border-stone-300 bg-white'}`}>
-              <span className="block text-sm font-bold text-neutral-900">{n}</span>
-              <span className="block text-[11px] text-neutral-700 leading-relaxed">{d}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {cara === 'standar' && <div className="space-y-2 bg-white border-2 border-stone-900 rounded-xl p-3">
-        <label className="flex items-start gap-2 text-xs text-neutral-800"><input type="checkbox" className="mt-0.5" checked={lihatSaja} onChange={(e) => onLihatSaja(e.target.checked)} /> Murid hanya melihat: slide interaktif tampil sebagai bahan diskusi, tanpa kolom jawaban.</label>
-        <p className="text-[11px] text-neutral-700 leading-relaxed">{lihatSaja ? 'Murid melihat pertanyaan dan pilihannya saja. Cocok untuk ditampilkan di layar kelas lalu didiskusikan bersama.' : 'Murid memilih jawaban atau menulis pendapat langsung di slide. Bila slide punya kunci, murid bisa menekan Lihat kunci. Jawaban ikut terkirim saat murid menekan Kirim nilai.'} Bagikan dari tab Bagikan atau Ekspor.</p>
-      </div>}
-
-      {cara === 'langsung' && <div className="space-y-2">
+        <h4 className="text-xs font-bold text-neutral-900">2. Mulai sesi</h4>
         {daftar && <p className="text-[11px] text-neutral-700">Jatah bulan ini: {daftar.bulan} dari {daftar.batas} sesi. Maksimal {daftar.murid} murid per sesi, sesi berakhir otomatis setelah 90 menit.</p>}
         {daftar && !daftar.boleh && <p className="text-xs font-semibold text-red-800">Hak akses Anda belum mencakup Learning Media Studio atau Lesson Planner PRO.</p>}
         {sesi ? (
@@ -285,10 +269,10 @@ export const InteraksiKelasPanel: React.FC<{ slides: Slide[]; judul: string; htm
             <button type="button" className="rt-btn rt-btn-primary" disabled={sibuk || (daftar ? !daftar.boleh || daftar.bulan >= daftar.batas : false)} onClick={mulai}><Play className="w-4 h-4" aria-hidden />{sibuk ? 'Menyiapkan…' : 'Mulai sesi dan buka panel kontrol'}</button>
           </div>
         )}
-      </div>}
+      </div>
 
       <details className="space-y-2">
-        <summary className="cursor-pointer text-xs font-bold text-neutral-900">3. Riwayat sesi langsung{daftar ? ` (${daftar.items.length})` : ''}</summary>
+        <summary className="cursor-pointer text-xs font-bold text-neutral-900">3. Riwayat sesi{daftar ? ` (${daftar.items.length})` : ''}</summary>
         {!daftar ? <div className="h-16 rounded-lg bg-stone-200 animate-pulse" aria-label="Memuat riwayat" /> : daftar.items.length === 0 ? <p className="text-xs text-neutral-700">Belum ada sesi.</p> : (
           <ul className="space-y-1.5 mt-2">{daftar.items.map((x) => (
             <li key={x.id} className="bg-white border border-stone-300 rounded-lg p-2 flex flex-wrap items-center gap-2">

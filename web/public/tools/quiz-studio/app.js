@@ -288,18 +288,12 @@
     var c = qz.quiz.collect, status = h('p', { 'aria-live': 'polite', class: 'muted' }), token = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Token admin dari sheet Readme' }), tk = K.load('edu.quizstudio.admintoken', ''); token.value = tk; token.addEventListener('input', function () { K.save('edu.quizstudio.admintoken', token.value.trim()); });
     var url = inp(c, 'endpoint', { max: 300, ph: 'https://script.google.com/macros/s/.../exec' });
     function post(body) { return fetch(c.endpoint, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
-    var PRO = !!window.EDU_RUANG;
-    if (PRO) url.placeholder = 'https://edu.rutusdev.com/api/edu/q/...';
-    function endpointOk() { var v = c.endpoint.trim(); return PRO ? /^https:\/\/edu\.rutusdev\.com\/api\/edu\/q\/[a-z0-9]{24}$/.test(v) : /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$|^https:\/\/edu\.rutusdev\.com\/api\/edu\/q\/[a-z0-9]{24}$/.test(v); }
-    function guard() { if (!endpointOk()) { status.textContent = PRO ? 'Alamat belum valid. Tempel alamat pengumpul cloud dari Akun → Ruang pengumpulan.' : 'URL belum valid. Pakai URL Web App Apps Script (berakhiran /exec) atau alamat pengumpul cloud dari halaman Akun.'; return false; } return true; }
+    function endpointOk() { var v = c.endpoint.trim(); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$|^https:\/\/edu\.rutusdev\.com\/api\/edu\/q\/[a-z0-9]{24}$/.test(v); }
+    function guard() { if (!endpointOk()) { status.textContent = 'URL belum valid. Pakai URL Web App Apps Script (berakhiran /exec) atau alamat pengumpul cloud dari halaman Akun.'; return false; } return true; }
     var steps = h('ol', { class: 'qs-steps' }, [
       'Buka Spreadsheet milik Anda (atau buat baru). Jangan bagikan kepada murid.', 'Pilih Ekstensi > Apps Script, hapus isi bawaan, lalu tempel kode resmi (tombol di bawah).', 'Jalankan fungsi setup() sekali dan beri otorisasi. Token admin muncul di sheet Readme.',
       'Terapkan > Deployment baru > jenis "Aplikasi web". Jalankan sebagai: Saya. Yang memiliki akses: Siapa saja. (Murid tidak perlu login; keamanan dijaga token pengerjaan.)', 'Salin URL aplikasi web (berakhiran /exec) ke kolom di bawah, tempel token admin, lalu Uji koneksi.', 'Tekan "Daftarkan kuis ke Spreadsheet" (mengirim kunci jawaban ke Sheet Anda), lalu unduh kuis HTML.'].map(function (t) { return h('li', {}, t); }));
     var cloud = h('p', { class: 'privacy' }, h('b', {}, 'Ingin tanpa Apps Script? '), 'Paket PRO mengumpulkan hasil otomatis: buka kuis di ', h('a', { href: '/akun/', target: '_blank', rel: 'noopener' }, 'ruang kerja PRO'), ', lalu tekan Buat tautan murid. Tidak perlu menyalin alamat atau token.');
-    var ping = K.btn('Uji koneksi', function () { if (!guard()) return; status.textContent = 'Menguji...'; post({ action: 'adminPing', admin_token: token.value.trim() }).then(function (r) { status.textContent = r.ok ? 'Terhubung ke pengumpul cloud.' : 'Gagal: ' + (r.message || r.code); }, function () { status.textContent = 'Tidak dapat terhubung. Periksa alamat pengumpul dan koneksi internet.'; }); });
-    var reg = K.btn('Daftarkan kuis ke cloud', function () { if (!guard() || !ready()) return; var snap = QS.hash(qz), ver = qz.quiz.registered_hash && qz.quiz.registered_hash !== snap ? qz.quiz.version + 1 : qz.quiz.version; status.textContent = 'Mendaftarkan...'; var cfg = QS.configForSheet(qz); cfg.quiz_version = ver; post({ action: 'registerQuiz', admin_token: token.value.trim(), config: cfg }).then(function (r) { if (r.ok) { qz.quiz.version = ver; qz.quiz.registered_hash = snap; persist(); status.textContent = 'Terdaftar (' + r.registered + ' soal, versi ' + ver + '). Sekarang unduh kuis HTML.'; } else status.textContent = 'Gagal: ' + (r.message || r.code); }, function () { status.textContent = 'Tidak dapat terhubung ke server.'; }); }, 'btn-sky');
-    if (PRO) return h('div', { class: 'qs-conn' }, h('p', { class: 'privacy' }, h('b', {}, 'Pro Cloud: '), 'tidak perlu membuat pengumpul atau menyalin alamat. Tekan "Buat tautan murid" di bawah; kuis didaftarkan otomatis dan hasil murid masuk ke ', h('a', { href: '/akun/#pengumpul', target: '_top' }, 'Ruang pengumpulan'), ' serta Rekap di bawah.'), status,
-      h('p', { class: 'privacy' }, 'Pro Cloud: kunci jawaban disimpan di server dan tidak ada di lembar murid; nilai dihitung di server. Murid memerlukan internet saat mulai dan saat mengumpulkan. Rekap bisa diunduh sebagai PDF, Excel, atau CSV di bawah.'));
     return h('div', { class: 'qs-conn' }, cloud, h('p', { class: 'muted' }, 'Atau pakai Google Spreadsheet milik Anda:'), steps,
       h('div', { class: 'acts' }, K.btn('Salin kode Apps Script', function () { fetchText('/tools/quiz-studio/Code.gs').then(function (t) { K.copy(t).then(function (ok) { status.textContent = ok ? 'Kode disalin. Tempel di editor Apps Script.' : 'Gagal menyalin; gunakan Unduh Code.gs.'; }); }, function (e) { status.textContent = e.message; }); }), K.btn('Unduh Code.gs', function () { fetchText('/tools/quiz-studio/Code.gs').then(function (t) { K.download('Code.gs', 'text/plain', t); }); })),
       field('URL Web App (/exec) atau alamat pengumpul cloud PRO', url), field('Token admin (disimpan hanya di peramban ini, tidak pernah masuk berkas murid)', token),
@@ -351,13 +345,14 @@
     });
   }
   function publishPanel() {
-    var c = qz.quiz.collect, wrap = h('div', { class: 'qs-pub' });
-    var modeSel = sel(c, 'mode', [['basic', 'Basic Manual (gratis, tanpa konfigurasi)'], ['connected', 'Connected: Google Spreadsheet milik Anda atau Pro Cloud']], drawAll);
-    wrap.append(h('h2', {}, 'Terbitkan & kumpulkan hasil'), h('div', { id: 'qs-issues' }));
-    if (c.mode === 'connected') wrap.append(connectedPanel());
+    var c = qz.quiz.collect, PRO = !!window.EDU_RUANG, wrap = h('div', { class: 'qs-pub' });
+    wrap.append(h('h2', {}, PRO ? 'Bagikan kuis' : 'Terbitkan & kumpulkan hasil'), h('div', { id: 'qs-issues' }));
+    if (PRO) wrap.append(h('p', { class: 'privacy' }, 'Tekan Buat tautan murid di bawah. Kuis didaftarkan otomatis, nilai dihitung di server, dan kunci jawaban tidak ada di lembar murid. Murid memerlukan internet saat mulai dan saat mengumpulkan. Hasil masuk ke Rekap di bawah dan ', h('a', { href: '/akun/#pengumpul', target: '_top' }, 'Ruang pengumpulan'), '. Exam Guard tidak menjamin perangkat terkunci.'));
+    else if (c.mode === 'connected') wrap.append(connectedPanel());
     else wrap.append(h('div', { class: 'acts' }, field('Tautan grup WhatsApp (opsional)', inp(c, 'group', { max: 200, ph: 'https://chat.whatsapp.com/...' })), field('WhatsApp guru (opsional, mis. 628123456789)', inp(c, 'whatsapp', { max: 20, ph: '628...' })), field('Email guru (opsional)', inp(c, 'email', { type: 'email', max: 120 }))), h('p', { class: 'privacy' }, 'Basic: RUtusDev tidak menerima atau menyimpan jawaban murid. Murid mengirim laporan lewat WhatsApp, email, Bagikan, atau unduh file. Nilai dihitung di peramban murid dan kunci jawaban berada di berkas kuis sehingga dapat diperiksa; cocok untuk latihan dan penilaian formatif, bukan ujian berisiko tinggi.'));
     
-    wrap.append(h('div', { class: 'acts' }, K.btn('Coba kuis (pratinjau)', preview, 'btn-sky'), window.EDU_RUANG ? null : K.btn('Unduh kuis interaktif (HTML)', exportHtml), K.btn('Cetak soal + kunci', printView), K.btn('Simpan JSON', function () { K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(qz, null, 2)); })), h('p', { class: 'privacy' }, 'Sebelum membagikan: tingkat keamanan = ' + (c.mode === 'connected' ? 'lebih baik (penilaian di server, kunci tidak dikirim ke murid)' : 'dasar (penilaian di peramban murid)') + '. Exam Guard tidak menjamin perangkat terkunci.'));
+    wrap.append(h('div', { class: 'acts' }, K.btn('Coba kuis (pratinjau)', preview, 'btn-sky'), PRO ? null : K.btn('Unduh kuis interaktif (HTML)', exportHtml), K.btn('Cetak soal + kunci', printView), K.btn('Simpan JSON', function () { K.download((qz.quiz.title || 'kuis').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json', 'application/json', JSON.stringify(qz, null, 2)); })));
+    if (!PRO) wrap.append(h('p', { class: 'privacy' }, 'Sebelum membagikan: tingkat keamanan = ' + (c.mode === 'connected' ? 'lebih baik (penilaian di server, kunci tidak dikirim ke murid)' : 'dasar (penilaian di peramban murid)') + '. Exam Guard tidak menjamin perangkat terkunci.'));
     return wrap;
   }
 
@@ -387,7 +382,6 @@
   }
   function modeBar() {
     var m = qz.quiz.collect.mode;
-    if (window.EDU_RUANG) return h('div', { class: 'qs-modebar' }, h('span', {}, 'Jenis implementasi: ', h('b', {}, 'Pro Cloud'), ' · Online, hasil masuk ke Akun (atur di bagian Terbitkan di bawah)'));
     return h('div', { class: 'qs-modebar' }, h('span', {}, 'Jenis implementasi: ', h('b', {}, MODE_NAME[m] || 'Basic'), ' · ', m === 'connected' ? 'Online (setup ada di bagian Terbitkan di bawah)' : 'Offline-friendly'), K.btn('Ganti jenis', function () { picking = true; drawAll(); }));
   }
 
@@ -446,9 +440,9 @@
       body = [h('h2', {}, 'Susun soal'), tab === 'bank' ? null : aturSoal(), h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Cara mengisi soal' }, src.map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), onclick: function () { tab = t[0]; if (tab === 'bank') refreshBank(); drawAll(); } }, t[1]); }))].concat(tab === 'import' ? excelTab() : tab === 'markdown' ? mdTab() : tab === 'bank' ? bankTab() : tab === 'template' ? templateTab() : manualTab());
     } else if (step === 'atur') body = [settingsPanel()];
     else body = [publishPanel(), window.EDU_RUANG ? proShare() : A.hostCard(exportHtml, true), window.EDU_RUANG ? proRecap() : null, K.btn('Hapus kuis ini', function () { if (!confirm('Hapus kuis ini dari perangkat? Ekspor JSON dahulu bila perlu.')) return; delQuiz(qz.quiz.id).then(allQuizzes).then(function (l) { bank = l || []; step = 'id'; setQuiz(bank[0] || QS.blankQuiz()); }); }), K.note()];
-    bd.append(modeBar());
+    if (!window.EDU_RUANG) bd.append(modeBar());
     bd.append.apply(bd, flat(body));
-    bd.append(h('nav', { class: 'al-nav', 'aria-label': 'Langkah' }, [['id', 'Identitas'], ['soal', 'Soal'], ['atur', 'Atur'], ['kirim', 'Terbit']].map(function (t) { return h('button', { type: 'button', 'aria-current': step === t[0] ? 'step' : false, onclick: function () { go(t[0]); } }, t[1]); })));
+    bd.append(h('nav', { class: 'al-nav', 'aria-label': 'Langkah' }, [['id', 'Identitas'], ['soal', 'Soal'], ['atur', 'Atur'], ['kirim', window.EDU_RUANG ? 'Bagikan' : 'Terbit']].map(function (t) { return h('button', { type: 'button', 'aria-current': step === t[0] ? 'step' : false, onclick: function () { go(t[0]); } }, t[1]); })));
     drawStatus();
   }
 

@@ -381,7 +381,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                   <strong className="text-neutral-900">Cara membagikan ke murid:</strong>
                   <ol className="list-decimal pl-4 mt-1 space-y-0.5">
                     <li>Buka editor slide, atur isi, dan periksa pratinjau.</li>
-                    <li>Pilih Bagikan, lalu tekan Buat tautan murid. Nilai murid masuk ke Ruang pengumpulan dengan sendirinya.</li>
+                    <li>Tekan <b>Bagikan</b>, lalu pilih <b>Interaksi Kelas</b> (murid mengikuti guru dengan kode) atau <b>Slide biasa</b> (murid membuka tautan sendiri; nilainya masuk ke Ruang pengumpulan).</li>
                   </ol>
                 </>
               ) : (
@@ -440,7 +440,7 @@ export const MateriStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
         }
       >
         <div className="space-y-3">
-          <p className="edu-pro text-xs rounded-lg border border-[#b9d8ec] bg-[#f3f9fd] px-3 py-2"><b>PRO:</b> murid menekan <b>Kirim ke guru</b> di slide terakhir, lalu nilainya masuk ke rekap cloud. Rekap ada di Atur slide → Bagikan, dan di Akun → Ruang pengumpulan. WhatsApp dan email di bawah opsional.</p>
+          <p className="edu-pro text-xs rounded-lg border border-[#b9d8ec] bg-[#f3f9fd] px-3 py-2"><b>PRO:</b> murid menekan <b>Kirim ke guru</b> di slide terakhir, lalu nilainya masuk ke rekap cloud. Rekap ada di Atur slide → Bagikan → Slide biasa, dan di Akun → Ruang pengumpulan. WhatsApp dan email di bawah opsional.</p>
           <div className="edu-free">
           <Lipat
             judul="Kumpulkan nilai lewat WhatsApp atau email"

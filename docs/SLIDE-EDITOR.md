@@ -45,7 +45,7 @@ Pembuat slide materi yang sama dengan Lesson Planner, berdiri sendiri di `/tools
 
 ## Interaksi Kelas
 
-Baris `[Jajak]`, `[Terbuka]`, dan `[Curah]` menjadi slide Jajak Pendapat, Jawaban Terbuka, dan Curah Pendapat. Panelnya ada di tab **Interaksi Kelas** (PRO): pilih cara langsung di kelas atau cara standar, dengan opsi murid hanya melihat. Rincian format, arsitektur, uji, dan laporan biaya ada di `docs/INTERAKSI-KELAS.md`.
+Baris `[Jajak]`, `[Terbuka]`, dan `[Curah]` menjadi slide Jajak Pendapat, Jawaban Terbuka, dan Curah Pendapat. Panelnya ada di tombol **Bagikan** (PRO, `BagikanSlidePanel.tsx`): pilih **Interaksi Kelas** atau **Slide biasa**, dengan opsi **Tanpa interaksi**. Rincian format, arsitektur, uji, dan laporan biaya ada di `docs/INTERAKSI-KELAS.md`.
 
 ## Gaya dan pemeriksa
 

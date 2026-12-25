@@ -6,11 +6,11 @@ Fitur untuk slide presentasi, tersedia di Learning Media Studio dan Lesson Plann
 - **Jawaban Terbuka**: open-ended. Tiap murid mengirim paling banyak 2 jawaban, masing-masing maksimal 280 karakter.
 - **Curah Pendapat**: brainstorming. Tiap murid mengirim paling banyak 5 ide, dan ide-ide itu tampil sebagai awan kata.
 
-Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks yang dilihat guru dan murid memakai bahasa sehari-hari: "Langsung di kelas", "Cara standar", dan "Murid hanya melihat".
+Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks yang dilihat guru dan murid memakai bahasa sehari-hari: "Interaksi Kelas", "Slide biasa", "Tanpa interaksi", dan "Murid hanya melihat".
 
 ## Cara guru memakai
 
-1. Tulis baris slide, atau tekan **+ Jajak Pendapat / + Jawaban Terbuka / + Curah Pendapat**. Tombolnya ada di tab **Interaksi Kelas** (khusus PRO) dan di "Sisipkan elemen" pada kartu slide (semua paket).
+1. Tulis baris slide, atau tekan **+ Jajak Pendapat / + Jawaban Terbuka / + Curah Pendapat**. Tombolnya ada di **Bagikan → Interaksi Kelas** (khusus PRO) dan di "Sisipkan elemen" pada kartu slide (semua paket).
 
    ```
    [Jajak] Apakah tumbuhan butuh cahaya? | Ya | Tidak | Ragu-ragu | Kunci: A | Grafik: lingkaran
@@ -22,16 +22,18 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
 
    Alias tag yang juga diterima: Polling, Poll, Voting, Survei, Open, Open-ended, Pertanyaan Terbuka, Brainstorm, Awan Kata.
 
-2. Pilih cara pakai di tab **Interaksi Kelas**.
+2. Tekan **Bagikan** di editor slide (PRO), lalu pilih salah satu. Hanya ada satu tombol Bagikan; tombol Interaksi Kelas yang terpisah sudah tidak ada. Selama belum memilih, tidak ada permintaan ke server dan tautan lama tidak ikut diperbarui. Bila ada sesi yang masih berjalan, Bagikan langsung membuka Interaksi Kelas.
 
-| | **Langsung di kelas** (PRO) | **Cara standar** (semua paket) |
+   Versi Free tidak punya pilihan ini; tombolnya tetap **Ekspor**, dan muridnya memakai cara di kolom Slide biasa.
+
+| | **Interaksi Kelas** (PRO) | **Slide biasa** (semua paket) |
 |---|---|---|
-| Murid | Membuka `edu.rutusdev.com/ikut`, lalu memasukkan kode 6 karakter atau memindai QR. Tidak perlu akun. Slide guru tampil di ponsel dan berpindah mengikuti guru. | Membuka slide yang dibagikan (tab Bagikan/Ekspor) |
+| Murid | Membuka `edu.rutusdev.com/ikut`, lalu memasukkan kode 6 karakter atau memindai QR. Tidak perlu akun. Slide guru tampil di ponsel dan berpindah mengikuti guru. | Membuka tautan dari Bagikan (PRO) atau berkas dari Ekspor (Free) |
 | Hasil | Tampil seketika di slide guru: batang atau lingkaran berisi jumlah dan %, kartu jawaban, dan awan kata | Jawaban ikut terkirim bersama hasil latihan saat murid menekan Kirim nilai (WhatsApp/email/Apps Script/Rekap PRO) |
 | Server | Satu ruang sesi selama paling lama 90 menit | Tidak ada; tidak memakai jatah |
-| Murid hanya melihat | Tombol **Murid hanya melihat** di layar presentasi, atau dicentang sebelum sesi dimulai. Murid melihat pertanyaan dan hasil tanpa bisa menjawab; server juga menolak jawaban | Centang **Murid hanya melihat**. Slide tampil tanpa kolom jawaban, sebagai bahan diskusi |
+| Murid hanya melihat | Tombol **Murid hanya melihat** di layar presentasi, atau dicentang sebelum sesi dimulai. Murid melihat pertanyaan dan hasil tanpa bisa menjawab; server juga menolak jawaban | Centang **Tanpa interaksi** (PRO, tampil bila ada slide interaktif). Slide interaktif tampil tanpa kolom jawaban; soal latihan tetap bisa dikerjakan. Tautan yang sudah ada berubah setelah guru menekan Perbarui tautan murid |
 
-3. **Panel kontrol guru** (hanya cara Langsung di kelas; cara standar tidak punya kendali guru):
+3. **Panel kontrol guru** (hanya Interaksi Kelas; Slide biasa tidak punya kendali guru):
    - Pindah slide dengan tombol, daftar slide, atau tombol panah. Ponsel semua murid dan layar kelas ikut berpindah.
    - **Buka layar kelas** membuka jendela bersih untuk proyektor. Nama dan jawaban murid tidak tampil di sana kecuali guru menampilkannya. **Tampilkan di sini** dipakai bila hanya ada satu layar.
    - Tab **Slide ini** dan **Semua soal**: jumlah penjawab, jumlah tepat, siapa memilih apa, isi jawaban, dan siapa yang belum menjawab. Tab **Per murid**: seluruh jawaban tiap murid beserta jumlah tepat.
@@ -47,7 +49,7 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
    - Kursi murid yang terputus lebih dari satu menit tanpa jawaban dipakai murid lain. Sambungan yang belum memperkenalkan diri diputus setelah 5 detik dan tidak menghabiskan kursi.
    - Bila ringkasan gagal disimpan saat sesi diakhiri, server mencoba lagi sendiri dan panel memberi tahu guru.
 
-4. **Riwayat sesi langsung**: daftar 30 sesi terakhir. Tiap sesi bisa dibuka ringkasannya, diekspor sebagai CSV (UTF-8, aman dari injeksi rumus spreadsheet), atau dihapus. Riwayat terhapus otomatis setelah 365 hari.
+4. **Riwayat sesi**: daftar 30 sesi terakhir. Tiap sesi bisa dibuka ringkasannya, diekspor sebagai CSV (UTF-8, aman dari injeksi rumus spreadsheet), atau dihapus. Riwayat terhapus otomatis setelah 365 hari.
 
 ## Layar penuh di perangkat murid
 
@@ -73,7 +75,7 @@ Istilah teknis (Durable Object, WebSocket) hanya dipakai di dokumen ini. Teks ya
 | PRO Gratis | 8 | 40 |
 | PRO berbayar (Learning Media Studio / Lesson Planner) | 100 | 150 |
 
-Free tanpa akun tetap bisa memakai **Cara standar**. Sesi langsung butuh akun guru supaya jatah bisa dihitung. Saat sesi baru dimulai, sesi lama yang masih aktif otomatis diakhiri dan ringkasannya disimpan.
+Free tanpa akun tetap bisa memakai **Slide biasa** lewat Ekspor. Sesi langsung butuh akun guru supaya jatah bisa dihitung. Saat sesi baru dimulai, sesi lama yang masih aktif otomatis diakhiri dan ringkasannya disimpan.
 
 ## Arsitektur
 
@@ -97,7 +99,7 @@ Free tanpa akun tetap bisa memakai **Cara standar**. Sesi langsung butuh akun gu
 
 ## Uji
 
-- `npm run test:interaksi`: parser, render dan escape, validasi server, estimasi biaya, serta cara standar di Chromium pada lebar 320 dan 1280 px (memilih, Lihat kunci, laporan, tidak meluber, mode hanya lihat).
+- `npm run test:interaksi`: parser, render dan escape, validasi server, estimasi biaya, serta slide biasa di Chromium pada lebar 320 dan 1280 px (memilih, Lihat kunci, laporan, tidak meluber, mode hanya lihat).
 - `npm run test:live`: menjalankan runtime Cloudflare lokal (workerd lewat `wrangler dev`, tanpa internet).
   - Beban 20, 40, dan 100 murid; batas jawaban; kunci guru salah; tutup jawaban; mode hanya lihat; moderasi; sorot; banjir pesan; kapasitas.
   - Sambung ulang setelah soket ditutup; ringkasan ke D1; kode mati setelah selesai.
@@ -149,7 +151,7 @@ Totalnya ±3.300 pesan, setara ±165 request. Ditambah ±60 request sambungan, m
 | Terburuk mutlak (90 menit terjaga terus) | 90 mnt | 675 | $0,0084 | Rp139 |
 | Terburuk sesi 45 menit (tidak pernah tidur) | 45 mnt | 337,5 | $0,0042 | Rp70 |
 | Realistis (aktif saat menjawab, tidur di sela penjelasan) | ±20 mnt | ±150 | $0,0019 | Rp31 |
-| Cara standar | 0 | 0 | $0 | Rp0 |
+| Slide biasa | 0 | 0 | $0 | Rp0 |
 
 Tambahan dari slide di ponsel murid: 1 request ambil slide per murid (±40 per sesi) dan 1 kali tulis ke DO. Database cloud tidak dipakai selama sesi, kecuali untuk memeriksa hak akses guru saat memakai API.
 
