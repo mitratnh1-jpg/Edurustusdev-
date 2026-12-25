@@ -17,8 +17,8 @@
 - Papan ketik: panah kiri dan kanan saat baris terfokus.
 - Pengaturan "kurangi gerak" dihormati.
 
-## Berkas gaya
+## Berkas gaya dan skrip
 
-Nomor versi `edu.css?v=` di `worker/layout.ts` dinaikkan setiap kali markup dan gaya berubah bersamaan, supaya pengunjung lama tidak memakai gaya lama.
+Nomor versi `edu.css?v=` dan `edu.js?v=` di `worker/layout.ts` dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya tombol geser) tidak muncul.
 
 Uji: `npm run test:beranda:e2e`.

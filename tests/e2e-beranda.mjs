@@ -70,6 +70,13 @@ for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 6
 }
 
 {
+  const { c, p } = await buka(1000, 542);
+  const tanpaVersi = await p.evaluate(() => [...document.querySelectorAll('script[src="/edu.js"],link[href="/edu.css"]')].length);
+  ok(tanpaVersi === 0, 'skrip dan gaya utama bernomor versi, simpanan lama di browser tidak terpakai');
+  await c.close();
+}
+
+{
   const { c, p, galat } = await buka(1280, 720);
   await keKartu(p);
   const [kiri, kanan] = [p.getByRole('button', { name: 'Aplikasi sebelumnya' }), p.getByRole('button', { name: 'Aplikasi berikutnya' })];
