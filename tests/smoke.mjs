@@ -52,7 +52,7 @@ r = await call('/hapus-akun/'); t = await r.text(); { const csp = r.headers.get(
   let x = await app('/privacy'); ok(x.status === 301 && x.headers.get('Location') === '/privacy/', 'host app: /privacy tetap di dalam aplikasi');
   x = await app('/editorial/'); ok(x.status === 301 && x.headers.get('Location') === 'https://edu.rutusdev.com/editorial/', 'host app: halaman publik lain tetap ke web');
   t = await (await call('/privacy/')).text(); ok(t.includes('Akun dan paket PRO') && t.includes('/donasi/') && t.includes('class="crumbs"') && t.includes('90 hari'), 'host web: kebijakan privasi tetap dengan menu lengkap, menyebut cadangan 90 hari');
-  t = await (await call('/hapus-akun/')).text(); ok(/terenkripsi[^<]*90 hari/.test(t), 'hapus-akun: menyebut cadangan terenkripsi 90 hari');
+  t = await (await call('/hapus-akun/')).text(); ok(t.includes('id="sebagian"') && t.includes('tanpa menghapus akun'), 'hapus-akun: menjelaskan cara menghapus sebagian data'); ok(/terenkripsi[^<]*90 hari/.test(t), 'hapus-akun: menyebut cadangan terenkripsi 90 hari');
   for (const [o, c] of [['https://app.edu.rutusdev.com', 201], ['https://jahat.example', 403]]) {
     x = await app('/api/public/contact', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: o }, body: JSON.stringify({ website: 'isi' }) });
     ok(x.status === (c === 201 ? 503 : 403), 'host app: formulir dari ' + o + (c === 201 ? ' melewati pemeriksaan asal' : ' ditolak'));
