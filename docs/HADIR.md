@@ -201,12 +201,12 @@ alter table public.classes add column if not exists jalur text[];
 alter table public.classes add column if not exists bk_murid jsonb;
 alter table public.attendance_sessions add column if not exists jalur text not null default 'mapel';
 
+alter table public.classes drop constraint if exists classes_jalur_sah;
+alter table public.classes add constraint classes_jalur_sah
+  check (jalur <@ array['mapel', 'harian', 'bk'] and cardinality(jalur) >= 1 and cardinality(jalur) <= 3 and array_position(jalur, null) is null);
+
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'classes_jalur_sah' and conrelid = 'public.classes'::regclass) then
-    alter table public.classes add constraint classes_jalur_sah
-      check (jalur is null or (cardinality(jalur) between 1 and 3 and array_position(jalur, null) is null and jalur <@ array['mapel', 'harian', 'bk']));
-  end if;
   if not exists (select 1 from pg_constraint where conname = 'classes_bk_murid_sah' and conrelid = 'public.classes'::regclass) then
     alter table public.classes add constraint classes_bk_murid_sah
       check (bk_murid is null or (jsonb_typeof(bk_murid) = 'object' and pg_column_size(bk_murid) <= 32768));
