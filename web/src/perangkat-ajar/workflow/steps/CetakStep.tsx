@@ -6,6 +6,8 @@ import { StepNav } from '../StepNav';
 import { StepHero } from './StepHero';
 import type { Workspace } from '../useWorkspace';
 import { clearPageRule, setPageRule } from '../pageRule';
+import { PilihTemplatCetak } from '../PilihTemplatCetak';
+import { bacaTemplat, simpanTemplat, type TemplatCetak } from '../../rpp/utils/templatCetak';
 
 type Mode = Workspace['documentMode'];
 
@@ -43,6 +45,11 @@ const PILIHAN: { id: Mode; judul: string; deskripsi: string; perUnit: boolean }[
 export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const pilihan = PILIHAN.find((p) => p.id === ws.documentMode) ?? PILIHAN[1];
   const [kertas, setKertas] = useState<Kertas>(bacaKertas);
+  const [templat, setTemplat] = useState<TemplatCetak>(bacaTemplat);
+  const pilihTemplat = (id: TemplatCetak) => {
+    setTemplat(id);
+    simpanTemplat(id);
+  };
   const kertasAktif = KERTAS.find((k) => k.id === kertas) ?? KERTAS[0];
 
   // Ukuran kertas dipasang lewat @page; atribut data-paper dipakai CSS untuk menyesuaikan huruf dan tabel
@@ -119,6 +126,11 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
             </div>
           )}
 
+          <div className="space-y-2 pt-3 border-t border-[#e5e0da]">
+            <span className="rt-label block">3 · Templat</span>
+            <PilihTemplatCetak nilai={templat} onPilih={pilihTemplat} />
+          </div>
+
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-3 border-t border-[#e5e0da]">
             <label className="flex items-center gap-3 text-xs text-neutral-700">
               <span className="rt-label">Watermark {Math.round(ws.watermarkOpacity * 100)}%</span>
@@ -136,7 +148,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </div>
 
           <div className="space-y-2 pt-3 border-t border-[#e5e0da]">
-            <span className="rt-label block">3 · Kop surat</span>
+            <span className="rt-label block">4 · Kop surat</span>
             <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer w-fit">
               <input
                 type="checkbox"
@@ -149,7 +161,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           </div>
 
           <div className="space-y-2 pt-3 border-t border-[#e5e0da]">
-            <span className="rt-label block">4 · Ukuran kertas</span>
+            <span className="rt-label block">5 · Ukuran kertas</span>
             <div role="group" aria-label="Ukuran kertas" className="flex flex-wrap gap-2">
               {KERTAS.map((k) => (
                 <button
@@ -179,7 +191,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
                 {kertas.startsWith('f4') ? ' Jika tidak ada, pilih Legal.' : ''}
               </li>
               <li>Di ponsel/tablet Android, ukuran kertas dipilih di bagian atas jendela cetak (mis. &quot;ISO A4&quot;); pilih yang sama dengan di atas.</li>
-              <li>Aktifkan <b>Grafik latar belakang</b> agar kop surat, watermark, dan garis tercetak.</li>
+              <li>Aktifkan <b>Grafik latar belakang</b> agar warna templat, watermark, dan garis tercetak.</li>
             </ol>
           </details>
         </section>
@@ -197,6 +209,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           selectedModulIndex={ws.safeModulIndex}
           documentMode={ws.documentMode}
           watermarkOpacity={ws.watermarkOpacity}
+          templat={templat}
         />
         </div>
       </main>

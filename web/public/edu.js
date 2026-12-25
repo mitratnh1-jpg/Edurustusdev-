@@ -18,6 +18,7 @@
   }
   lazyMod('.hero', '/js/hero.js', '0px');
   lazyMod('.pflow', '/js/pflow.js', '400px 0px');
+  lazyMod('.geser', '/js/geser.js', '400px 0px');
   lazyMod('.stack', '/js/stack.js', '400px 0px');
 
   // 3) Gambar malas dengan skeleton: kotak gambar bershimmer sampai gambar selesai dimuat, lalu memudar masuk.
@@ -97,7 +98,7 @@
   measure(); onScroll();
   if (!IO) return;
   var sel = '.hero-in > *, .tile, .post, .card, .split > *, .sec .h2, .sec-title, .appbox, .ft-top > *, .ft-mark, .cta, .empty';
-  var els = [].slice.call(d.querySelectorAll(sel)).filter(function (e) { return !e.closest('.prose') && !e.closest('.rv') && !e.closest('.hero') && !e.closest('.stack'); });
+  var els = [].slice.call(d.querySelectorAll(sel)).filter(function (e) { return !e.closest('.prose') && !e.closest('.rv') && !e.closest('.hero') && !e.closest('.stack') && !e.closest('.geser'); });
   root.classList.add('rv-on');
   var io = new IntersectionObserver(function (items) {
     items.forEach(function (it) {

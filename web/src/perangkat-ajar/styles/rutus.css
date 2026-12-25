@@ -104,6 +104,13 @@
   .rt-tab:hover { background: var(--rt-sand); }
   .rt-tab[aria-selected='true'], .rt-tab[aria-pressed='true'] { background: var(--rt-black); border-color: var(--rt-black); color: #fff; }
 
+  .rt-templat {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 8px 10px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--rt-line-strong); background: var(--rt-sand); font: 500 13px/1.2 var(--rt-body); color: var(--rt-ink); text-align: center;
+  }
+  .rt-templat:hover { border-color: var(--rt-blue); }
+  .rt-templat[aria-pressed='true'] { background: var(--rt-black); border-color: var(--rt-black); color: #fff; }
+
   .rt-input {
     width: 100%; font: 400 14px var(--rt-body); background: #fff; color: var(--rt-ink);
     border: 1px solid var(--rt-line-strong); border-radius: 7px; padding: 10px 12px;
