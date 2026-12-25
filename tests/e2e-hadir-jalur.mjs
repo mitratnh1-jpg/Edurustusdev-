@@ -10,6 +10,7 @@ const data = x => ({ classes: [kelas(x)], students: murid(30), grades: [], atten
 const bebas = async (p, m) => { const n = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok(n <= 0, `${m}: tidak menggulir ke samping`); };
 const peran = (p, n) => p.getByRole('group', { name: 'Pilih peran absen' }).getByRole('button', { name: n });
 const status = (p, nama, s) => p.locator(`[role=group][aria-label="Presensi ${nama}"]:visible`).first().getByRole('button', { name: s });
+const tersimpan = async (db, isi) => { const baca = () => db.attendance_records.map(r => r.status).sort().join(''); for (let i = 0; i < 80 && baca() !== isi; i++) await new Promise(z => setTimeout(z, 100)); return baca() === isi; };
 const foto = async (p, n) => { if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/${n}.png`, fullPage: true }); };
 
 for (const lebar of [1300, 320]) {
@@ -20,7 +21,7 @@ for (const lebar of [1300, 320]) {
   await foto(p, `mapel-${lebar}`);
   tulis.length = 0;
   await peran(p, /Wali kelas/).click();
-  await p.getByRole('heading', { name: 'Absen harian' }).waitFor();
+  await p.getByRole('heading', { name: 'Absen harian', exact: true }).waitFor();
   await p.getByRole('button', { name: 'Mulai absen' }).waitFor();
   await bebas(p, `${lebar} sebelum mulai`);
   ok(tulis.length === 0, `${lebar}: membuka absen harian tidak menulis apa pun`);
@@ -32,17 +33,15 @@ for (const lebar of [1300, 320]) {
   ok(await status(p, 'Murid Uji 30', 'Hadir').getAttribute('aria-pressed') === 'true', `${lebar}: semua murid tampil hadir`);
   await status(p, 'Murid Uji 1', 'Sakit').click();
   await status(p, 'Murid Uji 2', 'Alfa').click();
-  await p.waitForTimeout(1500);
-  ok(db.attendance_records.map(r => r.status).sort().join('') === 'AS', `${lebar}: hanya yang tidak masuk yang disimpan`);
+  ok(await tersimpan(db, 'AS'), `${lebar}: hanya yang tidak masuk yang disimpan`);
   await status(p, 'Murid Uji 2', 'Hadir').click();
-  await p.waitForTimeout(1500);
-  ok(db.attendance_records.map(r => r.status).join('') === 'S', `${lebar}: kembali hadir menghapus catatannya`);
+  ok(await tersimpan(db, 'S'), `${lebar}: kembali hadir menghapus catatannya`);
   ok(!tulis.some(t => t.t === 'journals'), `${lebar}: absen harian tidak membuat agenda mengajar`);
   await foto(p, `harian-${lebar}`);
   await bebas(p, `${lebar} absen harian`);
   await peran(p, /Guru mapel/).click();
   await p.getByRole('button', { name: /Pertemuan Ke-1/ }).first().waitFor();
-  ok(await p.getByRole('heading', { name: 'Absen harian' }).count() === 0, `${lebar}: absen mapel tidak tercampur absen harian`);
+  ok(await p.getByRole('heading', { name: 'Absen harian', exact: true }).count() === 0, `${lebar}: absen mapel tidak tercampur absen harian`);
   await peran(p, /Wali kelas/).click();
   ok(await status(p, 'Murid Uji 1', 'Sakit').getAttribute('aria-pressed') === 'true', `${lebar}: isian harian tetap ada`);
   ok(galat.length === 0, `${lebar}: tanpa galat ${galat.join('; ')}`);
@@ -87,7 +86,7 @@ for (const lebar of [1300, 320]) {
   await kotak.waitFor({ state: 'detached' });
   ok(Object.keys(db.classes[0].bk_murid).length === 2, 'murid yang diampu tersimpan di satu baris kelas');
   await peran(p, /Guru BK/).click();
-  await p.getByRole('heading', { name: 'Absen BK' }).waitFor();
+  await p.getByRole('heading', { name: 'Absen BK', exact: true }).waitFor();
   await p.getByLabel(/Kegiatan BK/).fill('Konseling kelompok');
   await p.getByRole('button', { name: 'Mulai absen' }).click();
   await status(p, 'Murid Uji 4', 'Izin').waitFor();
