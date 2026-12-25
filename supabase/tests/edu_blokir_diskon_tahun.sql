@@ -35,8 +35,8 @@ end $$;
 grant execute on function pg_temp.isi(uuid) to authenticated;
 set role authenticated;
 insert into hasil select 'menunggu: belum bisa menambah data', pg_temp.isi('00000000-0000-0000-0000-000000000101') = 'tolak';
-insert into hasil select 'ditolak: batas sama dengan PRO Gratis', pg_temp.isi('00000000-0000-0000-0000-000000000102') = '1/30/20/10/30';
-insert into hasil select 'paket berakhir: batas sama dengan PRO Gratis', pg_temp.isi('00000000-0000-0000-0000-000000000103') = '1/30/20/10/30';
+insert into hasil select 'ditolak: batas sama dengan PRO Gratis', pg_temp.isi('00000000-0000-0000-0000-000000000102') = '1/30/24/10/30';
+insert into hasil select 'paket berakhir: batas sama dengan PRO Gratis', pg_temp.isi('00000000-0000-0000-0000-000000000103') = '1/30/24/10/30';
 
 insert into hasil select 'lisensi tanpa Hadir: tetap 2 kelas seperti sebelumnya', pg_temp.isi('00000000-0000-0000-0000-000000000107') = '2/60/60/60/60';
 insert into hasil select 'masa tenggang: tetap 2 kelas seperti sebelumnya', pg_temp.isi('00000000-0000-0000-0000-000000000108') = '2/60/60/60/60';

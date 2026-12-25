@@ -1,3 +1,5 @@
+import type { Jalur } from '../types';
+
 /**
  * Kunci cache TanStack Query. Selalu diawali nama domain lalu `scope`
  * (userId, atau 'demo'), sehingga data akun/mode berbeda tidak pernah tercampur
@@ -17,7 +19,8 @@ export const queryKeys = {
   // Presensi: per sesi (tab Presensi) dan gabungan satu kelas (rekap, statistik, cetak)
   sessionRecords: (scope: string, sessionId: string) =>
     ['records', scope, 'session', sessionId] as const,
-  classRecords: (scope: string, classId: string) => ['records', scope, 'class', classId] as const,
+  classRecords: (scope: string, classId: string, jalur: Jalur) => ['records', scope, 'class', classId, jalur] as const,
+  semuaClassRecords: (scope: string, classId: string) => ['records', scope, 'class', classId] as const,
 
   // Agenda mengajar lintas kelas (difilter di UI)
   journals: (scope: string) => ['journals', scope] as const,

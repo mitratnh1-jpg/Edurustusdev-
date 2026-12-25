@@ -6,7 +6,7 @@ import { Student } from '../types';
  * Ambil murid milik guru. Jika `classId` diberikan, hanya murid rombel tersebut
  * yang dimuat (dipakai untuk lazy loading per kelas aktif).
  */
-const STUDENT_COLUMNS = 'id,nisn,no_urut,nama,gender,class_id,kontak_ortu,catatan';
+const STUDENT_COLUMNS = 'id,nisn,no_urut,nama,gender,class_id,kontak_ortu,catatan,created_at';
 
 export async function fetchStudents(userId: string, classId?: string): Promise<Student[]> {
   const supabase = getSupabase();
@@ -25,6 +25,7 @@ export async function fetchStudents(userId: string, classId?: string): Promise<S
     classId: row.class_id,
     kontakOrtu: row.kontak_ortu || '',
     catatan: row.catatan || '',
+    createdAt: row.created_at || undefined,
   }));
 }
 
@@ -78,6 +79,7 @@ export async function createStudent(userId: string, std: Omit<Student, 'id'> & {
     classId: data.class_id,
     kontakOrtu: data.kontak_ortu,
     catatan: data.catatan,
+    createdAt: data.created_at || undefined,
   };
 }
 
@@ -112,6 +114,7 @@ export async function createStudentsBatch(userId: string, students: Omit<Student
     classId: row.class_id,
     kontakOrtu: row.kontak_ortu,
     catatan: row.catatan,
+    createdAt: row.created_at || undefined,
   }));
 }
 

@@ -1,10 +1,8 @@
 import { getSupabase } from '../lib/supabase';
 import { ambilSemua } from './semuaBaris';
 import { batasWaktu, galatSimpan } from './galatSimpan';
-import { AttendanceSession, AttendanceRecord, AttendanceStatus } from '../types';
+import { AttendanceSession, AttendanceRecord, AttendanceStatus, Jalur } from '../types';
 
-const SESSION_COLUMNS =
-  'id,class_id,pertemuan_ke,tanggal,mapel,jam_pelajaran,materi,kegiatan,catatan_kegiatan,created_at';
 const RECORD_COLUMNS = 'id,session_id,student_id,status,keterangan,updated_at';
 const BATCH_CHUNK_SIZE = 200;
 const HAPUS_PER_KIRIM = 50;
@@ -15,7 +13,7 @@ export async function fetchAttendanceSessions(
 ): Promise<AttendanceSession[]> {
   const supabase = getSupabase();
   const data = await ambilSemua((dari, sampai) => {
-    let query = supabase.from('attendance_sessions').select(SESSION_COLUMNS).eq('user_id', userId);
+    let query = supabase.from('attendance_sessions').select('*').eq('user_id', userId);
     if (classId) query = query.eq('class_id', classId);
     return query.order('pertemuan_ke', { ascending: true }).order('id').range(dari, sampai);
   }, 'Gagal memuat sesi presensi.');
@@ -48,12 +46,14 @@ export async function fetchAttendanceSessions(
       jamPelajaran: row.jam_pelajaran || '',
       catatan: row.catatan_kegiatan || (materi ? `${materi} — ${kegiatan}` : ''),
       createdAt: row.created_at || new Date().toISOString(),
+      jalur: (row.jalur as Jalur) || 'mapel',
     };
   });
 }
 
 // Batas aman: URL PostgREST tidak membengkak dan tiap request di bawah limit 1000 baris.
 const RECORD_SESSION_CHUNK = 20;
+const RECORD_SESSION_CHUNK_RINGKAS = 100;
 
 async function fetchRecordRows(sessionIds: string[]) {
   const supabase = getSupabase();
@@ -73,14 +73,15 @@ async function fetchRecordRows(sessionIds: string[]) {
  * Ambil catatan presensi hanya untuk sesi yang diminta. ID sesi dipecah per
  * chunk dan tiap chunk dipaginasi supaya tidak terpotong limit baris Supabase.
  */
-export async function fetchAttendanceRecords(sessionIds: string[] = []): Promise<AttendanceRecord[]> {
+export async function fetchAttendanceRecords(sessionIds: string[] = [], ringkas = false): Promise<AttendanceRecord[]> {
   if (!sessionIds || sessionIds.length === 0) {
     return [];
   }
 
   const chunks: string[][] = [];
-  for (let i = 0; i < sessionIds.length; i += RECORD_SESSION_CHUNK) {
-    chunks.push(sessionIds.slice(i, i + RECORD_SESSION_CHUNK));
+  const isi = ringkas ? RECORD_SESSION_CHUNK_RINGKAS : RECORD_SESSION_CHUNK;
+  for (let i = 0; i < sessionIds.length; i += isi) {
+    chunks.push(sessionIds.slice(i, i + isi));
   }
   const data = (await Promise.all(chunks.map(fetchRecordRows))).flat();
 
@@ -119,6 +120,7 @@ export async function createAttendanceSession(
       materi,
       kegiatan,
       catatan_kegiatan: catatanKegiatan,
+      ...(session.jalur && session.jalur !== 'mapel' ? { jalur: session.jalur } : {}),
     })
     .select()
     .single();
@@ -126,6 +128,7 @@ export async function createAttendanceSession(
   if (error || !data) {
     console.error('[attendanceService] createAttendanceSession error:', error);
     if (error?.code === 'P0001') throw new Error(error.message);
+    if (error?.code === '23505') throw new Error('Absen tanggal ini sudah dibuat, mungkin dari perangkat lain. Datanya dimuat ulang.');
     return null;
   }
 
@@ -140,6 +143,7 @@ export async function createAttendanceSession(
     jamPelajaran: data.jam_pelajaran || jamPelajaran,
     catatan: data.catatan_kegiatan || catatanKegiatan,
     createdAt: data.created_at,
+    jalur: (data.jalur as Jalur) || 'mapel',
   };
 }
 

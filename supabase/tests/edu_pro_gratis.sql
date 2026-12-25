@@ -7,7 +7,7 @@ insert into auth.users (id, email) values
 create temp table hasil (uji text, ok boolean);
 grant all on hasil to authenticated, service_role;
 insert into hasil select 'batas bawaan PRO Gratis jalan tengah', c ->> 'trial_students' = '30' and c ->> 'trial_submissions' = '60' and c ->> 'trial_cap_classes' = '1'
-  and c ->> 'trial_month_attendance_sessions' = '20' and c ->> 'trial_month_journals' = '10' and c ->> 'trial_month_finances' = '30'
+  and c ->> 'trial_month_attendance_sessions' = '24' and c ->> 'trial_month_journals' = '10' and c ->> 'trial_month_finances' = '30'
   and c ->> 'trial_docs' = '2' and c ->> 'trial_mb' = '20' and c ->> 'trial_approval' = '1' from (select edu.trial_cfg() c) x;
 update edu.meta set v = x.v from (values ('trial_students', 60), ('trial_submissions', 120), ('trial_cap_classes', 2),
   ('trial_month_attendance_sessions', 40), ('trial_month_journals', 20), ('trial_month_finances', 50)) as x(k, v) where edu.meta.k = x.k;

@@ -1,13 +1,14 @@
 import { getSupabase } from '../lib/supabase';
 import { ambilSemua } from './semuaBaris';
-import { ClassRoom } from '../types';
+import { ClassRoom, Jalur } from '../types';
 
-const CLASS_COLUMNS = 'id,nama_kelas,tingkat,jurusan,tahun_ajaran,semester,mapel,kkm,formatif_count,tp_titles';
+const jalurDari = (row: { jalur?: Jalur[] | null; bk_murid?: Record<string, string> | null }): Pick<ClassRoom, 'jalur' | 'bkMurid'> =>
+  row.jalur !== undefined ? { jalur: row.jalur, bkMurid: row.bk_murid ?? null } : {};
 
 export async function fetchClasses(userId: string): Promise<ClassRoom[]> {
   const supabase = getSupabase();
   const data = await ambilSemua((dari, sampai) => {
-    const query = supabase.from('classes').select(CLASS_COLUMNS).eq('user_id', userId);
+    const query = supabase.from('classes').select('*').eq('user_id', userId);
     return query.order('created_at', { ascending: true }).order('id').range(dari, sampai);
   }, 'Gagal memuat data kelas.');
 
@@ -22,6 +23,7 @@ export async function fetchClasses(userId: string): Promise<ClassRoom[]> {
     kkm: Number(row.kkm) || 75,
     formatifCount: Number(row.formatif_count) || 5,
     tpTitles: (row.tp_titles as Record<number, string>) || {},
+    ...jalurDari(row),
   }));
 }
 
@@ -29,23 +31,22 @@ export async function createClass(userId: string, cls: Omit<ClassRoom, 'id'> & {
   const supabase = getSupabase();
   const id = cls.id || crypto.randomUUID();
 
-  const { data, error } = await supabase
-    .from('classes')
-    .insert({
-      id,
-      user_id: userId,
-      nama_kelas: cls.nama,
-      tingkat: cls.tingkat,
-      jurusan: cls.jurusan,
-      tahun_ajaran: cls.tahunAjaran,
-      semester: cls.semester,
-      mapel: cls.mapel,
-      kkm: cls.kkm,
-      formatif_count: cls.formatifCount,
-      tp_titles: cls.tpTitles || {},
-    })
-    .select()
-    .single();
+  const inti = {
+    id,
+    user_id: userId,
+    nama_kelas: cls.nama,
+    tingkat: cls.tingkat,
+    jurusan: cls.jurusan,
+    tahun_ajaran: cls.tahunAjaran,
+    semester: cls.semester,
+    mapel: cls.mapel,
+    kkm: cls.kkm,
+    formatif_count: cls.formatifCount,
+    tp_titles: cls.tpTitles || {},
+  };
+  const tambah = (isi: object) => supabase.from('classes').insert(isi).select().single();
+  let { data, error } = await tambah(cls.jalur?.length ? { ...inti, jalur: cls.jalur } : inti);
+  if (error?.code === 'PGRST204' || error?.code === '42703') ({ data, error } = await tambah(inti));
 
   if (error || !data) {
     console.error('[classService] createClass error:', error);
@@ -64,6 +65,7 @@ export async function createClass(userId: string, cls: Omit<ClassRoom, 'id'> & {
     kkm: Number(data.kkm),
     formatifCount: Number(data.formatif_count),
     tpTitles: (data.tp_titles as Record<number, string>) || {},
+    ...jalurDari(data),
   };
 }
 
@@ -90,6 +92,16 @@ export async function updateClass(cls: ClassRoom): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+export async function updateClassJalur(cls: ClassRoom): Promise<void> {
+  const { error } = await getSupabase()
+    .from('classes')
+    .update({ jalur: cls.jalur, bk_murid: cls.bkMurid ?? null })
+    .eq('id', cls.id);
+  if (!error) return;
+  console.error('[classService] updateClassJalur error:', error.code);
+  throw new Error(error.code === 'P0001' ? error.message : `Jalur kelas ${cls.nama} belum tersimpan. Periksa sambungan, lalu coba lagi.`);
 }
 
 export async function deleteClass(classId: string): Promise<boolean> {

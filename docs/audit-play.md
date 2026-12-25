@@ -10,7 +10,7 @@ Catatan kondisi sistem sebelum aplikasi Android (TWA) dibangun. Dokumen ini tida
 
 ## Kuota PRO Gratis (Hadir)
 
-30 murid seumur akun, 1 kelas, 60 kiriman murid per bulan, 20 sesi, 10 jurnal, 30 catatan kas, 2 cadangan, 20 MB berkas.
+30 murid seumur akun, 1 kelas, 60 kiriman murid per bulan, 24 sesi, 10 jurnal, 30 catatan kas, 2 cadangan, 20 MB berkas.
 
 ## Endpoint publik
 

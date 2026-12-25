@@ -18,6 +18,7 @@ import { getSavedPrintConfig } from '../utils/printConfig';
 import { getJamPresets } from '../utils/jamPresets';
 import type { Workspace } from './useWorkspace';
 import { tglPanjang, hariIniIso } from '../../lib/tanggal';
+import { hadirBawaan, infoJalur, jalurSesi, judulSesi, rapikanStatus, ringkas } from '../utils/jalur';
 
 interface ActionsOptions {
   workspace: Workspace;
@@ -39,14 +40,13 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
     activeClass,
     activeSession,
     selectSession,
-    studentsApi,
+    students,
+    sessions,
     sessionsApi,
     recordsApi,
     gradesApi,
   } = workspace;
-  const { students } = studentsApi;
-  const { sessions } = sessionsApi;
-  const { sessionRecords, saveRecord } = recordsApi;
+  const { sessionRecords, saveRecord, hapusRecords } = recordsApi;
 
   const { syncSession, syncAllClasses, syncSessionId, hapusAgendaSesi } = useJournalSync(teacherName, classes);
 
@@ -60,11 +60,21 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
   });
 
   const updateAttendanceRecord = useCallback(
-    (studentId: string, status: AttendanceStatus, keterangan = '') => {
+    (studentId: string, status: AttendanceStatus, isian = '') => {
       const { activeClass: cls, activeSession: session, sessionRecords: records, students: list } =
         latest.current;
       if (!cls || !session) return;
       const existing = records.find((r) => r.studentId === studentId);
+      const murid = list.find((m) => m.id === studentId);
+      const { hapus, keterangan } = ringkas(jalurSesi(session))
+        ? rapikanStatus(status, isian, existing, Boolean(murid && hadirBawaan(murid, session, cls)))
+        : { hapus: false, keterangan: isian };
+      if (hapus) {
+        if (!existing) return;
+        hapusRecords(cls.id, session.id, [studentId]);
+        latest.current = { ...latest.current, sessionRecords: records.filter((r) => r.studentId !== studentId) };
+        return;
+      }
       const record: AttendanceRecord = {
         id: existing?.id ?? newId(),
         sessionId: session.id,
@@ -85,7 +95,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         sessionRecords: upsertRecordInList(records, record),
       };
     },
-    [saveRecord, syncSession]
+    [saveRecord, hapusRecords, syncSession]
   );
 
   const setAllHadir = useCallback(
@@ -167,7 +177,8 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         );
         return false;
       }
-      const nextNumber =
+      const jalur = custom?.jalur ?? 'mapel';
+      const nextNumber = ringkas(jalur) ? 1 :
         custom?.pertemuanKe || sessions.reduce((max, s) => Math.max(max, s.pertemuanKe), 0) + 1;
       const tanggal = custom?.tanggal || hariIniIso();
       const materi = custom?.materi || '';
@@ -178,7 +189,8 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         classId: activeClass.id,
         pertemuanKe: nextNumber,
         tanggal,
-        mapel: custom?.mapel || activeClass.mapel,
+        jalur,
+        mapel: ringkas(jalur) ? infoJalur(jalur).mapel : custom?.mapel || activeClass.mapel,
         materi,
         kegiatan,
         jamPelajaran: custom?.jamPelajaran || '',
@@ -211,6 +223,10 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       }
       void syncSession({ session: created, records: initialRecords, students }, { immediate: true });
 
+      if (ringkas(jalur)) {
+        showToast(`${infoJalur(jalur).judul} dibuka`, 'Semua murid ditandai hadir. Ketuk S, I, A, atau D untuk yang tidak masuk.');
+        return true;
+      }
       showToast(
         'Pertemuan baru tersimpan',
         `Pertemuan ke-${nextNumber} (${tglPanjang(tanggal)}) tersimpan. Agendanya menyusul di menu Jurnal.`
@@ -225,6 +241,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
       const asal = sessions.find((x) => x.id === updated.id);
       const saved = await sessionsApi.updateSession(updated);
       if (!saved) return false;
+      if (ringkas(jalurSesi(saved))) return true;
       showToast(
         'Pertemuan diperbarui',
         `Pertemuan ke-${saved.pertemuanKe} (${tglPanjang(saved.tanggal)}) tersimpan. Agendanya ikut disesuaikan, catatan yang Anda tulis sendiri tetap.`
@@ -241,14 +258,19 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
 
   const deleteSession = useCallback(
     async (sessionId: string): Promise<boolean> => {
-      if (sessions.length <= 1) {
+      const target = sessions.find((s) => s.id === sessionId);
+      if (!target) return false;
+      const harian = ringkas(jalurSesi(target));
+      if (!harian && sessions.length <= 1) {
         showToast('Perhatian', 'Minimal harus tersisa 1 sesi pertemuan pada rombel ini.');
         return false;
       }
-      const target = sessions.find((s) => s.id === sessionId);
-      if (!target) return false;
       const ok = await sessionsApi.deleteSession(target);
       if (!ok) return false;
+      if (harian) {
+        showToast(`${judulSesi(target)} dihapus`, `${tglPanjang(target.tanggal, true)} kembali belum diabsen.`);
+        return true;
+      }
       const agenda = await hapusAgendaSesi(target, sessions);
       const lanjut = {
         dihapus: ' Agenda otomatisnya ikut dihapus.',
@@ -307,6 +329,7 @@ export function useWorkspaceActions({ workspace, teacherName, schoolName, onNavi
         profile: await repo.profile.get(),
         printSettings: getSavedPrintConfig(schoolName),
         lessonHours: getJamPresets(),
+        aturanPresensi: 'Pada sesi berjalur harian atau bk, murid tanpa catatan presensi berarti hadir. Pada jalur mapel berarti belum diisi.',
         ...snapshot,
       });
       showToast(

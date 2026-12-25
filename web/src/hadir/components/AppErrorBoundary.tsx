@@ -1,4 +1,5 @@
 import React from 'react';
+import { muatVersiBaru } from '../../lib/versiBaru';
 
 interface AppErrorBoundaryProps {
   children: React.ReactNode;
@@ -24,6 +25,7 @@ export class AppErrorBoundary extends React.Component<
 
   componentDidCatch(error: unknown, errorInfo: React.ErrorInfo) {
     console.error('[AppErrorBoundary] Render error:', error, errorInfo);
+    void muatVersiBaru();
   }
 
   handleReload = () => {

@@ -1,3 +1,4 @@
+import { jalurSesi, ringkas } from '../utils/jalur';
 import { hitungNilai } from '../utils/nilaiAkhir';
 import React, { useMemo } from 'react';
 import {
@@ -188,7 +189,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {stats.avgAttendance}%
             </p>
             <p className="text-[10px] text-sky-900 font-bold mt-0.5">
-              {sessions.length} sesi pertemuan KBM
+              {sessions.length} {ringkas(jalurSesi(sessions[0])) ? 'kali absen' : 'sesi pertemuan KBM'}
             </p>
           </div>
 

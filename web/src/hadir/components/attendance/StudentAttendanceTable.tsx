@@ -12,7 +12,7 @@ interface StudentAttendanceTableProps {
   onSearchChange: (value: string) => void;
   sortMode: SortMode;
   onSortChange: (mode: SortMode) => void;
-  onSetAllHadir: () => void;
+  onSetAllHadir?: () => void;
   onUpdateRecord: (studentId: string, status: AttendanceStatus, keterangan?: string) => void;
   onOpenWhatsAppModal: (student?: Student) => void;
   onDeleteStudent?: (studentId: string) => void;
@@ -44,6 +44,7 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
+        {onSetAllHadir && (
         <button
           onClick={onSetAllHadir}
           className="px-3 py-1.5 rounded-2xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#e5e0da] shadow-sm cursor-pointer shrink-0"
@@ -52,6 +53,7 @@ export const StudentAttendanceTable: React.FC<StudentAttendanceTableProps> = ({
           <CheckCircle2 className="w-3.5 h-3.5 text-slate-950" />
           <span>Semua Hadir</span>
         </button>
+        )}
 
         <div className="relative flex-1 sm:w-64 min-w-[160px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

@@ -1,5 +1,7 @@
 export type AttendanceStatus = 'H' | 'S' | 'I' | 'A' | 'D';
 
+export type Jalur = 'mapel' | 'harian' | 'bk';
+
 export interface Student {
   id: string;
   nisn: string;
@@ -9,6 +11,7 @@ export interface Student {
   classId: string;
   kontakOrtu: string;
   catatan?: string;
+  createdAt?: string;
 }
 
 export interface ClassRoom {
@@ -22,6 +25,8 @@ export interface ClassRoom {
   kkm: number;
   formatifCount: number;
   tpTitles?: Record<number, string>;
+  jalur?: Jalur[] | null;
+  bkMurid?: Record<string, string> | null;
 }
 
 export interface AttendanceSession {
@@ -35,6 +40,7 @@ export interface AttendanceSession {
   jamPelajaran?: string;
   catatan?: string;
   createdAt: string;
+  jalur?: Jalur;
 }
 
 export interface AttendanceRecord {
@@ -165,4 +171,5 @@ export interface NewSessionInput {
   jamPelajaran?: string;
   catatan?: string;
   setAllHadir?: boolean;
+  jalur?: Jalur;
 }

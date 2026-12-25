@@ -90,7 +90,7 @@ psql -d th -v ON_ERROR_STOP=1 -f supabase/tests/hadir_smoke.sql
 
 Sebelumnya, pasang `pgcrypto` di skema `extensions` dan buat peran `service_role`, sama seperti uji SADIRA. Hasil yang diharapkan: `HADIR: semua uji lulus`.
 
-Batas PRO Gratis (kuota 30 murid untuk seluruh akun lewat `edu.student_quota_take`, 1 kelas, 20 sesi presensi, 10 jurnal, dan 30 catatan kas per bulan; aktif setelah disetujui admin) dan batas 200 murid terdaftar PRO Guru/PRO Sekolah 20 ditegakkan trigger database; lihat `docs/EDU-PRO.md` bagian Tiga tingkat dan uji `supabase/tests/edu_pro_gratis.sql`.
+Batas PRO Gratis (kuota 30 murid untuk seluruh akun lewat `edu.student_quota_take`, 1 kelas, 24 sesi presensi, 10 jurnal, dan 30 catatan kas per bulan; aktif setelah disetujui admin) dan batas 200 murid terdaftar PRO Guru/PRO Sekolah 20 ditegakkan trigger database; lihat `docs/EDU-PRO.md` bagian Tiga tingkat dan uji `supabase/tests/edu_pro_gratis.sql`.
 
 Yang diperiksa uji ini:
 
@@ -172,6 +172,67 @@ Setiap perubahan presensi dan nilai masuk antrean di perangkat (`web/src/hadir/s
 - Data contoh memakai nama rekaan.
 - Uji: `npm run test:hadir` dan `npm run test:hadir:e2e`.
 
+## Tiga jalur absen: guru mapel, wali kelas, guru BK (25 Desember 2026)
+
+Peran melekat pada kelas, bukan pada akun. Satu guru boleh menjadi guru mapel di tiga kelas, wali di satu kelas, dan guru BK di kelas lain; satu kelas boleh memakai ketiganya sekaligus.
+
+**Langkah awal yang wajib:** 1 pilih peran, 2 isi data murid, 3 isi jadwal mapel. Langkah 3 hanya muncul bila kelas itu berperan guru mapel. Kelas lama yang belum berperan (`classes.jalur` masih `null`) diminta memilih sekali saat Hadir dibuka. Peran diubah lewat **Atur peran** di menu Presensi atau Rekap.
+
+| Jalur | Isi `jalur` | Satuan | Yang disimpan |
+| --- | --- | --- | --- |
+| Guru mapel | `mapel` | per pertemuan, mengikuti jadwal | satu baris per murid, agenda jurnal ikut dibuat (tidak berubah) |
+| Wali kelas | `harian` | sekali per tanggal | satu baris sesi, ditambah baris untuk murid yang tidak hadir atau diberi keterangan |
+| Guru BK | `bk` | sekali per tanggal | sama dengan harian, hanya untuk murid yang diampu |
+
+- **Tanpa catatan berarti hadir** pada `harian` dan `bk`. Layar, rekap, cetak, Excel, dan WhatsApp melengkapinya di perangkat (`utils/jalur.ts`, fungsi `lengkapiHadir`). Siapa pun yang membaca tabel mentah harus memakai aturan ini. Pada `mapel`, tanpa catatan tetap berarti belum diisi.
+- Murid yang ditambahkan sesudah absen dibuka tidak dianggap hadir pada tanggal itu; ia tampil kosong.
+- **Murid yang diampu guru BK** ada di `classes.bk_murid`: `null` berarti semua murid, selain itu peta kode murid ke waktu mulai diampu (`""` berarti sejak awal, kunci `*` berarti murid lain sejak waktu itu).
+- Membuka halaman tidak menulis apa pun. Baris sesi baru dibuat saat guru menekan **Mulai absen**. Satu kelas hanya punya satu absen harian dan satu absen BK per tanggal; dijaga indeks unik.
+- Absen harian dan BK tidak membuat agenda jurnal dan tidak ikut dihitung sebagai nomor pertemuan.
+- **Beban:** tidak ada tabel baru, polling, atau cron. Ketiga jalur memakai satu permintaan daftar sesi yang sudah ada, jadi berganti peran tidak memuat ulang daftar. Kelas 30 murid dengan dua yang tidak hadir menulis 3 baris per hari, bukan 31. Ada satu indeks kecil baru yang hanya memuat sesi harian dan BK.
+- **PRO Gratis:** batas 24 sesi per bulan dihitung dari ketiga jalur bersama-sama. Angkanya dinaikkan dari 20 oleh `supabase/migrations/20270112000000_edu_gratis_24_sesi.sql`; angka yang sudah diubah admin di panel tidak ditimpa. Uji: `supabase/tests/edu_gratis_24_sesi.sql`.
+- **Sebelum SQL dipasang,** Hadir berjalan seperti semula dan pilihan peran tidak ditampilkan di menu Presensi.
+- Uji: `tests/hadir-jalur.mjs`, `tests/e2e-hadir-jalur.mjs`, `supabase/tests/hadir_jalur_absen.sql`.
+
+SQL yang dipasang (`supabase/migrations/20270111000000_hadir_jalur_absen.sql`, aman dijalankan ulang):
+
+```sql
+alter table public.classes add column if not exists jalur text[];
+alter table public.classes add column if not exists bk_murid jsonb;
+alter table public.attendance_sessions add column if not exists jalur text not null default 'mapel';
+
+alter table public.classes drop constraint if exists classes_jalur_sah;
+alter table public.classes add constraint classes_jalur_sah
+  check (jalur <@ array['mapel', 'harian', 'bk'] and cardinality(jalur) >= 1 and cardinality(jalur) <= 3 and array_position(jalur, null) is null);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'classes_bk_murid_sah' and conrelid = 'public.classes'::regclass) then
+    alter table public.classes add constraint classes_bk_murid_sah
+      check (bk_murid is null or (jsonb_typeof(bk_murid) = 'object' and pg_column_size(bk_murid) <= 32768));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'attendance_sessions_jalur_sah' and conrelid = 'public.attendance_sessions'::regclass) then
+    alter table public.attendance_sessions add constraint attendance_sessions_jalur_sah
+      check (jalur in ('mapel', 'harian', 'bk'));
+  end if;
+end $$;
+
+create unique index if not exists attendance_sessions_satu_per_hari
+  on public.attendance_sessions (class_id, jalur, tanggal) where jalur <> 'mapel';
+
+notify pgrst, 'reload schema';
+```
+
+Cara mengembalikan: pasang dulu versi aplikasi sebelumnya, lalu jalankan SQL ini. Absen harian dan BK dihapus karena versi lama akan membacanya sebagai pertemuan kosong; unduh cadangan lebih dulu.
+
+```sql
+delete from public.attendance_sessions where jalur <> 'mapel';
+drop index if exists public.attendance_sessions_satu_per_hari;
+alter table public.attendance_sessions drop column if exists jalur;
+alter table public.classes drop column if exists jalur, drop column if exists bk_murid;
+notify pgrst, 'reload schema';
+```
+
 ## Formulir, jurnal, dan profil (24 Desember 2026)
 
 - **Formulir tidak menutup sebelum data tersimpan.** Semua formulir memakai `hooks/useSimpanForm.ts`: hasil `null` atau `false` berarti gagal, jendela dan isiannya tetap. Tombol simpan terkunci selama proses, jadi tekan dua kali tidak menyimpan dua kali.
@@ -194,3 +255,11 @@ Setiap perubahan presensi dan nilai masuk antrean di perangkat (`web/src/hadir/s
 - Dipakai oleh Quiz Studio, Worksheet Studio, tautan tugas Game Studio, slide **Langsung di kelas**, dan Main Bersama Ekspedisi Nusantara. Quiz Studio dan Worksheet Studio sudah punya jalurnya sendiri sejak sebelumnya dan tidak diubah; tiga yang lain memakai kode bersama di `web/src/lib/`: `PilihKelasHadir.tsx`, `sambungHadir.ts`, `daftarMurid.ts`, `PilihNama.tsx`, dan `KeHadir.tsx`. Pemeriksaan server ada di `worker/daftar.ts` (paling banyak 12 kelas, 60 murid per kelas, 400 nama).
 - Nilai ditulis dari peramban guru langsung ke Supabase dengan RLS. Worker tidak memegang nilai Hadir.
 - Tautan murid tanpa akun (`#main=` dan `#ekspedisi`) tidak menyentuh server, jadi murid tetap mengetik nama dan nilainya dikirim ke WhatsApp, email, atau Spreadsheet guru.
+
+## Halaman yang sedang terbuka saat versi baru terbit
+
+Aplikasi Android dan peramban bisa masih memegang halaman lama ketika web diperbarui. Berkas lama lalu tidak ada lagi di server, sehingga bagian yang belum termuat gagal tampil.
+
+- `web/src/lib/versiBaru.ts` membandingkan berkas utama halaman yang terbuka dengan yang ada di server. Halaman dimuat ulang **hanya** bila tampilannya sudah gagal dan versinya memang berbeda, jadi isian yang masih tampil tidak terganggu dan tidak ada muat ulang berulang.
+- Dipakai oleh `hadir/components/AppErrorBoundary.tsx`, `hadir/main.tsx`, dan `akun/Batas.tsx`. Tanpa polling: permintaan hanya dikirim saat ada kegagalan.
+- Uji: `tests/e2e-versi-baru.mjs`.

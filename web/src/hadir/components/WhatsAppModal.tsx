@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Student, AttendanceSession, AttendanceRecord, ClassRoom, TeacherProfile } from '../types';
 import { tglPanjang } from '../../lib/tanggal';
+import { jalurSesi, judulSesi, ringkas } from '../utils/jalur';
 import { nomorWa } from '../utils/nomorWa';
 
 interface WhatsAppModalProps {
@@ -45,6 +46,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
 
   if (!isOpen || !activeClass || !activeSession) return null;
 
+  const harian = ringkas(jalurSesi(activeSession));
   const recordsMap = new Map<string, AttendanceRecord>();
   attendanceRecords
     .filter((r) => r.sessionId === activeSession.id)
@@ -86,7 +88,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
     return `*LAPORAN PRESENSI KELAS ${activeClass.nama}*
 🏫 *${schoolName}*
 📅 Tanggal: ${tglPanjang(activeSession.tanggal, true)}
-⏰ Pertemuan: Ke-${activeSession.pertemuanKe} (${activeSession.mapel})
+⏰ ${harian ? judulSesi(activeSession) : `Pertemuan: Ke-${activeSession.pertemuanKe} (${activeSession.mapel})`}
 ━━━━━━━━━━━━━━━━━━
 📊 *Ringkasan Kehadiran:*
 • Total Murid: ${students.length}
@@ -145,7 +147,7 @@ Kami dari ${schoolName} ingin menginformasikan rekap kehadiran ananda pada hari 
 
 • *Tanggal:* ${tglPanjang(activeSession.tanggal, true)}
 • *Kelas:* ${activeClass.nama}
-• *Mata Pelajaran:* ${activeSession.mapel}
+• *${harian ? 'Absen' : 'Mata Pelajaran'}:* ${activeSession.mapel}
 • *Status Kehadiran:* *[${statusText}]*
 • *Keterangan:* Ananda ${detailAdvice}
 

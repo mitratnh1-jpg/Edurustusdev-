@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ClassRoom, PrintConfig, TeacherProfile } from '../../types';
+import { ClassRoom, Jalur, PrintConfig, TeacherProfile } from '../../types';
 import { PrintableDocument, PrintableDocumentType } from '../PrintableDocument';
 import { usePrintDocumentData } from '../../hooks/usePrintData';
 import { daftarPeriode, sesiBawaan, sesiPeriode } from '../../utils/periodeRekap';
 import { tglPendek } from '../../../lib/tanggal';
+import { infoJalur, jalurKelas, ringkas } from '../../utils/jalur';
 
 const PILIH = 'w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-xl border border-[#e5e0da] bg-white text-[16px] sm:text-xs font-bold text-slate-900';
 
@@ -27,7 +28,10 @@ export const PrintPreviewHost: React.FC<PrintPreviewHostProps> = ({
   printConfig,
   onClose,
 }) => {
-  const data = usePrintDocumentData(cls, true);
+  const presensi = type === 'attendance' || type === 'recap';
+  const daftarJalur = jalurKelas(cls);
+  const [jalur, setJalur] = useState<Jalur>(daftarJalur[0]);
+  const data = usePrintDocumentData(cls, true, jalur, presensi);
   const [sesiId, setSesiId] = useState('');
   const [periodeVal, setPeriodeVal] = useState('semester');
   const daftar = useMemo(() => daftarPeriode(cls), [cls]);
@@ -39,16 +43,24 @@ export const PrintPreviewHost: React.FC<PrintPreviewHostProps> = ({
   const sesi = urut.find((s) => s.id === sesiId) ?? sesiBawaan(data.sessions);
   const sesiRekap = useMemo(() => sesiPeriode(data.sessions, periode), [data.sessions, periode]);
 
-  const alat = data.isLoading ? (
+  const pilihJalur = presensi && daftarJalur.length > 1 && (
+    <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-800">
+      Jalur absen
+      <select className={PILIH} value={jalur} onChange={(e) => { setJalur(e.target.value as Jalur); setSesiId(''); }}>
+        {daftarJalur.map((j) => <option key={j} value={j}>{infoJalur(j).nama}</option>)}
+      </select>
+    </label>
+  );
+  const isiAlat = data.isLoading ? (
     <p role="status" className="text-xs font-bold text-slate-700">Memuat data kelas. Tunggu sebentar sebelum mencetak.</p>
   ) : type === 'attendance' ? (
     <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-800">
-      Pertemuan yang dicetak
+      {ringkas(jalur) ? 'Tanggal yang dicetak' : 'Pertemuan yang dicetak'}
       <select className={PILIH} value={sesi?.id ?? ''} onChange={(e) => setSesiId(e.target.value)}>
-        {!sesi && <option value="">Belum ada pertemuan</option>}
+        {!sesi && <option value="">Belum ada absen</option>}
         {urut.map((s) => (
           <option key={s.id} value={s.id}>
-            Ke-{s.pertemuanKe}, {tglPendek(s.tanggal)}
+            {ringkas(jalur) ? '' : `Ke-${s.pertemuanKe}, `}{tglPendek(s.tanggal)}
             {s.materi ? `, ${s.materi.slice(0, 40)}` : ''}
           </option>
         ))}
@@ -60,9 +72,10 @@ export const PrintPreviewHost: React.FC<PrintPreviewHostProps> = ({
       <select className={PILIH} value={periode.val} onChange={(e) => setPeriodeVal(e.target.value)}>
         {daftar.map((p) => <option key={p.val} value={p.val}>{p.label}</option>)}
       </select>
-      <span className="font-medium text-slate-600">{sesiRekap.length} pertemuan</span>
+      <span className="font-medium text-slate-600">{sesiRekap.length} {infoJalur(jalur).satuan}</span>
     </label>
   ) : undefined;
+  const alat = pilihJalur ? <>{pilihJalur}{isiAlat}</> : isiAlat;
 
   return (
     <PrintableDocument

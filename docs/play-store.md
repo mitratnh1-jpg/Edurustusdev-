@@ -141,6 +141,12 @@ Membuat AAB:
 3. Alternatif lokal: JDK 17 + Android SDK, lalu `cd android && ./gradlew bundleRelease`, atau `bubblewrap build`.
 4. Ubah versi: naikkan `appVersionCode` dan `appVersionName` di `android/twa-manifest.json`, lalu `bubblewrap update` (atau samakan `versionCode`/`versionName` di `android/app/build.gradle`). `bubblewrap update` menimpa `app/build.gradle`, `AndroidManifest.xml`, `LauncherActivity.java`, dan `res/`; pasang kembali blok `signingConfigs` yang membaca variabel lingkungan dan bagian pengingat mengajar, lalu jalankan `npm run test:android`.
 
+Pembaruan untuk pengguna:
+
+- **Perubahan web** (fitur Hadir, tampilan, teks, batas paket) langsung sampai ke aplikasi Android setelah `main` dirilis, karena aplikasi membuka web yang sama. Tidak perlu AAB baru, tidak perlu pasang ulang. Cukup tutup lalu buka lagi aplikasinya.
+- **Perubahan bungkus Android** (isi folder `android/`: izin, ikon, versi SDK, Play Billing) perlu AAB baru dengan `versionCode` lebih tinggi. Play Store memperbaruinya di atas aplikasi yang sudah ada, tanpa menghapus aplikasi.
+- Hapus lalu pasang ulang hanya perlu bila kunci penandatanganan aplikasi diganti atau aplikasi dipasang dari luar Play Store. Jangan mengganti kunci tanpa alasan kuat.
+
 Digital Asset Links:
 
 1. Setelah AAB pertama diunggah, salin **SHA-256 certificate fingerprint** dari Play Console → Dilindungi dengan Google Play → perlindungan Play Store → Kelola penandatanganan aplikasi Play. Unduhan `certificates.zip` di halaman itu memuat semua sertifikat; masukkan semuanya (`openssl x509 -inform der -in berkas.der -noout -fingerprint -sha256`). Tambahkan juga fingerprint kunci unggah bila APK lokal ikut diuji.
