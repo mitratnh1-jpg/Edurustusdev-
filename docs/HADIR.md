@@ -252,7 +252,7 @@ notify pgrst, 'reload schema';
 
 - **Absen hanya dibuat di Hadir.** Aplikasi lain tidak membuat atau mengubah presensi. Aplikasi lain hanya meminjam daftar nama dan mengirim nilai yang sudah disetujui guru.
 - Alur yang sama di semua kegiatan murid: buat materi, centang kelas Hadir, buat tautan atau kode, murid memilih kelas dan nama, guru memeriksa, lalu nilai masuk ke kolom Hadir.
-- Dipakai oleh Quiz Studio, Worksheet Studio, tautan tugas Game Studio, slide **Langsung di kelas**, dan Main Bersama Ekspedisi Nusantara. Quiz Studio dan Worksheet Studio sudah punya jalurnya sendiri sejak sebelumnya dan tidak diubah; tiga yang lain memakai kode bersama di `web/src/lib/`: `PilihKelasHadir.tsx`, `sambungHadir.ts`, `daftarMurid.ts`, `PilihNama.tsx`, dan `KeHadir.tsx`. Pemeriksaan server ada di `worker/daftar.ts` (paling banyak 12 kelas, 60 murid per kelas, 400 nama).
+- Dipakai oleh Quiz Studio, Worksheet Studio, tautan tugas Game Studio, slide **Interaksi Kelas**, dan Main Bersama Ekspedisi Nusantara. Quiz Studio dan Worksheet Studio sudah punya jalurnya sendiri sejak sebelumnya dan tidak diubah; tiga yang lain memakai kode bersama di `web/src/lib/`: `PilihKelasHadir.tsx`, `sambungHadir.ts`, `daftarMurid.ts`, `PilihNama.tsx`, dan `KeHadir.tsx`. Pemeriksaan server ada di `worker/daftar.ts` (paling banyak 12 kelas, 60 murid per kelas, 400 nama).
 - Nilai ditulis dari peramban guru langsung ke Supabase dengan RLS. Worker tidak memegang nilai Hadir.
 - Tautan murid tanpa akun (`#main=` dan `#ekspedisi`) tidak menyentuh server, jadi murid tetap mengetik nama dan nilainya dikirim ke WhatsApp, email, atau Spreadsheet guru.
 

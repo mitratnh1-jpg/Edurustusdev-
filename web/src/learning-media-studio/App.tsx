@@ -249,7 +249,7 @@ export default function App() {
                   </div>
                 </div>
               </details>
-              <p className="edu-pro sm:col-span-4 text-xs rt-card p-2"><b>Bagikan ke murid:</b> buka tab <b>Bagikan</b> di editor, lalu tekan <b>Buat tautan murid</b>. Tautan bisa disalin, dibagikan ke WhatsApp, dan QR langsung muncul. Nilai murid masuk ke <b>Rekap hasil murid</b> di tab yang sama.</p>
+              <p className="edu-pro sm:col-span-4 text-xs rt-card p-2"><b>Bagikan ke murid:</b> tekan <b>Bagikan</b> di editor, lalu pilih <b>Interaksi Kelas</b> (murid mengikuti guru dengan kode) atau <b>Slide biasa</b> (murid membuka tautan sendiri; nilainya masuk ke <b>Rekap hasil murid</b> di tempat yang sama).</p>
               <details className="edu-free sm:col-span-4 text-xs rt-card p-2">
                 <summary className="cursor-pointer font-semibold">Bagikan: Blogger atau hosting statis (Cloudflare Pages, Vercel, GitHub Pages, Netlify)</summary>
                 <div className="mt-2 space-y-2 text-neutral-700">

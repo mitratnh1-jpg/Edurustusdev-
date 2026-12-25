@@ -74,7 +74,7 @@ function standar(){var J={},P={};
 function E0(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 C.forEach(function(c){var id=c.getAttribute('data-lq'),t=c.getAttribute('data-lt'),h=c.querySelector('.lv-cat'),q=c.querySelector('.lv-q').textContent;
 if(CFG.lv){if(h)h.textContent='Untuk dilihat dan didiskusikan bersama guru.';return}
-if(h)h.textContent=CFG.p?'Pratinjau guru. Cara standar: murid menjawab di slide ini dan jawabannya ikut terkirim bersama hasil latihan. Cara langsung: mulai sesi dari tab Interaksi Kelas (PRO).':(t==='j'?'Pilih jawabanmu. Pilihanmu ikut terkirim bersama hasil latihan.':'Tulis jawabanmu. Jawabanmu ikut terkirim bersama hasil latihan.');
+if(h)h.textContent=CFG.p?'Pratinjau guru. Slide biasa: murid menjawab di slide ini dan jawabannya ikut terkirim bersama hasil latihan. Interaksi Kelas: mulai sesi dari tombol Bagikan (PRO).':(t==='j'?'Pilih jawabanmu. Pilihanmu ikut terkirim bersama hasil latihan.':'Tulis jawabanmu. Jawabanmu ikut terkirim bersama hasil latihan.');
 var sd=E0('div','lv-sd');c.appendChild(sd);
 if(t==='j'){var li=[].slice.call(c.querySelectorAll('.lv-o li')),multi=c.getAttribute('data-lm')==='1',kk=(c.getAttribute('data-lk')||'').split(',').filter(Boolean),pl=[];
 var info=E0('p','lv-pk','');sd.appendChild(info);

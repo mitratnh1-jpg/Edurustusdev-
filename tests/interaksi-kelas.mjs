@@ -1,4 +1,4 @@
-// Uji Interaksi Kelas tanpa server: format baris, render slide, validasi pertanyaan, estimasi biaya, dan cara standar di peramban.
+// Uji Interaksi Kelas tanpa server: format baris, render slide, validasi pertanyaan, estimasi biaya, dan slide biasa di peramban.
 // Jalankan: node tests/interaksi-kelas.mjs (bagian peramban dilewati bila Playwright/Chromium tidak tersedia).
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -60,7 +60,7 @@ if (chromium) {
     await p.setContent(html, { waitUntil: 'load' });
     await p.evaluate(() => { const s = [...document.querySelectorAll('#ax .s')]; const i = s.findIndex(x => x.querySelector('.lv')); window.dispatchEvent(new Event('x')); s.forEach((x, j) => x.classList.toggle('on', j === i)); });
     await p.click('.lv-j .lv-o li:nth-child(1)');
-    ok(await p.getAttribute('.lv-j .lv-o li:nth-child(1)', 'aria-pressed') === 'true', `[${w}px] cara standar: murid memilih jawaban jajak`);
+    ok(await p.getAttribute('.lv-j .lv-o li:nth-child(1)', 'aria-pressed') === 'true', `[${w}px] slide biasa: murid memilih jawaban jajak`);
     await p.click('.lv-j .lv-sd button');
     ok((await p.textContent('.lv-j .lv-pk')).includes('sesuai kunci'), `[${w}px] tombol Lihat kunci menilai pilihan`);
     await p.fill('.lv-b .lv-ta', 'Karena cahaya penting');

@@ -340,6 +340,8 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - Panduan lipat **Cara murid mengerjakan (5 langkah)** dengan gambar kecil (Buat tautan, Bagikan, Murid membuka, Kerjakan dan kirim, Lihat nilai) tampil di atas kartu, gaya sama dengan tutorial Game Studio. Terbuka pertama kali; status buka/tutup disimpan di `localStorage['edu.alur.murid']`. Karena kartu ini dipakai bersama, panduan muncul di LKPD (Worksheet Studio), Quiz Studio, dan slide materi (`alurMurid` di `web/public/edu-cloud.js`).
 - Kartu: Buat/Perbarui tautan murid, Salin tautan, Bagikan ke WhatsApp, Bagikan lainnya (`navigator.share`), QR otomatis + Unduh QR, Hapus tautan.
 - Worksheet: id tautan disimpan di lembar (`ws.page`). Quiz: `localStorage` `edu.quizstudio.pages` per id kuis. Slide materi: `localStorage` `edu.pages.slide` per kunci unit.
+- Di ruang kerja PRO, langkah berbagi bernama **Bagikan** di slide, Quiz Studio, dan Worksheet Studio, dan masing-masing hanya punya satu tempat berbagi. Baris "Jenis implementasi" tidak tampil di PRO karena tidak ada yang bisa dipilih. Versi Free tetap memakai Basic dan Connected dengan nama langkah semula (**Terbit** dan **Kirim**).
+- Uji: `npm run test:bagikan:e2e` (PRO di 320, 800, dan 1280 px, serta jalur Free).
 - Pengumpul dibuat otomatis lalu dipakai ulang (`edu.ws.procol`, `edu.quizstudio.procol`). Quiz mendaftarkan kunci jawaban sebelum unggah; bila token admin tidak cocok, token baru diminta lewat `POST /api/edu/collectors/:id/token` lalu dicoba sekali lagi.
 - Halaman berjalan di origin buram (sandbox), jadi `localStorage`/IndexedDB situs tidak bisa diakses dari lembar murid. Kiriman ke `/api/edu/q/:id` tetap jalan karena endpoint itu memakai CORS `*`.
 
@@ -361,7 +363,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 ## Rekap cloud di studio
 
 - `EDU_CLOUD.recap({ title, ref, collector, detail })` dari `web/public/edu-cloud.js` menampilkan kiriman dari `GET /api/edu/collectors/:id/results?ref=<id lembar/kuis/unit>`.
-- Worksheet (tab Rekap), Quiz (langkah Terbit), dan slide materi (Atur slide → Bagikan, lewat `TautanMurid.tsx`) memakainya.
+- Worksheet (tab Rekap), Quiz (langkah Bagikan), dan slide materi (Atur slide → Bagikan → Slide biasa, lewat `BagikanSlidePanel.tsx` dan `TautanMurid.tsx`) memakainya.
 - Materi mengirim format `rutus-materi-submit` (`ref`, `app`, `materi`, `nama`, `kelas`, `nilai`, `benar`, `soal`, `uraian`, `refleksi`) ke pengumpul. Kiriman disimpan sebagai `kind = 'materi'`, dan kiriman yang sama persis tidak dihitung dua kali.
 - Alamat pengumpul untuk materi disisipkan saat tautan dibuat (`window.AX_EXEC`, `AX_REF`, `AX_APP`), disimpan di `localStorage` `edu.materi.procol`.
 - Pengumpul otomatis: `POST /api/edu/collectors {auto:true, app}` mengembalikan pengumpul "Pengumpul otomatis" milik guru (dibuat sekali, token admin diperbarui tiap panggilan). Rekap memfilter per kelas di peramban (`Tampilkan kelas`).

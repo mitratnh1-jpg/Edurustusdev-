@@ -1,8 +1,9 @@
 import React from 'react';
 import { UnggahGambarPro } from './UnggahGambarPro';
 import { gambarPro } from './TautanMurid';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Layers, Link2, Lock, Maximize2, Palette, Plus, Radio, RotateCcw, ShieldCheck, Trash2, Unlock, Video } from 'lucide-react';
-import { InteraksiKelasPanel } from './InteraksiKelasPanel';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Eye, History, Image as ImageIcon, Layers, Link2, Lock, Maximize2, Palette, Plus, RotateCcw, Share2, ShieldCheck, Trash2, Unlock, Video } from 'lucide-react';
+import { adaSesiKelas } from './InteraksiKelasPanel';
+import { BagikanSlidePanel, type CaraBagikan } from './BagikanSlidePanel';
 import { GAYA_TAMBAHAN, type DefinisiGaya } from '../materi/utils/gayaDeck';
 import { EFEK_DECK, IKON_JUDUL_OTOMATIS, ikonJudulSlide, slideTerkunci, WARNA_BAWAAN, WARNA_KARTU, type DeckOpsi, type GayaDeck, type SampulOpsi, type Slide } from '../materi/utils/materiHtml';
 import { ringkasJudul } from '../materi/utils/soalLatihan';
@@ -14,7 +15,7 @@ import { sarankanKonsep } from '../materi/utils/rancangan';
 import type { PetaKonsep } from '../materi/types';
 import { FungsiSlide, SlideInspectorPanel } from './SlideInspectorPanel';
 import { SlideBlokEditor } from './SlideBlokEditor';
-import { modePro, TautanMurid } from './TautanMurid';
+import { modePro } from './TautanMurid';
 import { SlideRichEditor } from './SlideRichEditor';
 import { GulirPanah } from './GulirPanah';
 import { KARTU_BIRU } from './slideKartu';
@@ -73,7 +74,7 @@ const GAYA: { kode: GayaDeck; nama: string; ket: string; kelas: string; contoh?:
 
 const inputKelas = 'rt-input';
 
-type PanelKode = 'gaya' | 'pratinjau' | 'susun' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor' | 'interaksi';
+type PanelKode = 'gaya' | 'pratinjau' | 'susun' | 'konsep' | 'periksa' | 'riwayat' | 'ekspor';
 const navTombol = 'h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 const navMati = `${navTombol} bg-white/15 text-white hover:bg-white/25`;
 const navAktif = `${navTombol} bg-white text-[#0369A1]`;
@@ -106,6 +107,11 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
   };
   const [panel, setPanel] = React.useState<PanelKode | null>(bukaAI ? 'susun' : null);
   const bukaPanel = (k: PanelKode) => setPanel((p) => (p === k ? null : k));
+  const [caraBagikan, setCaraBagikan] = React.useState<CaraBagikan | null>(null);
+  const bukaEkspor = () => {
+    if (adaSesiKelas()) setCaraBagikan('kelas');
+    bukaPanel('ekspor');
+  };
   const [revKey, setRevKey] = React.useState(0);
   const simpanTitik = (label: string) => {
     if (!kunciUnit) return;
@@ -152,8 +158,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
           {navGaris}
           <button type="button" className={panel === 'periksa' ? navAktif : navMati} aria-pressed={panel === 'periksa'} onClick={() => bukaPanel('periksa')}><ShieldCheck className="w-4 h-4" aria-hidden />Periksa</button>
           {kunciUnit && <button type="button" className={panel === 'riwayat' ? navAktif : navMati} aria-pressed={panel === 'riwayat'} onClick={() => bukaPanel('riwayat')}><History className="w-4 h-4" aria-hidden />Riwayat</button>}
-          {pro && htmlPratinjau && <button type="button" className={panel === 'interaksi' ? navAktif : navMati} aria-pressed={panel === 'interaksi'} onClick={() => bukaPanel('interaksi')}><Radio className="w-4 h-4" aria-hidden />Interaksi Kelas</button>}
-          {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={() => bukaPanel('ekspor')}><Download className="w-4 h-4" aria-hidden />{pro ? 'Bagikan' : 'Ekspor'}</button>}
+          {(onCopyBlogger || onDownloadHtml) && <button type="button" className={panel === 'ekspor' ? navAktif : navMati} aria-pressed={panel === 'ekspor'} onClick={bukaEkspor}>{pro ? <Share2 className="w-4 h-4" aria-hidden /> : <Download className="w-4 h-4" aria-hidden />}{pro ? 'Bagikan' : 'Ekspor'}</button>}
           {navGaris}
           <button type="button" className={`${navMati} !text-[#fecaca] ring-1 ring-[#fca5a5]/60`} onClick={onReset}><RotateCcw className="w-4 h-4" aria-hidden />{labelReset || 'Otomatis'}</button>
         </GulirPanah>
@@ -166,9 +171,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({ slides, onChange, onRe
 
       {panel === 'pratinjau' && htmlPratinjau && <SlidePratinjauPanel html={htmlPratinjau} awalBuka slides={slides} onSlides={onChange} kunciRefleksi={opsi.kunciRefleksi !== false} onKunciRefleksi={(v) => onOpsi({ ...opsi, kunciRefleksi: v ? undefined : false })} />}
 
-      {panel === 'interaksi' && pro && htmlPratinjau && <InteraksiKelasPanel slides={slides} judul={judulUnit || 'Materi'} htmlGuru={htmlPratinjau} onTambah={(x) => onChange([...slides, x])} lihatSaja={!!opsi.lihatLive} onLihatSaja={(v) => onOpsi({ ...opsi, lihatLive: v || undefined })} />}
-
-      {panel === 'ekspor' && pro && htmlBagikan && <TautanMurid kunci={kunciBagikan || kunciUnit || 'materi'} judul={judulUnit || 'Materi'} html={htmlBagikan} app={appBagikan} rekap />}
+      {panel === 'ekspor' && pro && htmlBagikan && <BagikanSlidePanel slides={slides} onTambah={(x) => onChange([...slides, x])} opsi={opsi} onOpsi={onOpsi} judul={judulUnit || 'Materi'} kunci={kunciBagikan || kunciUnit || 'materi'} app={appBagikan} htmlGuru={htmlPratinjau} htmlMurid={htmlBagikan} cara={caraBagikan} onCara={setCaraBagikan} />}
 
       {panel === 'ekspor' && !pro && (onCopyBlogger || onDownloadHtml) && (
         <section style={KARTU_BIRU} className="rt-card p-3 space-y-2" aria-label="Ekspor HTML materi">

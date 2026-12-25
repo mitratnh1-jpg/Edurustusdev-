@@ -6,6 +6,7 @@
   var ws = null, kode = '', nama = '', kelas = '', daftar = [], daftarKode = '', daftarJanji = null, pid = '', hidup = false, tunda = 1000, gagal = 0, pernah = false, ping = 0;
   var st = null, milik = {}, pilih = {}, draf = {}, batasWaktu = {}, pesan = {}, timer = 0;
   var dek = '', bingkai = null, dekSiap = false, dekGagal = false, dekMuat = false;
+  var jedaPenuh = 0, penuhGagal = false, fokusAwal = null;
   var WARNA_SOAL = { j: 'Pilihan ganda', b: 'Jawab singkat', p: 'Ayo Cocokkan' };
   var NAMA = { p: 'Ayo Cocokkan', j: 'Jajak Pendapat', b: 'Jawaban Terbuka', c: 'Curah Pendapat' };
 
@@ -26,8 +27,43 @@
   function galat(t) { $('ikGalat').textContent = t; }
   function kirim(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
 
+  function bisaPenuh() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
+  function sedangPenuh() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+
+  function mintaPenuh() {
+    var r = document.documentElement;
+    try { return Promise.resolve(r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen()); } catch (e) { return Promise.reject(e); }
+  }
+
+  function lepasPenuh() {
+    if (!sedangPenuh()) return;
+    try { if (document.exitFullscreen) document.exitFullscreen().catch(function () { }); else document.webkitExitFullscreen(); } catch (e) { }
+  }
+
+  function aturTahan(tahan) {
+    if ($('ikPenuh').hidden === !tahan) return;
+    if (tahan) fokusAwal = document.activeElement;
+    $('ikPenuh').hidden = !tahan; document.querySelector('.ik-top').inert = tahan; document.querySelector('.ik-main').inert = tahan;
+    if (tahan) $('ikPenuhLanjut').focus();
+    else if (hidup && fokusAwal && fokusAwal.isConnected) fokusAwal.focus();
+  }
+
+  function cekPenuh() {
+    clearTimeout(jedaPenuh);
+    if (!hidup) { aturTahan(false); lepasPenuh(); return; }
+    if (sedangPenuh()) penuhGagal = false;
+    aturTahan(bisaPenuh() && !sedangPenuh() && !penuhGagal);
+  }
+
+  function masukPenuh(terakhir) {
+    if (!bisaPenuh()) return;
+    function gagal() { if (terakhir && !sedangPenuh()) penuhGagal = true; cekPenuh(); }
+    clearTimeout(jedaPenuh); jedaPenuh = setTimeout(gagal, 1200);
+    mintaPenuh().catch(gagal);
+  }
+
   function tampilMasuk(pesan) {
-    hidup = false; if (ws) { try { ws.close(); } catch (e) { } } ws = null; clearInterval(ping);
+    hidup = false; cekPenuh(); if (ws) { try { ws.close(); } catch (e) { } } ws = null; clearInterval(ping);
     tutupDek(); $('ikRuang').hidden = true; $('ikMasuk').hidden = false; kon('');
     galat(pesan || ''); simpan('ik.kode', '');
   }
@@ -75,7 +111,7 @@
   }
 
   function selesai() {
-    hidup = false; tutupDek(); clearInterval(ping); kon('Selesai'); simpan('ik.kode', '');
+    hidup = false; cekPenuh(); tutupDek(); clearInterval(ping); kon('Selesai'); simpan('ik.kode', '');
     var box = $('ikSoal'); box.innerHTML = '';
     var c = el('div', 'ik-q ik-kosong');
     c.appendChild(el('h2', null, 'Sesi selesai'));
@@ -297,6 +333,7 @@
     simpan('ik.kode', k); simpan('ik.nama', n); simpan('ik.kelas', kelas);
     $('ikMasuk').hidden = true; $('ikRuang').hidden = false; $('ikSoal').innerHTML = '';
     kon('Menyambung…', true);
+    penuhGagal = false; masukPenuh(false);
     sambung();
   }
 
@@ -322,6 +359,11 @@
     });
     $('ikKeluar').addEventListener('click', function () { tampilMasuk(''); });
     $('ikKeluarDek').addEventListener('click', function () { tampilMasuk(''); });
+    $('ikPenuhKeluar').addEventListener('click', function () { tampilMasuk(''); });
+    $('ikPenuhLanjut').addEventListener('click', function () { masukPenuh(true); });
+    document.addEventListener('fullscreenchange', cekPenuh);
+    document.addEventListener('webkitfullscreenchange', cekPenuh);
+    $('ikInfoPenuh').hidden = !bisaPenuh();
     timer = setInterval(detik, 1000);
     if (KODE.test(ik.value) && ambil('ik.kode') === ik.value) { muatDaftar(ik.value).catch(function () { }); mulai(ik.value, nm.value.trim(), ambil('ik.kelas')); }
     else if (KODE.test(ik.value)) { muatDaftar(ik.value).catch(function (x) { galat(x.message); }); if (!daftar.length) nm.focus(); }

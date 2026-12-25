@@ -1,4 +1,4 @@
-// Uji mode Langsung di kelas: panel kontrol guru, layar kelas (proyektor), dan ponsel murid di ruang lokal,
+// Uji Interaksi Kelas: panel kontrol guru, layar kelas (proyektor), dan ponsel murid di ruang lokal,
 // memakai Content-Security-Policy asli dari web/public/_headers. Jalankan: npm run test:kendali (butuh wrangler, Playwright, dan web/dist).
 import { spawn } from 'node:child_process';
 import { createServer, request } from 'node:http';
@@ -30,7 +30,7 @@ const slides = [
   { id: 's4', judul: 'Latihan dua', isi: ISI_SOAL2, kind: 'soal' },
 ];
 writeFileSync(join(T, 'uji.tsx'), `
-import React, { useState } from 'react';
+import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { InteraksiKelasPanel } from '${R}/web/src/perangkat-ajar/workflow/InteraksiKelasPanel';
 import { buildMateriHtml } from '${R}/web/src/perangkat-ajar/materi/utils/materiHtml';
@@ -41,7 +41,7 @@ w.EDU_CLOUD = { api: (p: string, i?: RequestInit) => fetch('/t/api/' + p, i) };
 const slides = ${JSON.stringify(slides)} as any;
 w.html = buildMateriHtml({ key: 'k', judul: 'Uji Kelas' } as any, { schoolName: '', fase: '' } as any, slides, { ...KIRIM_KOSONG, wa: '628123456789', email: 'guru@contoh.id' } as any, { gaya: new URLSearchParams(location.search).get('gaya') || 'saat-ini' } as any, {}, false, true);
 w.D = D;
-const App = () => { const [l, s] = useState(false); return <main style={{ padding: 12 }}><InteraksiKelasPanel slides={slides} judul="Uji Kelas" htmlGuru={w.html} onTambah={() => {}} lihatSaja={l} onLihatSaja={s} /></main>; };
+const App = () => { return <main style={{ padding: 12 }}><InteraksiKelasPanel slides={slides} judul="Uji Kelas" htmlGuru={w.html} onTambah={() => {}} /></main>; };
 createRoot(document.getElementById('root')!).render(<App />);
 `);
 await build({ entryPoints: [join(T, 'uji.tsx')], bundle: true, outfile: join(T, 'uji.js'), format: 'iife', platform: 'browser', jsx: 'automatic', logLevel: 'error', define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' }, loader: { '.svg': 'dataurl' }, nodePaths: [join(R, 'node_modules')] });
@@ -79,7 +79,7 @@ const galat = [];
 const pantau = (p, n) => { p.on('pageerror', (e) => galat.push(`${n}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource|cloudflareinsights/.test(m.text())) galat.push(`${n}: ${m.text()}`); }); };
 const cg = await br.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
 const guru = await cg.newPage(); pantau(guru, 'guru');
-await guru.goto(`${G}/tools/lesson-planner/uji.html?gaya=${process.env.GAYA || ''}`); await guru.waitForSelector('text=Langsung di kelas');
+await guru.goto(`${G}/tools/lesson-planner/uji.html?gaya=${process.env.GAYA || ''}`); await guru.waitForSelector('text=Mulai sesi dan buka panel kontrol');
 
 const bocor = await guru.evaluate(() => { const d = window.D.deckMurid(window.html); const x = new DOMParser().parseFromString(d, 'text/html'); return { kunci: x.querySelectorAll('[data-c],[data-k],[data-a],[data-lk],.qq .rv,.qq .ans').length, pedoman: d.includes('RAHASIAPEDOMAN'), merkurius: d.includes('Merkurius'), wa: d.includes('628123456789') || d.includes('guru@contoh.id'), sq: x.querySelectorAll('[data-sq]').length, ukuran: d.length, asli: window.html.length }; });
 ok(!bocor.kunci && !bocor.pedoman && !bocor.merkurius, 'slide untuk ponsel murid tidak memuat kunci atau pedoman');
@@ -197,7 +197,7 @@ await guru.click('text=Kembali ke panel kontrol'); await guru.waitForSelector('[
 await guru.click('[data-panel-kendali] >> text=Akhiri sesi'); await guru.click('[data-panel-kendali] >> text=Tekan lagi untuk mengakhiri');
 ok(await tunggu(() => murid[0].isVisible('text=Sesi selesai')), 'akhiri: ponsel murid menampilkan sesi selesai');
 ok(await tunggu(() => murid[0].evaluate(() => !document.querySelector('#ikDekWadah iframe'))), 'akhiri: slide ditutup di ponsel');
-await sleep(600); await guru.click('text=3. Riwayat sesi langsung'); await guru.locator('button', { hasText: /^Lihat$/ }).first().click();
+await sleep(600); await guru.click('text=3. Riwayat sesi'); await guru.locator('button', { hasText: /^Lihat$/ }).first().click();
 ok(await tunggu(async () => /Rekap per murid/.test(await guru.textContent('body'))), 'ringkasan memuat rekap per murid');
 await guru.screenshot({ path: join(T, 'ringkasan.png') });
 ok(!galat.length, `tanpa galat peramban atau pelanggaran CSP${galat.length ? ': ' + [...new Set(galat)].slice(0, 6).join(' | ') : ''}`);

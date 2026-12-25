@@ -37,6 +37,7 @@
       <p id="ikGalat" class="ik-galat" role="alert"></p>
       <button type="submit" class="ik-btn ik-utama">Gabung</button>
     </form>
+    <p id="ikInfoPenuh" class="ik-kecil" hidden>Selama mengikuti slide, layarmu harus tampil penuh.</p>
     <p class="ik-kecil">Jawabanmu dikirim langsung ke layar guru. Jangan menulis data pribadi seperti nomor HP atau alamat.</p>
   </section>
   <section id="ikRuang" class="ik-ruang" hidden>
@@ -47,5 +48,13 @@
     <div id="ikSoal" aria-live="polite"></div>
   </section>
 </main>
+<div id="ikPenuh" class="ik-penuh" role="dialog" aria-modal="true" aria-labelledby="ikPenuhJudul" aria-describedby="ikPenuhIsi" hidden>
+  <div class="ik-card">
+    <h2 id="ikPenuhJudul">Layar penuh wajib</h2>
+    <p id="ikPenuhIsi" class="ik-sub">Selama kelas berlangsung, slide harus tampil di layar penuh. Tulisanmu tidak hilang.</p>
+    <button type="button" id="ikPenuhLanjut" class="ik-btn ik-utama">Lanjutkan di layar penuh</button>
+    <button type="button" id="ikPenuhKeluar" class="ik-btn ik-merah">Keluar dari kelas</button>
+  </div>
+</div>
 </body>
 </html>
