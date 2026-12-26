@@ -1,7 +1,7 @@
 // Halaman publik server-rendered: HTML sudah berisi konten, title, description, canonical, Open Graph, dan JSON-LD tanpa JavaScript.
 import { appTutorial } from './app-tutorial';
 import { type Env, type Row, esc, fmtDate, lines, originOf, nowIso, pageNum } from './util';
-import { renderMd, plain } from '../shared/md';
+import { renderMd, plain, wordCount } from '../shared/md';
 import { isAppHost } from './app-host';
 import { layout, layoutApp, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgLd, SITE, type Settings, type Page, type Crumb } from './layout';
 import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './contact';
@@ -52,9 +52,19 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
 const appCard = (a: Row, i = 0) => `<article class="tile c-${tone(i)}"><span class="tile-n">${num(i)}</span><h3><a href="/apps/${esc(a.slug)}/" data-ev="app_card_view" data-ref="${esc(a.slug)}">${esc(a.title)}</a></h3><p>${esc(a.tagline || a.summary || '')}</p>${a.icon_key ? `<div class="tile-art"><img src="/${esc(a.icon_key)}" alt="" width="240" height="180" loading="lazy" decoding="async"></div>` : art(illSrc(a.slug, a.category_id))}<div class="tile-row">${a.availability === 'soon' ? '<span class="chip">Segera hadir</span>' : '<span class="chip chip-ok">Tersedia</span>'}<span class="go" aria-hidden="true">→</span></div></article>`;
 const textCard = (kind: string, base: string, a: Row) => `<article class="post"><a class="post-img" href="${base}/${esc(a.slug)}/" tabindex="-1" aria-hidden="true">${img(a.cover_key, a.cover_alt, a.cw, a.ch) || '<span class="ph"></span>'}</a><div><span class="chip">${kind}</span><h3><a href="${base}/${esc(a.slug)}/">${esc(a.title)}</a></h3><p>${esc(a.excerpt || a.summary || '')}</p><small class="muted">${fmtDate(a.published_at)}${a.category_name ? ' · ' + esc(a.category_name) : ''}</small></div></article>`;
 
+const menitBaca = (kata: number) => `${Math.max(1, Math.round(kata / 200))} menit baca`;
+const ILUS_BACAAN = ['digital-learning', 'lesson-planner', 'quiz-studio', 'teacher-tools', 'ai-for-educators'];
+const kartuMajalah = (p: Row, i: number): string => {
+  const utama = i === 0, sampul = p.cover_key ? img(p.cover_key, '', p.cw, p.ch, utama && bentukSampul(p) === 'tegak' ? 'mj-utuh' : '') : `<img class="mj-ilus" src="/ill/${ILUS_BACAAN[i % ILUS_BACAAN.length]}.svg" alt="" width="240" height="180" loading="lazy" decoding="async">`;
+  return `<article class="mj-k${utama ? ' mj-utama' : ''}"><div class="post-img mj-img c-${tone(i)}">${sampul}</div><div class="mj-isi"><span class="mj-jenis">${p.kind === 'guides' ? 'Panduan' : 'Artikel'}</span><h3><a href="/${esc(p.kind)}/${esc(p.slug)}/">${esc(p.title)}</a></h3>${utama && p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ''}<small>${fmtDate(p.published_at)} · <span>${menitBaca(wordCount(p.body_md))}</span></small></div></article>`;
+};
+const majalah = (posts: Row[]): string => `<section class="sec sec-ink sec-black"><div class="wrap"><div class="mj-kepala"><h2 class="h2">Bacaan terbaru untuk guru</h2><nav class="mj-pil" aria-label="Kumpulan bacaan"><a class="mj-pil-u" href="/learn/">Pusat belajar</a><a href="/articles/">Artikel</a><a href="/guides/">Panduan</a></nav></div>
+${posts.length ? `<div class="mj">${kartuMajalah(posts[0], 0)}${posts.length > 1 ? `<div class="mj-daftar">${posts.slice(1).map((p, i) => kartuMajalah(p, i + 1)).join('')}</div>` : ''}</div>` : '<p class="on-ink">Artikel dan panduan pertama sedang disiapkan.</p>'}</div></section>`;
+
 async function latest(env: Env, now: string, limit: number): Promise<Row[]> {
   const sel = (t: string, kind: string, extra: string) => `SELECT '${kind}' AS kind, ${t}.title, ${t}.slug, ${t}.${extra} AS excerpt, ${t}.published_at, ${t}.cover_key, ${t}.cover_alt, mc.width AS cw, mc.height AS ch FROM ${t} ${coverJoin(t)} WHERE ${pubWhere(t)}`;
-  const r = await env.DB.prepare(`SELECT * FROM (${sel('articles', 'articles', 'excerpt')} UNION ALL ${sel('guides', 'guides', 'summary')}) ORDER BY published_at DESC LIMIT ?`).bind(now, now, limit).all<Row>();
+  const isi = (t: string) => `(SELECT body_md FROM ${t} WHERE slug = x.slug)`;
+  const r = await env.DB.prepare(`SELECT x.*, CASE x.kind WHEN 'guides' THEN ${isi('guides')} ELSE ${isi('articles')} END AS body_md FROM (SELECT * FROM (${sel('articles', 'articles', 'excerpt')} UNION ALL ${sel('guides', 'guides', 'summary')}) ORDER BY published_at DESC LIMIT ?) x ORDER BY x.published_at DESC`).bind(now, now, limit).all<Row>();
   return r.results || [];
 }
 const pager = (base: string, page: number, total: number) => {
@@ -110,8 +120,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
 <div class="pdots" aria-label="Penanda kartu"></div></section>
 <section class="sec sec-powder"><div class="wrap geser-kepala"><div><h2 class="h2">Mulai dari kebutuhan di kelas.</h2><p class="muted">Setiap aplikasi menyebut hasil yang Anda dapat: perangkat ajar siap cetak, kuis yang dibagikan lewat tautan, atau slide materi untuk murid.</p></div><a class="btn btn-line" href="/apps/">Lihat semua aplikasi</a></div>
 ${(apps.results || []).length ? `<div class="geser" tabindex="0" role="region" aria-label="Daftar aplikasi, geser ke kiri atau kanan">${(apps.results || []).map(appCard).join('')}</div>` : `<div class="wrap">${empty('Aplikasi akan segera tampil di sini.')}</div>`}</section>
-<section class="sec sec-ink sec-black"><div class="wrap split"><div><h2 class="h2">Alat yang lahir dari pekerjaan guru.</h2><p class="on-ink">Setiap aplikasi dan tulisan di sini berangkat dari pekerjaan nyata di kelas: menyusun perangkat ajar, membuat soal, dan membagikan materi.</p><p><a class="btn btn-sky" href="/learn/">Buka pusat belajar</a></p></div>
-<div class="posts">${posts.length ? posts.slice(0, 2).map(p => textCard(p.kind === 'guides' ? 'Panduan' : 'Artikel', '/' + p.kind, p)).join('') : '<p class="on-ink">Artikel dan panduan pertama sedang disiapkan.</p>'}</div></div></section>
+${majalah(posts)}
 <section class="sec"><div class="wrap"><h2 class="h2">Prinsip kami</h2><div class="tiles tiles-4 stack">
 <article class="tile c-sky"><span class="tile-n">01</span><h3>Mudah dipakai</h3><p>Setiap alat menyelesaikan satu pekerjaan yang jelas dan berulang.</p>${art('/ill/principle-easy.svg')}</article>
 <article class="tile c-mint"><span class="tile-n">02</span><h3>Privasi sejak awal</h3><p>Alat berjalan di peramban Anda; tanpa akun murid dan tanpa pengumpulan isi dokumen.</p>${art('/ill/principle-privacy.svg')}</article>
@@ -209,7 +218,7 @@ ${tut}
     const A = await adsOf(md.words >= ADS_MIN_WORDS), proseHtml = A ? A.content(md.blocks, true) : md.html;
     const appBox = it.app_slug ? `<aside class="appbox c-sky"><b>Coba alatnya</b><h2 class="h3"><a href="/apps/${esc(it.app_slug)}/" data-ev="article_to_app_click" data-ref="${esc(it.app_slug)}">${esc(it.app_title)}</a></h2><p>${esc(it.app_tagline || '')}</p></aside>` : '';
     const body = `<section class="sec sec-ice"><div class="wrap baca-atas baca-${bentukSampul(it)}">${crumbsHtml(cs)}<div class="baca-kepala">${it.cover_key ? `<figure class="baca-sampul">${img(it.cover_key, it.cover_alt, it.cw, it.ch, '', true)}</figure>` : ''}<div class="baca-judul"><span class="chip">${kind}${it.category_name ? ' · ' + esc(it.category_name) : ''}</span><h1>${esc(it.title)}</h1></div>
-<div class="baca-info">${ringkas ? `<p class="kutip">${esc(ringkas)}</p>` : ''}<p class="muted meta">${[it.author_name ? `Oleh ${esc(it.author_name)}` : '', `Terbit ${fmtDate(it.published_at)}`, it.updated_at && fmtDate(it.updated_at) !== fmtDate(it.published_at) ? `Diperbarui ${fmtDate(it.updated_at)}` : '', `${Math.max(1, Math.round(md.words / 200))} menit baca`, !isArt && it.difficulty ? esc(it.difficulty) : '', !isArt && it.duration_min ? `${it.duration_min} menit praktik` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join(' · ')}</p>${bagi(`Bagikan ${nama} ini`)}</div></div></div></section>
+<div class="baca-info">${ringkas ? `<p class="kutip">${esc(ringkas)}</p>` : ''}<p class="muted meta">${[it.author_name ? `Oleh ${esc(it.author_name)}` : '', `Terbit ${fmtDate(it.published_at)}`, it.updated_at && fmtDate(it.updated_at) !== fmtDate(it.published_at) ? `Diperbarui ${fmtDate(it.updated_at)}` : '', `${menitBaca(md.words)}`, !isArt && it.difficulty ? esc(it.difficulty) : '', !isArt && it.duration_min ? `${it.duration_min} menit praktik` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join(' · ')}</p>${bagi(`Bagikan ${nama} ini`)}</div></div></div></section>
 <section class="sec"><div class="wrap baca${toc.length || baru.length ? '' : ' baca-satu'}">${toc.length ? `<nav class="toc" aria-label="Daftar isi"><b>Daftar isi</b><ol>${toc.map(h => `<li><a href="#${h.id}">${esc(h.text)}</a></li>`).join('')}</ol></nav>` : ''}
 <div class="baca-isi"><article class="prose"${!isArt ? ' data-ev-view="guide_opened" data-ref="' + esc(it.slug) + '"' : ''}>${proseHtml}</article>${A ? A.slot('konten-akhir') : ''}${appBox}
 ${tg.length ? `<p class="tags">${tg.map(t => `<span class="chip">${esc(t.name)}</span>`).join(' ')}</p>` : ''}<div class="baca-ajak"><p><b>Bermanfaat? Bagikan ke rekan guru.</b></p>${bagi(`Bagikan ${nama} ini setelah membaca`)}</div></div>

@@ -157,6 +157,47 @@ for (const [nama, l, t] of [['HP', 390, 760], ['tablet tegak', 820, 1100], ['tab
 }
 
 {
+  const kosong = await (await fetch(ORIGIN + '/')).text();
+  ok(kosong.includes('Bacaan terbaru untuk guru') && (kosong.match(/<article class="mj-k/g) || []).length === 3, 'bacaan: tiga artikel tampil tiga kartu');
+  const hapus = db.prepare("UPDATE articles SET status = 'draft' WHERE id LIKE 'u%'"), kembali = db.prepare("UPDATE articles SET status = 'published' WHERE id LIKE 'u%'");
+  hapus.run();
+  const nol = await (await fetch(ORIGIN + '/')).text();
+  ok(nol.includes('pertama sedang disiapkan') && !nol.includes('class="mj"'), 'bacaan: tanpa artikel tampil keterangan');
+  db.prepare("UPDATE articles SET status = 'published' WHERE id = 'u1'").run();
+  const satu = await (await fetch(ORIGIN + '/')).text();
+  ok(satu.includes('mj-utama') && !satu.includes('mj-daftar'), 'bacaan: satu artikel tampil sebagai sampul saja');
+  kembali.run();
+  const kata = 'kata '.repeat(1000), hari = (n) => new Date(Date.now() - n * 864e5).toISOString();
+  db.prepare("UPDATE articles SET title = ?, body_md = ?, cover_key = 'og-default.png' WHERE id = 'u1'").run('Judul "panjang" <b>uji</b> ' + 'pembelajaranberdiferensiasi'.repeat(3), kata);
+  db.prepare("INSERT INTO guides (id,title,slug,summary,body_md,status,published_at) VALUES ('g1','Panduan uji','uji-1','Ringkas',?,'published',?)").run('kata '.repeat(600), hari(1.5));
+  for (let i = 4; i <= 6; i++) db.prepare("INSERT INTO articles (id,title,slug,excerpt,status,published_at) VALUES (?,?,?,?,'published',?)").run('u' + i, 'Artikel uji ' + i, 'uji-' + i, 'Ringkasan uji.', hari(i));
+  const html = await (await fetch(ORIGIN + '/')).text(), bagian = html.slice(html.indexOf('class="mj-kepala"'), html.indexOf('Prinsip kami'));
+  const menit = [...bagian.matchAll(/<span>(\d+) menit baca/g)].map((x) => Number(x[1])), tujuan = [...bagian.matchAll(/<h3><a href="([^"]+)"/g)].map((x) => x[1]);
+  ok(menit.join() === '5,3,1,1,1' && tujuan.join() === '/articles/uji-1/,/guides/uji-1/,/articles/uji-2/,/articles/uji-3/,/articles/uji-4/', `bacaan: lima terbaru berurutan, menit dari isi masing-masing ${menit}`);
+  const halaman = await (await fetch(ORIGIN + '/articles/uji-1/')).text();
+  ok(halaman.includes('5 menit baca') && !bagian.includes('<b>uji</b>'), 'bacaan: menit sama dengan halaman artikel, judul diamankan');
+  for (const [l, t] of [[320, 640], [390, 760], [700, 1000], [890, 1280], [1280, 800]]) {
+    const { c, p, galat } = await buka(l, t);
+    await p.locator('.mj').scrollIntoViewIfNeeded();
+    const u = await p.evaluate(() => {
+      const kotak = (s) => document.querySelector(s).getBoundingClientRect(), utama = kotak('.mj-utama'), daftar = kotak('.mj-daftar');
+      return { luber: document.documentElement.scrollWidth - innerWidth, samping: daftar.left > utama.right, keluar: [...document.querySelectorAll('.mj-k *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length, kecil: [...document.querySelectorAll('.mj-pil a')].filter((e) => e.offsetHeight < 44).length };
+    });
+    ok(u.luber <= 0 && !u.keluar && !u.kecil && u.samping === (l >= 700) && !galat.length, `bacaan ${l}px: muat, tombol cukup besar, ${u.samping ? 'dua kolom' : 'satu kolom'} ${galat.join('; ')}`);
+    if (process.env.FOTO) await p.locator('.sec-black').screenshot({ path: `${process.env.FOTO}/bacaan-${l}.png` });
+    if (l === 390) {
+      await p.locator('.mj-daftar').scrollIntoViewIfNeeded();
+      await p.waitForTimeout(500);
+      const g = await p.locator('.mj-daftar .mj-img').first().boundingBox();
+      await p.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
+      await p.waitForURL('**/guides/uji-1/');
+      ok(true, 'bacaan: mengetuk gambar membuka tulisan');
+    }
+    await c.close();
+  }
+}
+
+{
   const { c, p } = await buka(390, 760, { javaScriptEnabled: true, reducedMotion: 'reduce' });
   await keKartu(p);
   await p.getByRole('button', { name: 'Aplikasi berikutnya' }).click();

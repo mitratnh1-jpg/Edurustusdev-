@@ -1,4 +1,4 @@
-# Beranda: Hero dan geseran aplikasi
+# Beranda: Hero, geseran aplikasi, dan bacaan
 
 ## Hero
 
@@ -16,6 +16,15 @@
 - Mouse: tombol panah atau tarik kartu. Tarikan tidak membuka aplikasi; klik biasa membukanya. Roda mouse tetap menggulir halaman.
 - Papan ketik: panah kiri dan kanan saat baris terfokus.
 - Pengaturan "kurangi gerak" dihormati.
+
+## Bacaan terbaru (bagian hitam)
+
+- Fungsi `majalah` dan `kartuMajalah` di `worker/public.ts`, gaya `.mj-*` di `web/public/edu.css`.
+- Menampilkan lima artikel atau panduan terbaru: satu sampul besar dan empat judul bergambar. Mulai lebar 700 px dua kolom; di bawahnya satu kolom.
+- Seluruh kartu bisa diketuk. Tombol di atasnya menuju Pusat belajar, Artikel, dan Panduan.
+- Sampul mendatar mengisi kotak. Sampul tegak atau yang ukurannya tidak tercatat ditampilkan utuh pada tulisan utama. Tulisan tanpa sampul memakai ilustrasi situs.
+- Menit baca memakai rumus yang sama dengan halaman artikel (`wordCount`, 200 kata per menit).
+- Beban: jumlah permintaan ke database tetap. Isi lima tulisan ikut dibaca, paling banyak lima baris tambahan setiap kali halaman disusun ulang; hasilnya tersimpan di cache lima menit.
 
 ## Berkas gaya dan skrip
 
