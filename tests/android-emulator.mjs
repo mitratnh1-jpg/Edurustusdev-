@@ -62,9 +62,15 @@ if (API >= 34) {
     const rujukan = await jalan('document.referrer');
     console.log('document.referrer:', rujukan, '| agen:', await jalan('navigator.userAgent'));
     ok(String(rujukan).startsWith(`android-app://${PKG}`), 'TWA: rujukan aplikasi terbaca web');
-    console.log('Digital Goods:', await jalan("(async()=>{if(!('getDigitalGoodsService' in window))return 'tidak ada';try{const s=await getDigitalGoodsService('https://play.google.com/billing');window.dgs=s;try{return 'daftar: '+(await s.getDetails(['hadir_pro_guru'])).length}catch(e){return 'tersambung, toko menolak: '+e.message}}catch(e){return 'gagal: '+e.message}})()"));
-    const layanan = sh(`dumpsys activity services ${PKG}`);
-    console.log(layanan.split('\n').filter((x) => /ServiceRecord|baseIntent|intent=|app=/.test(x)).slice(0, 8).join('\n'));
+    console.log('Kebijakan halaman:', await jalan("(async()=>{const r=await fetch(location.href,{cache:'no-store'});return JSON.stringify({url:location.href,payment:document.featurePolicy&&document.featurePolicy.allowsFeature('payment'),sw:!!(navigator.serviceWorker&&navigator.serviceWorker.controller),header:r.headers.get('permissions-policy')})})()"));
+    adb('logcat', '-c');
+    const TOKO = "(async()=>{if(!('getDigitalGoodsService' in window))return 'tidak ada';try{const s=await getDigitalGoodsService('https://play.google.com/billing');try{return 'daftar: '+(await s.getDetails(['hadir_pro_guru'])).length}catch(e){return 'getDetails: '+e.message}}catch(e){return 'layanan: '+e.message}})()";
+    const toko = await jalan(TOKO);
+    console.log('Digital Goods:', toko);
+    await jeda(2000);
+    console.log(adb('logcat', '-d').split('\n').filter((x) => /TWA|Trusted|DigitalGoods|PermissionUpdater|OriginVerif|AndroidRuntime|DelegationService|rutusdev|PlayBilling|BillingClient/i.test(x)).slice(-60).map((x) => x.slice(0, 260)).join('\n'));
+    console.log(sh(`dumpsys activity services ${PKG}`).split('\n').slice(0, 25).join('\n'));
+    console.log(sh(`dumpsys package ${PKG} | grep -iE "verif|domain|app.edu" | head -20`));
     const tautan = `intent://reminder?d=${sandi(JADWAL)}#Intent;scheme=hadirguru;package=${PKG};end`;
     await jalan(`(()=>{const a=document.createElement('a');a.href=${JSON.stringify(tautan)};a.target='_top';a.textContent='x';document.body.append(a);a.click();return 1})()`);
     ok(!!(await cari('reminderHead', 'Pasang pengingat', 20)), 'TWA: ketukan tautan intent di Chrome membuka layar pengingat');
