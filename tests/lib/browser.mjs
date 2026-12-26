@@ -46,8 +46,8 @@ export const ME = {
 
 const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range' };
 
-export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000, jeda = 0, init, gagalHapus, gangguan } = {}) {
-  const c = await b.newContext({ viewport: { width: lebar, height: tinggi }, serviceWorkers: 'block', acceptDownloads: true });
+export async function guru(b, { lebar = 1300, tinggi = 850, db = {}, maks = 1000, jeda = 0, init, gagalHapus, gangguan, konteks = {} } = {}) {
+  const c = await b.newContext({ viewport: { width: lebar, height: tinggi }, serviceWorkers: 'block', acceptDownloads: true, ...konteks });
   await c.addInitScript(([k, v, a]) => { localStorage.setItem(k, v); localStorage.setItem('edu.ai-notice', '1'); localStorage.setItem('edu.alur', a); }, [`sb-${REF}-auth-token`, JSON.stringify(sesi), JSON.stringify(SEMUA)]);
   if (init) await c.addInitScript(init);
   const tulis = [];

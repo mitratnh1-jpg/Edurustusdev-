@@ -18,6 +18,17 @@
   :focus-visible { outline: 2px solid #0369a1; outline-offset: 2px; }
 }
 
+@media screen {
+  .edu-app :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"])) {
+    min-height: 44px;
+    min-width: 40px;
+  }
+  .edu-app :is(td, th) :is(button, select, input:not([type="checkbox"], [type="radio"], [type="hidden"])) {
+    min-height: 40px;
+    min-width: 36px;
+  }
+}
+
 .neo-box, .neo-box-lg {
   background-color: #ffffff;
   border: 1px solid #e5e0da;

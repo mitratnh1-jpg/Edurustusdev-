@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AttendanceRecord, ClassRoom, GradeRecord, Student } from '../types';
+import { belumTermuat } from '../lib/statusMuat';
 import { queryKeys, recordsPrefix } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
@@ -228,6 +229,7 @@ export function useStudents(activeClass: ClassRoom | null, enabled = true) {
   return {
     students: query.data ?? EMPTY_STUDENTS,
     isLoading: query.isLoading,
+    gagal: belumTermuat(query),
     addStudent,
     editStudent,
     deleteStudent,

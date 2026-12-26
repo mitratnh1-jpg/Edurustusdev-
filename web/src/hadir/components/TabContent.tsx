@@ -15,6 +15,8 @@ import { DashboardView } from './DashboardView';
 import { RiskScoringView } from './RiskScoringView';
 import { ProfileView } from './ProfileView';
 import { JadwalView } from './jadwal/JadwalView';
+import { KerangkaIsi } from './common/Kerangka';
+import { GagalMuat } from './common/GagalMuat';
 import type { Jadwal } from '../../lib/jadwal';
 import type { useJadwal } from '../hooks/useJadwal';
 import type { Workspace } from '../hooks/useWorkspace';
@@ -43,17 +45,8 @@ interface TabContentProps {
   onMulaiJadwal: (j: Jadwal) => void;
   awalSesi: { mapel: string; jam: string; n: number } | null;
   onAwalDipakai: () => void;
+  onMuatUlang: () => void;
 }
-
-const TabLoading: React.FC = () => (
-  <div
-    role="status"
-    className="bg-white rounded-2xl p-8 border border-[#e5e0da] shadow-sm text-center max-w-xl mx-auto my-6"
-  >
-    <div className="w-8 h-8 mx-auto mb-3 border border-[#e5e0da] border-t-transparent rounded-full animate-spin" />
-    <p className="text-xs font-bold text-slate-600">Memuat data kelas...</p>
-  </div>
-);
 
 /**
  * Memilih tampilan sesuai tab aktif dan menyalurkan data yang SUDAH dimuat lazy
@@ -78,6 +71,7 @@ export const TabContent: React.FC<TabContentProps> = ({
   onMulaiJadwal,
   awalSesi,
   onAwalDipakai,
+  onMuatUlang,
 }) => {
   const {
     classes,
@@ -121,13 +115,30 @@ export const TabContent: React.FC<TabContentProps> = ({
       supabase: false,
     }[activeTab];
 
-  if (isTabLoading) return <TabLoading />;
+  if (isTabLoading) return <KerangkaIsi />;
+
+  const kehadiranGagal = sessionsApi.gagal || recordsApi.gagalKelas;
+  const tabGagal = {
+    presensi: studentsApi.gagal || sessionsApi.gagal || recordsApi.gagalSesi,
+    rekap: studentsApi.gagal || kehadiranGagal,
+    penilaian: studentsApi.gagal || gradesApi.gagal,
+    murid: studentsApi.gagal,
+    jurnal: journalsApi.gagal,
+    keuangan: studentsApi.gagal || financesApi.gagal,
+    statistik: studentsApi.gagal || kehadiranGagal || gradesApi.gagal || financesApi.gagal,
+    risiko: studentsApi.gagal || kehadiranGagal || gradesApi.gagal,
+    profil: false,
+    jadwal: false,
+    supabase: false,
+  }[activeTab];
+
+  if (tabGagal) return <GagalMuat judul="Data belum bisa dimuat" isi="Periksa koneksi internet. Data Anda di cloud tidak berubah." onCoba={onMuatUlang} />;
 
   switch (activeTab) {
     case 'presensi':
       if (activeClass && ringkas(jalur))
         return (
-          <Suspense fallback={<TabLoading />}>
+          <Suspense fallback={<KerangkaIsi />}>
             <PresensiTanggal
               jalur={jalur}
               activeClass={activeClass}

@@ -13,6 +13,7 @@ interface NavbarProps {
   activeClass?: ClassRoom | null;
   onSelectClass: (cls: ClassRoom) => void;
   onOpenClassManagement?: () => void;
+  siap?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -21,6 +22,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeClass,
   onSelectClass,
   onOpenClassManagement,
+  siap = true,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
@@ -45,13 +47,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
             }}
             className="eh-btn"
+            disabled={!siap}
             title="Ganti kelas"
             aria-haspopup="menu"
             aria-expanded={dropdownOpen}
           >
             <GraduationCap aria-hidden="true" className="text-[#0369A1] hidden sm:block" />
             <span className="max-w-[84px] min-[360px]:max-w-[110px] sm:max-w-[200px] truncate">
-              {activeClass?.nama || (classes.length > 0 ? 'Pilih kelas' : '+ Buat kelas')}
+              {activeClass?.nama || (!siap ? 'Kelas' : classes.length > 0 ? 'Pilih kelas' : '+ Buat kelas')}
             </span>
             <ChevronDown aria-hidden="true" />
           </button>

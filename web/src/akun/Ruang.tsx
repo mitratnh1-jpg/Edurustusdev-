@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { addToCart, appStatus, APPS, BRAND, canOpen, db, gameTierLabel, rp, tgl, type AppDef, type Me } from './lib';
 import { PlanInfo } from './Plans';
 import { APP_NOTE, isApp } from '../lib/appMode';
@@ -271,6 +271,8 @@ export function MenuAkun({ app, apps, nav, home, go }: { app: AppDef | null; app
 
 export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: AppDef[]; go: (slug: string) => void; back: () => void; nav: MenuNav; trial?: boolean }) {
   const [ready, setReady] = useState(false);
+  const [gagal, setGagal] = useState(false);
+  const [coba, setCoba] = useState(0);
   const [cloud, setCloud] = useState(false);
   const [lib, setLib] = useState(false);
   const [guide, setGuide] = useState(() => !seen(app.slug));
@@ -287,7 +289,16 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
   const step = (k: 'studio' | 'guide') => history.pushState({ edu: 1, step: k }, '', window.location.hash);
   const mulai = () => { const st = history.state as { step?: string } | null; setStarted(true); setGuide(false); if (st && st.step === 'guide') history.back(); else step('studio'); };
   const tutor = () => { setGuide(true); step('guide'); };
+  const ulang = useCallback(() => { setGagal(false); setReady(false); setCoba(n => n + 1); }, []);
+  useEffect(() => {
+    if (!gagal) return;
+    window.addEventListener('online', ulang);
+    return () => window.removeEventListener('online', ulang);
+  }, [gagal, ulang]);
   const check = () => {
+    let terbuka = false;
+    try { terbuka = !!ref.current?.contentDocument; } catch { terbuka = false; }
+    if (!terbuka) { setGagal(true); return; }
     setReady(true);
     let n = 0;
     const t = setInterval(() => { const w = win(), ok = !!w?.EDU_CLOUD; if (ok || ++n > 20) { clearInterval(t); setCloud(ok); setLib(!!w?.EDU_PUSTAKA); } }, 250);
@@ -315,8 +326,17 @@ export function Frame({ app, apps, go, back, nav, trial }: { app: AppDef; apps: 
       </header>
       {guide && <Guide app={app} start={mulai} />}
       {started && <>
-        {!ready && !guide && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
-        <iframe ref={ref} key={app.slug} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); setLib(false); check(); }} />
+        {!ready && !gagal && !guide && <div className="absolute inset-x-0 top-[74px] p-6" aria-hidden="true"><div className="h-6 w-1/3 rounded bg-neutral-200 animate-pulse" /><div className="mt-4 h-40 rounded bg-neutral-100 animate-pulse" /></div>}
+        {gagal && !guide && (
+          <div role="alert" className="mx-auto w-full max-w-md px-4 pt-8">
+            <div className="rt-card p-5">
+              <h2 className="text-lg font-semibold">{navigator.onLine ? `${app.name} belum bisa dibuka` : 'Tidak ada internet'}</h2>
+              <p className="mt-1 text-sm text-neutral-700">{app.name} perlu internet untuk dibuka. Data yang sudah tersimpan tetap aman. Halaman ini terbuka sendiri begitu internet kembali.</p>
+              <button type="button" className="rt-btn rt-btn-primary mt-3 min-h-11" onClick={ulang}>Coba lagi</button>
+            </div>
+          </div>
+        )}
+        <iframe ref={ref} key={app.slug + coba} src={app.path} title={app.name} className={`ruang-frame w-full border-0${guide || gagal ? ' hidden' : ''}`} allow="clipboard-read; clipboard-write; fullscreen" onLoad={() => { setCloud(false); setLib(false); check(); }} />
       </>}
     </div>
   );

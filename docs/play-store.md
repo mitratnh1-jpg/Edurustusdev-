@@ -131,6 +131,9 @@ Proyek TWA ada di `android/`, dibuat dengan Bubblewrap 1.28.1 (`@bubblewrap/core
 - `compileSdkVersion 36`, `targetSdkVersion 36` (wajib untuk aplikasi baru sejak 31 Agustus 2026), `minSdkVersion 24`.
 - `com.google.androidbrowserhelper:androidbrowserhelper:2.8.0` dan `com.google.androidbrowserhelper:billing:1.2.0` (Play Billing Library 8). `PaymentActivity`, `PaymentService`, dan `DigitalGoodsRequestHandler` sudah terpasang.
 - Host `app.edu.rutusdev.com`, `startUrl` `/akun/`, paket `com.rutusdev.edu.hadir`, notifikasi web mati (`enableNotifications: false`), fallback Custom Tabs.
+- `DelegationService` menyala (`enabled` dan `exported` bernilai `true`) sejak versi 1.2.0 (`versionCode` 3), karena Chrome memakainya untuk Digital Goods API. Templat Bubblewrap mengikat layanan ini ke `enableNotifications`, sehingga pada versi 1.0 dan 1.1 pembelian tidak bisa berjalan. Pemanggil layanan diperiksa oleh Android Browser Helper: hanya peramban yang membuka aplikasi yang dilayani. Notifikasi web tetap mati: `onAreNotificationsEnabled` dan `onNotifyNotificationWithChannel` mengembalikan `false`, dan perintah izin notifikasi web dijawab kosong. Setelah `bubblewrap update`, pasang kembali kedua hal ini.
+- Di Android 12 ke atas Chrome hanya menyambung ke layanan itu bila Android sudah mengakui tautan `app.edu.rutusdev.com` milik aplikasi (`adb shell pm get-app-links com.rutusdev.edu.hadir` menampilkan `verified`). Aplikasi dari Play Store diakui lewat sidik jari di `assetlinks.json`; APK uji dari komputer tidak, dan akan menjawab `clientAppUnavailable`. `tests/android-emulator.mjs` meniru keadaan terverifikasi, lalu memastikan Chrome benar-benar tersambung ke layanan.
+- Isi AAB diperiksa di GitHub Actions oleh `tests/android-paket.mjs`: versi Play Billing Library di dalam paket, layanan yang menyala, target API, nomor versi, daftar izin, dan tidak adanya SDK iklan atau analitik.
 - Pengingat mengajar lokal (`docs/PENGINGAT-MENGAJAR.md`), sejak versi 1.1.0 (`versionCode` 2). Izinnya: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`. `USE_EXACT_ALARM`, yang dibatasi kebijakan Google Play, tidak dipakai.
 - Tanpa SDK iklan atau analitik. Tidak ada keystore, AAB, atau kata sandi di repo (`android/.gitignore`). Kunci unggah dibaca dari variabel lingkungan `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
@@ -187,6 +190,17 @@ Tombol Masuk dengan Google: bila stylesheet Google belum atau tidak termuat, tom
 Header `Permissions-Policy` `/akun/` di host app diubah Worker dari `payment=()` menjadi `payment=(self)` agar `PaymentRequest` Google Play Billing bisa dipanggil; host web tetap `payment=()`.
 
 Beranda di app dipadatkan: tanpa kotak "Satu alur", tanpa pill PRO dan tombol kembali ganda di bingkai modul, kuota dalam satu baris yang bisa dibuka ("Kuota dan pemakaian"), modul terkunci diringkas dalam satu kartu "Belum termasuk paket", dan kartu Jadwal hari ini hanya tampil bila Hadir termasuk paket. Uji: `tests/e2e-app-nav.mjs`.
+
+## Saat memuat dan saat internet putus
+
+- **Beranda.** Selama data akun belum datang, kartu atas hanya menulis "Menyiapkan data akun Anda." Bila gagal, tertulis "Paket dan data Anda tidak berubah", kerangka berhenti, dan ada tombol Coba lagi. Teks "belum memiliki akses" hanya muncul bila server benar-benar menjawab demikian. Data dimuat lagi sendiri saat peristiwa `online`.
+- **Ruang kerja (`Frame` di `web/src/akun/Ruang.tsx`).** Bila halaman aplikasi gagal dimuat, dokumen iframe tidak bisa dibaca. Keadaan itu menampilkan kartu "Tidak ada internet" dengan tombol Coba lagi dan pemuatan ulang sendiri saat `online`. Aplikasi yang sudah terbuka tidak ditutup ketika internet putus.
+- **Hadir.** `web/src/hadir/main.tsx` langsung menggambar kerangka sebelum berkas lain dimuat; pemeriksaan sesi dan data kelas memakai kerangka yang sama (`components/common/Kerangka.tsx`), jadi tidak ada layar putih atau lingkaran berputar.
+- **Data gagal dimuat bukan data kosong.** Bila daftar kelas atau murid gagal dimuat, Hadir menampilkan "Data kelas belum bisa dimuat" dan tidak membuka langkah awal, supaya guru tidak membuat kelas ganda. Penentunya `web/src/hadir/lib/statusMuat.ts`.
+- **Ukuran tombol.** Di aplikasi (`.edu-app`), tombol dan isian Hadir minimal 44 piksel tingginya, dan 40 piksel di dalam tabel (`web/src/hadir/index.css`). Tampilan web tidak berubah.
+- **Bilah langkah studio.** Kelas `edu-app-top` dan `edu-web-top` dipasang `edu-ruang.js` di awal halaman, sehingga bilah langkah tidak tampil di bawah dulu lalu pindah ke atas.
+
+Uji: `tests/e2e-app-muat.mjs` (bagian dari `npm run test:akun:e2e`).
 
 ## Google Play Billing (khusus Android)
 

@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClassRoom, FinanceTransaction } from '../types';
+import { belumTermuat } from '../lib/statusMuat';
 import { queryKeys } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
@@ -73,6 +74,7 @@ export function useFinances(activeClass: ClassRoom | null, enabled = true) {
   return {
     finances,
     isLoading: query.isLoading,
+    gagal: belumTermuat(query),
     addTransaction,
     deleteTransaction,
   };

@@ -43,10 +43,14 @@ const wib = (...t) => Date.UTC(...t) - 7 * 3600000;
 await siap();
 console.log('API', API, sh('dumpsys package com.android.chrome | grep versionName').trim().split('\n')[0]);
 ok(/Success/.test(adb('install', '-r', '-g', APK)), 'APK terpasang');
+const cariLayanan = sh(API >= 26 ? 'cmd package query-services --components -a android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE' : `dumpsys package ${PKG}`);
+ok(cariLayanan.includes(`${PKG}/.DelegationService`), 'layanan Play Billing bisa ditemukan Chrome');
 if (API >= 33) sh(`pm revoke ${PKG} android.permission.POST_NOTIFICATIONS`);
 
 if (API >= 34) {
-  sh("echo 'chrome --disable-fre --no-first-run --no-default-browser-check --remote-allow-origins=*' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome");
+  sh("echo 'chrome --disable-fre --no-first-run --no-default-browser-check --remote-allow-origins=* --disable-digital-asset-link-verification-for-url=https://app.edu.rutusdev.com' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome");
+  sh(`pm set-app-links --package ${PKG} 1 app.edu.rutusdev.com; pm set-app-links-user-selection --user cur --package ${PKG} true app.edu.rutusdev.com`);
+  console.log('tautan aplikasi:', sh(`pm get-app-links ${PKG}`).split('\n').filter((x) => /app\.edu/.test(x)).join(' ').trim());
   sh(`am start -W -n ${PKG}/.LauncherActivity`);
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
   const laman = await tunggu(async () => { try { return (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page' && /app\.edu\.rutusdev\.com/.test(t.url)); } catch { return null; } }, 60);
@@ -56,10 +60,21 @@ if (API >= 34) {
     const ws = new WebSocket(laman.webSocketDebuggerUrl);
     await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
     let no = 0;
-    const jalan = (expression) => new Promise((r) => { const id = ++no; const f = (e) => { const d = JSON.parse(e.data); if (d.id === id) { ws.removeEventListener('message', f); r(d.result?.result?.value); } }; ws.addEventListener('message', f); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, userGesture: true, returnByValue: true } })); setTimeout(() => r(undefined), 15000); });
+    const jalan = (expression) => new Promise((r) => { const id = ++no; const f = (e) => { const d = JSON.parse(e.data); if (d.id === id) { ws.removeEventListener('message', f); r(d.result?.result?.value); } }; ws.addEventListener('message', f); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, userGesture: true, awaitPromise: true, returnByValue: true } })); setTimeout(() => r(undefined), 15000); });
     const rujukan = await jalan('document.referrer');
     console.log('document.referrer:', rujukan, '| agen:', await jalan('navigator.userAgent'));
     ok(String(rujukan).startsWith(`android-app://${PKG}`), 'TWA: rujukan aplikasi terbaca web');
+    const kebijakan = "JSON.stringify([(performance.getEntriesByType('navigation')[0]||{}).responseStatus||0,!!document.querySelector('link[rel=manifest][href=\"/manifest.webmanifest\"]'),document.featurePolicy.allowsFeature('payment')])";
+    const halaman = await tunggu(async () => { const h = await jalan(kebijakan); if (/true,true\]$/.test(String(h))) return h; await jalan('location.reload()'); await jeda(6000); return null; }, 6);
+    ok(!!halaman, 'TWA: halaman aplikasi mengizinkan pembayaran Google Play');
+    adb('logcat', '-c');
+    const toko = await jalan("(async()=>{if(!('getDigitalGoodsService' in window))return 'tidak ada';try{const s=await getDigitalGoodsService('https://play.google.com/billing');try{return 'produk: '+(await s.getDetails(['hadir_pro_guru'])).length}catch(e){return 'getDetails: '+e.message}}catch(e){return 'layanan: '+e.message}})()");
+    const layanan = sh(`dumpsys activity services ${PKG}`);
+    console.log('Digital Goods:', toko);
+    if (!ok(/^(produk|getDetails): /.test(String(toko)) && !/clientAppUnavailable/.test(toko) && /ServiceRecord\{[^}]*DelegationService/.test(layanan), 'TWA: Chrome tersambung ke layanan Play Billing di aplikasi')) {
+      console.log(layanan.slice(0, 1500), sh(`pm get-app-links ${PKG}`));
+      console.log(adb('logcat', '-d').split('\n').filter((x) => /TWA|DigitalGoods|DelegationService|AndroidRuntime|Billing/.test(x) && !/Wifi|Connectivity/.test(x)).slice(-40).map((x) => x.slice(0, 240)).join('\n'));
+    }
     const tautan = `intent://reminder?d=${sandi(JADWAL)}#Intent;scheme=hadirguru;package=${PKG};end`;
     await jalan(`(()=>{const a=document.createElement('a');a.href=${JSON.stringify(tautan)};a.target='_top';a.textContent='x';document.body.append(a);a.click();return 1})()`);
     ok(!!(await cari('reminderHead', 'Pasang pengingat', 20)), 'TWA: ketukan tautan intent di Chrome membuka layar pengingat');
