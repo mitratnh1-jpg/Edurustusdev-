@@ -42,7 +42,8 @@ export function useAttendanceSessions(activeClass: ClassRoom | null, enabled = t
   });
 
   const createMutation = useMutation({
-    mutationFn: (session: AttendanceSession) => repo!.sessions.create(session),
+    mutationFn: (session: AttendanceSession) =>
+      repo!.sessions.create(session, () => showToast('Server sedang sibuk', 'Pembuatan sesi dicoba lagi otomatis. Biarkan halaman ini terbuka.')),
     onSuccess: (created) => {
       queryClient.setQueryData<AttendanceSession[]>(
         queryKeys.sessions(s, created.classId),

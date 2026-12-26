@@ -2,6 +2,15 @@
 
 ## Ringkasan
 
+### Banyak guru masuk dan absen bersamaan
+
+- Guru tidak lagi dikeluarkan dari akun saat layanan login sedang ramai. Sesi disimpan dan diperpanjang lagi otomatis, di Akun, Hadir, dan SADIRA PRO.
+- Pesan jelas saat masuk terlalu ramai, email terlalu sering diminta, atau server sibuk.
+- Membuat sesi presensi dicoba lagi otomatis paling banyak 3 kali bila server sibuk, tanpa sesi ganda dan tanpa menghapus isian.
+- **Perlu SQL database cloud:** `supabase/migrations/20270113000000_edu_akun_ringan.sql`, sesudah `20270112000000`. Boleh dipasang sebelum atau sesudah web terbit. Pemeriksaan akun lebih ringan dan satu indeks ganda dihapus. Tidak mengubah data.
+- Tanpa dependensi baru. Beban server turun; permintaan tambahan hanya saat server sibuk (ada jeda dan batas).
+- Pembatalan: kembalikan PR ini; langkah SQL ada di `docs/EDU-PRO.md`, bagian "Banyak guru masuk bersamaan". Rincian juga di `docs/HADIR.md`.
+
 ### Aplikasi Android: memuat, tanpa internet, dan Play Billing (versi 1.2.0)
 
 - Akun PRO tidak lagi melihat tulisan "belum memiliki akses" saat memuat atau tanpa internet. Beranda dan ruang kerja menampilkan pesan yang jelas, tombol Coba lagi, dan memuat ulang sendiri saat internet kembali.

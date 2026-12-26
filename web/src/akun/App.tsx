@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import TombolEkspor from './Ekspor';
 import { api, appByPath, APPS, BLOKIR, BRAND, TAGLINE, canOpen, clearHint, configured, daysLeft, db, friendly, getCart, isPro, rapikanMe, readFlow, rpc, saveFlow, saveHint, SERVICES, tgl, type Cloud, type Flow, type Me } from './lib';
+import { SESI_TERTUNDA } from '../lib/sesiAkun';
 import { FreeList, Hub } from './Hub';
 import { CartView, useCart } from './Cart';
 import { Frame, MenuAkun, Ruang, type MenuNav } from './Ruang';
@@ -74,8 +75,8 @@ export default function App() {
 
   useEffect(() => {
     if (!configured) { setSession(null); return; }
-    db().auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = db().auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true); if (ev === 'SIGNED_OUT') clearHint(); setTimeout(() => window.dispatchEvent(new Event('edu-ruang')), 0); });
+    db().auth.getSession().then(({ data, error }) => { if (!data.session && error?.name === 'AuthRetryableFetchError') setTutup(SESI_TERTUNDA); setSession(data.session); });
+    const { data } = db().auth.onAuthStateChange((ev, s) => { if (s) setTutup(''); setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true); if (ev === 'SIGNED_OUT') clearHint(); setTimeout(() => window.dispatchEvent(new Event('edu-ruang')), 0); });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => { document.documentElement.classList.toggle('edu-in', !!session); }, [session]);

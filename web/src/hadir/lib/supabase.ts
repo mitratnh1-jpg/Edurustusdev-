@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getStoredSupabaseConfig } from '../services/supabaseService';
-import { periksaSesi } from '../../lib/sesiAkun';
+import { jagaSesi, periksaSesi } from '../../lib/sesiAkun';
 
 const BATAS_KEEPALIVE = 12_000;
 let ditutup = false;
@@ -16,8 +16,9 @@ const kirim: typeof fetch = (url, opsi) =>
 
 const JEDA_PERIKSA = 30_000;
 let periksaTerakhir = 0;
+const kirimTerjaga = jagaSesi(kirim);
 const ambil: typeof fetch = async (url, opsi) => {
-  const r = await kirim(url, opsi);
+  const r = await kirimTerjaga(url, opsi);
   if (r.status === 401 && String(url).includes('/rest/v1/') && Date.now() - periksaTerakhir > JEDA_PERIKSA) {
     periksaTerakhir = Date.now();
     setTimeout(() => { if (cachedClient) periksaSesi(cachedClient).catch(() => undefined); }, 0);
