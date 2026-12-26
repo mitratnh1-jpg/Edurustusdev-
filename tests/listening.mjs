@@ -123,6 +123,9 @@ if (chromium) {
     await g.getByRole('button', { name: 'Pilih Basic' }).click();
     await g.fill('#st-t', 'Introducing Yourself'); await g.click('#st-t-manual'); await g.getByRole('button', { name: 'Buat lembar dan susun manual' }).click(); await g.getByRole('button', { name: 'Tambah blok Listening' }).click();
     const b = g.locator('article').filter({ hasText: 'Listening' }).last();
+    await g.waitForFunction(() => document.activeElement.id.startsWith('blk-'));
+    await b.getByLabel('Teks yang dibacakan').click(); await g.keyboard.type('Halo.'); await b.getByRole('button', { name: 'Putar audio' }).click();
+    ok(await g.evaluate(() => UJI.ucap.splice(0).length) === 1, `LKPD ${lebar}: tekanan pertama setelah mengetik langsung bersuara`);
     await b.getByLabel('Teks yang dibacakan').fill('Hello, my name is Ana. I live near the market.'); await b.getByLabel('Bahasa suara').selectOption('en-GB');
     await b.getByRole('button', { name: 'Putar audio' }).click(); ok(await g.evaluate(() => UJI.ucap[0].l === 'en-GB'), `LKPD ${lebar}: tombol coba di editor memakai en-GB`);
     ok(await luber(g) <= 0 && await kecil(g) === 0, `LKPD ${lebar}: editor tidak meluber`); await b.screenshot({ path: join(dir, `lkpd-editor-${lebar}.png`) });

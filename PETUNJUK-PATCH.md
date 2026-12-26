@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+### Worksheet Studio: tombol "Putar audio" langsung bersuara
+
+- Setelah mengetik teks listening di editor LKPD, tekanan pertama pada "Putar audio" dulu hilang karena tombolnya dibangun ulang tepat saat ditekan. Kini tombol hanya dibangun ulang bila teks atau bahasanya berubah.
+- Tanpa SQL, tanpa dependensi baru, tanpa beban server. Pembatalan: kembalikan PR ini. Uji: `npm run test:listening`.
+
 ### Beranda: warna bagian "Mulai dari kebutuhan di kelas"
 
 - Latar biru polos diganti gradasi kuning ke biru yang menyambung dari bagian Empat pilar. Bayangan kartu pilar tidak lagi terpotong garis lurus.
