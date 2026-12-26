@@ -1,6 +1,6 @@
 import { getSupabase } from '../lib/supabase';
 import { ambilSemua } from './semuaBaris';
-import { batasWaktu, galatSimpan } from './galatSimpan';
+import { batasWaktu, galatSimpan, sementara } from './galatSimpan';
 import { AttendanceSession, AttendanceRecord, AttendanceStatus, Jalur } from '../types';
 
 const RECORD_COLUMNS = 'id,session_id,student_id,status,keterangan,updated_at';
@@ -95,9 +95,13 @@ export async function fetchAttendanceRecords(sessionIds: string[] = [], ringkas 
   }));
 }
 
+const ULANG_SESI_MS = [1000, 2500, 5000];
+const BATAS_SESI_MS = 10_000;
+
 export async function createAttendanceSession(
   userId: string,
-  session: Omit<AttendanceSession, 'id'> & { id?: string }
+  session: Omit<AttendanceSession, 'id'> & { id?: string },
+  saatUlang?: () => void
 ): Promise<AttendanceSession | null> {
   const supabase = getSupabase();
   const id = session.id || crypto.randomUUID();
@@ -107,23 +111,32 @@ export async function createAttendanceSession(
   const jamPelajaran = session.jamPelajaran || '';
   const catatanKegiatan = materi && kegiatan ? `${materi} — ${kegiatan}` : materi || session.catatan || '';
 
-  const { data, error } = await supabase
-    .from('attendance_sessions')
-    .insert({
-      id,
-      user_id: userId,
-      class_id: session.classId,
-      pertemuan_ke: Number(session.pertemuanKe) || 1,
-      tanggal: session.tanggal,
-      mapel: session.mapel,
-      jam_pelajaran: jamPelajaran,
-      materi,
-      kegiatan,
-      catatan_kegiatan: catatanKegiatan,
-      ...(session.jalur && session.jalur !== 'mapel' ? { jalur: session.jalur } : {}),
-    })
-    .select()
-    .single();
+  const baris = {
+    id,
+    user_id: userId,
+    class_id: session.classId,
+    pertemuan_ke: Number(session.pertemuanKe) || 1,
+    tanggal: session.tanggal,
+    mapel: session.mapel,
+    jam_pelajaran: jamPelajaran,
+    materi,
+    kegiatan,
+    catatan_kegiatan: catatanKegiatan,
+    ...(session.jalur && session.jalur !== 'mapel' ? { jalur: session.jalur } : {}),
+  };
+  const simpan = () => supabase.from('attendance_sessions').insert(baris).select().abortSignal(batasWaktu(BATAS_SESI_MS)).single();
+  let { data, error, status } = await simpan();
+  let ulang = 0;
+  for (; error && sementara(status) && ulang < ULANG_SESI_MS.length; ulang++) {
+    if (!ulang) saatUlang?.();
+    await new Promise((lanjut) => setTimeout(lanjut, ULANG_SESI_MS[ulang] * (0.8 + Math.random() * 0.4)));
+    ({ data, error, status } = await simpan());
+  }
+  if (error && ulang) {
+    const ada = await supabase.from('attendance_sessions').select('*').eq('id', id).abortSignal(batasWaktu(BATAS_SESI_MS)).maybeSingle();
+    if (ada.data) ({ data, error } = { data: ada.data, error: null });
+    else if (sementara(status)) throw new Error('Server sedang sibuk atau internet terputus. Sesi belum bisa dibuat. Isian Anda tetap ada, coba lagi sebentar lagi.');
+  }
 
   if (error || !data) {
     console.error('[attendanceService] createAttendanceSession error:', error);

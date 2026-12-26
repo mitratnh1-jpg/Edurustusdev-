@@ -360,7 +360,7 @@
     if (!auth) return Promise.reject(new Error('Silakan masuk terlebih dahulu.'));
     if (auth.expires_at * 1000 - Date.now() > 60000) return Promise.resolve();
     return request('/auth/v1/token?grant_type=refresh_token', { method: 'POST', anon: true, body: { refresh_token: auth.refresh_token } })
-      .then(saveAuth, function (e) { clearAuth(); throw e; });
+      .then(saveAuth, function (e) { if (e.status >= 400 && e.status < 500 && e.status !== 429) clearAuth(); throw e; });
   }
 
   function rpc(name, args) {

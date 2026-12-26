@@ -159,6 +159,14 @@ Setiap perubahan presensi dan nilai masuk antrean di perangkat (`web/src/hadir/s
 - **Beban:** nilai memakai satu baca kecil dan satu tulis per kelompok murid, menggantikan satu permintaan per murid. Muat ulang nilai saat jendela dibuka lagi menambah sedikit baca. Tanpa migrasi.
 - Uji: `node tests/e2e-hadir-antrean.mjs` (bagian dari `npm run test:hadir:e2e`).
 
+## Membuat sesi saat server sibuk (26 Desember 2026)
+
+- `createAttendanceSession` mencoba lagi sendiri paling banyak 3 kali (jeda sekitar 1, 2,5, lalu 5 detik, diacak 20%) bila koneksi putus, server menjawab 408, 429, atau 5xx, atau tidak menjawab dalam 10 detik. Guru melihat pemberitahuan "Server sedang sibuk".
+- Id sesi dibuat di perangkat dan tetap sama di semua percobaan. Bila percobaan pertama sebenarnya sudah tersimpan tetapi jawabannya hilang, sesi itu dibaca ulang lewat id dan dipakai. Tidak ada sesi ganda.
+- Penolakan aturan (batas 24 sesi, tanggal kembar, hak akses) tidak dicoba ulang. Isian formulir tetap ada bila semua percobaan gagal.
+- Beban: tidak ada permintaan tambahan saat server normal.
+- Uji: `node tests/e2e-ramai.mjs` (bagian dari `npm run test:akun:e2e`).
+
 ## Aturan nilai dan rekap (23 Desember 2026)
 
 - **Satu rumus** untuk layar, cetak, dan Excel: `web/src/hadir/utils/nilaiAkhir.ts`. Nilai akhir = rata-rata formatif 50%, STS 25%, SAS 25%.

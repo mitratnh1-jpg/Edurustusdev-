@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isApp } from '../lib/appMode';
-import { periksaSesi } from '../lib/sesiAkun';
+import { jagaSesi, periksaSesi } from '../lib/sesiAkun';
 
 type Cfg = { apiUrl?: string; publishableKey?: string; anonKey?: string; turnstileSiteKey?: string; googleClientId?: string };
 declare global { interface Window { SADIRA_PRO_CONFIG?: Cfg } }
@@ -14,15 +14,19 @@ export const BANK = { name: 'Bank Mandiri', holder: 'HENDRA SETIAWAN', account: 
 
 let client: SupabaseClient | null = null;
 export function db(): SupabaseClient {
-  if (!client) client = createClient(cfg.apiUrl || 'https://placeholder.supabase.co', KEY || 'placeholder', { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  if (!client) client = createClient(cfg.apiUrl || 'https://placeholder.supabase.co', KEY || 'placeholder', { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: jagaSesi((url, opsi) => fetch(url, opsi)) } });
   return client;
 }
 
 export const BLOKIR = 'Akun dengan email ini diblokir admin dan tidak bisa dipakai masuk. Bila menurut Anda keliru, hubungi admin Rutusdev Edu.';
+export const RAMAI = 'Terlalu banyak yang masuk bersamaan dari jaringan ini. Tunggu sekitar 1 menit lalu coba lagi, atau pakai data seluler.';
 export function friendly(msg: string): string {
   const m = (msg || '').toLowerCase();
   if (m.includes('captcha')) return 'Verifikasi keamanan gagal. Muat ulang verifikasi lalu coba lagi.';
   if (m.includes('banned') || m.includes('diblokir')) return BLOKIR;
+  if (/email rate limit|only request this after/.test(m)) return 'Email terlalu sering diminta. Periksa kotak masuk dan folder spam, lalu coba lagi beberapa menit lagi.';
+  if (/rate limit|too many requests/.test(m)) return RAMAI;
+  if (/^\{\}$|^http 5\d\d|timed out|timeout|gateway|service unavailable/.test(m)) return 'Server sedang sibuk. Tunggu sebentar lalu coba lagi.';
   if (m.includes('database error saving new user')) return 'Email ini tidak bisa dipakai mendaftar. Hubungi admin Rutusdev Edu.';
   if (m.includes('invalid login')) return 'Email atau kata sandi salah.';
   if (m.includes('email not confirmed')) return 'Email belum dikonfirmasi. Buka tautan konfirmasi di kotak masuk Anda.';

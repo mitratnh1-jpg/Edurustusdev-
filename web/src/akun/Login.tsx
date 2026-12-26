@@ -48,6 +48,7 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
   const [gisKey, setGisKey] = useState(0);
   const ts = useRef<TurnstileHandle>(null);
   const back = window.location.origin + '/akun/';
+  useEffect(() => { if (notice) setMsg({ t: 'err', s: notice }); }, [notice]);
   useEffect(() => { if (notice) box.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center' }); }, [notice]);
   const t = isApp() ? { ...TEXT[mode], ...APP_TEXT[mode] } : TEXT[mode];
 

@@ -441,6 +441,16 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 - **Database cloud:** migrasi `20270103000000_edu_keamanan_skala.sql` menulis ulang kebijakan RLS menjadi `(select auth.uid())` (dievaluasi sekali per kueri, makna tetap), menambah batas panjang teks Hadir (`NOT VALID`, data lama tidak diperiksa), dan aksi `health` pada `server_edu_report`. Uji: `supabase/tests/edu_keamanan_skala.sql`.
 - **Batas yang tetap ada:** nilai Worksheet dan materi dihitung di peramban murid (kunci jawaban ada di halaman), jadi murid yang paham teknis bisa mengirim nilai palsu; kuis Quiz Studio dinilai di server. D1 adalah satu database dengan batas 10 GB dan kueri berurutan; pantau di panel Kesehatan server.
 
+### Banyak guru masuk bersamaan (26 Desember 2026)
+
+- **Sesi tidak hilang saat server ramai.** Layanan akun membatasi permintaan per alamat jaringan. Bila perpanjangan sesi dijawab 429, `jagaSesi` (`web/src/lib/sesiAkun.ts`, dipakai Akun dan Hadir) menunggu 1,5 sampai 4 detik lalu meneruskannya sebagai gangguan sementara, sehingga pustaka login mencoba lagi dan tidak menghapus sesi. SADIRA PRO juga hanya menghapus sesi bila ditolak tegas, bukan saat 429, 5xx, atau internet putus.
+- **Pesan masuk:** ramai dari satu jaringan, email terlalu sering diminta, dan server sibuk punya pesan sendiri (`friendly` di `web/src/akun/lib.ts`). Bila sesi lama belum bisa diperpanjang, halaman masuk memberi tahu bahwa guru belum keluar dan membuka sendiri setelah server lega.
+- **Database cloud:** migrasi `20270113000000_edu_akun_ringan.sql`, sesudah `20270112000000`. Delapan fungsi pembantu `edu_me` ditulis ulang sebagai `plpgsql` agar rencana kuerinya disimpan per koneksi. Hasil, hak akses, dan aturan tidak berubah. Indeks `idx_att_records_session` dihapus karena indeks unik `(session_id, student_id)` sudah mencakupnya.
+- **Mundur:** `create index if not exists idx_att_records_session on public.attendance_records(session_id);` lalu jalankan ulang definisi fungsi dari migrasi sebelumnya. Tidak ada data yang diubah.
+- **Batas masuk per jaringan** diatur di Dashboard database cloud: Authentication, Rate Limits. Naikkan sebelum dipakai satu sekolah penuh sekaligus.
+- **Uji beban lokal** (data tiruan 1.000 guru dan 3,5 juta baris presensi, PostgREST dengan 10 koneksi, 1 inti CPU, paling banyak 300 guru): 300 guru mulai dalam 10 detik, buat sesi, dan absen tanpa galat; 95% simpan presensi di bawah 10 ms. Semua mulai dalam 1 detik: buka Hadir (nilai tengah) 2,1 sampai 2,3 detik sebelum migrasi dan 1,4 sampai 1,5 detik sesudahnya, tanpa galat. Angka ini tidak memuat jarak jaringan dan servernya berbeda dari produksi, jadi hanya perkiraan.
+- Uji: `supabase/tests/edu_akun_ringan.sql`, `node tests/e2e-ramai.mjs` (bagian dari `npm run test:akun:e2e`).
+
 ## Notifikasi admin (lonceng di panel admin)
 
 Kabar admin: pendaftar baru, tagihan, pembayaran menunggu verifikasi, paket aktif, pembelian Google Play, pendaftar dan pembayaran SADIRA PRO, langganan habis, kesehatan server.

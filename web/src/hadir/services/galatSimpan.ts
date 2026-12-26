@@ -2,10 +2,12 @@ export class SimpanDitolak extends Error {}
 
 const BATAS_MS = 20_000;
 
-export const batasWaktu = (): AbortSignal => {
-  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(BATAS_MS);
+export const sementara = (status: number): boolean => !status || status === 408 || status === 429 || status >= 500;
+
+export const batasWaktu = (ms = BATAS_MS): AbortSignal => {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
   const c = new AbortController();
-  setTimeout(() => c.abort(), BATAS_MS);
+  setTimeout(() => c.abort(), ms);
   return c.signal;
 };
 

@@ -85,7 +85,7 @@ export interface Repository {
   };
   sessions: {
     listByClass(classId: string): Promise<AttendanceSession[]>;
-    create(session: AttendanceSession): Promise<AttendanceSession>;
+    create(session: AttendanceSession, saatUlang?: () => void): Promise<AttendanceSession>;
     update(session: AttendanceSession): Promise<AttendanceSession>;
     remove(sessionId: string): Promise<void>;
   };
@@ -198,8 +198,8 @@ function createSupabaseRepository(userId: string): Repository {
     },
     sessions: {
       listByClass: (classId) => fetchAttendanceSessions(userId, classId),
-      create: async (session) =>
-        ensure(await createAttendanceSession(userId, session), 'Gagal menyimpan sesi presensi.'),
+      create: async (session, saatUlang) =>
+        ensure(await createAttendanceSession(userId, session, saatUlang), 'Gagal menyimpan sesi presensi.'),
       update: async (session) => {
         ensureOk(await updateAttendanceSession(session), 'Gagal memperbarui sesi presensi.');
         return session;
