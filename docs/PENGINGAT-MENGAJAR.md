@@ -59,7 +59,7 @@ Jadwal dan pilihan menit disimpan di `SharedPreferences` `pengingat` dan dikecua
 | `SCHEDULE_EXACT_ALARM` | Alarm tepat waktu, hanya bila guru mengizinkan di Pengaturan. |
 | `RECEIVE_BOOT_COMPLETED` | Memasang ulang alarm setelah HP dinyalakan. |
 
-`USE_EXACT_ALARM` tidak dipakai. `enableNotifications` di `twa-manifest.json` tetap `false`; itu untuk notifikasi web, bukan fitur ini.
+`USE_EXACT_ALARM` tidak dipakai. `enableNotifications` di `twa-manifest.json` tetap `false`; itu untuk notifikasi web, bukan fitur ini. Sejak versi 1.2.0 layanan `DelegationService` menyala untuk Play Billing, tetapi menolak semua notifikasi web (lihat `docs/play-store.md`).
 
 ## Yang sudah dan belum diuji
 

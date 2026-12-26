@@ -2,7 +2,7 @@ name: Android AAB
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'tests/android-emulator.mjs', 'web/public/.well-known/assetlinks.json', '.github/workflows/android-aab.yml']
+    paths: ['android/**', 'tests/android-emulator.mjs', 'tests/android-paket.mjs', 'web/public/.well-known/assetlinks.json', '.github/workflows/android-aab.yml']
 permissions: { contents: read }
 jobs:
   aab:
@@ -32,7 +32,8 @@ jobs:
         run: |
           f=android/app/build/outputs/bundle/release/app-release.aab
           test -f "$f"
-          unzip -p "$f" base/manifest/AndroidManifest.xml > /dev/null
+          m=$(find android/app/build/intermediates/merged_manifests/release -name AndroidManifest.xml | head -1)
+          node tests/android-paket.mjs "$f" "$m"
           sha256sum "$f" | tee aab.sha256
           if [ -n "$ANDROID_KEYSTORE" ]; then jarsigner -verify "$f" > /dev/null && echo "Bertanda tangan kunci unggah"; else echo "Tanpa tanda tangan: isi secret kunci unggah untuk AAB yang bisa diunggah ke Play"; fi
       - uses: actions/upload-artifact@v4

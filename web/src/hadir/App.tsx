@@ -8,7 +8,8 @@ import { TabContent } from './components/TabContent';
 import { LoginView } from './components/LoginView';
 import { WhatsAppModal } from './components/WhatsAppModal';
 import { ClassManagementModal } from './components/ClassManagementModal';
-import { AuthLoadingScreen } from './components/AuthLoadingScreen';
+import { KerangkaAplikasi, KerangkaIsi } from './components/common/Kerangka';
+import { GagalMuat } from './components/common/GagalMuat';
 import { Footer } from './components/Footer';
 import { SetupWizard } from './components/SetupWizard';
 import { useStudents } from './hooks/useStudents';
@@ -46,7 +47,7 @@ function TeacherApp() {
   const profileApi = useTeacherProfile();
   const printSettings = usePrintSettings(profileApi.remoteSchool);
 
-  if (isLoading) return <AuthLoadingScreen />;
+  if (isLoading) return <KerangkaAplikasi />;
 
   if (!isAuthenticated) {
     return (
@@ -158,7 +159,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
     untukKelas(jadwalApi.jadwal, { id: cls.id, nama: cls.nama, mapel: cls.mapel }).length === 0;
   const needJadwal = !!activeClass && !setupStudents.isLoading && setupStudents.students.length > 0 && kurangJadwal(activeClass);
   const needPeran = classes.some(belumBerperan);
-  const needSetup = !workspace.isInitialLoading && (classes.length === 0 || needPeran || needStudents || needJadwal);
+  const dasarGagal = classesApi.gagal || setupStudents.gagal;
+  const muatUlang = useCallback(() => { void qc.refetchQueries({ type: 'active', predicate: (q) => q.state.data === undefined }); }, [qc]);
+  const needSetup = !workspace.isInitialLoading && !dasarGagal && (classes.length === 0 || needPeran || needStudents || needJadwal);
   const simpanPeran = async (pilihan: Record<string, Jalur[]> | Jalur[] | null): Promise<boolean> => {
     if (!pilihan || Array.isArray(pilihan)) { setPeranAwal(pilihan); return true; }
     const ok = await classesApi.simpanJalur(classes.filter((c) => pilihan[c.id]).map((c) => ({ ...c, jalur: pilihan[c.id] })));
@@ -222,6 +225,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
         activeClass={activeClass}
         onSelectClass={selectClass}
         onOpenClassManagement={openClassManagement}
+        siap={!workspace.isInitialLoading && !classesApi.gagal}
       />
 
       <Drawer
@@ -240,7 +244,9 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 pb-12">
-        {inSetup ? (
+        {workspace.isInitialLoading ? <KerangkaIsi /> : dasarGagal ? (
+          <GagalMuat judul="Data kelas belum bisa dimuat" isi="Periksa koneksi internet. Kelas dan murid Anda di cloud tidak berubah." onCoba={muatUlang} />
+        ) : inSetup ? (
           <SetupWizard
             peranAwal={peranAwal}
             onPeran={simpanPeran}
@@ -280,6 +286,7 @@ function AuthenticatedApp({ isDemoMode, profileApi, printSettings, onLogout }: A
           onMulaiJadwal={mulaiJadwal}
           awalSesi={awalSesi}
           onAwalDipakai={awalDipakai}
+          onMuatUlang={muatUlang}
         />
         </>}
       </main>

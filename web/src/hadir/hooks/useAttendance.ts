@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AttendanceRecord, AttendanceSession, ClassRoom, Jalur } from '../types';
+import { belumTermuat } from '../lib/statusMuat';
 import { queryKeys } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
@@ -92,6 +93,7 @@ export function useAttendanceSessions(activeClass: ClassRoom | null, enabled = t
   return {
     sessions: query.data ?? EMPTY_SESSIONS,
     isLoading: query.isLoading,
+    gagal: belumTermuat(query),
     createSession: useCallback(
       (session: AttendanceSession) => settle(createMutation.mutateAsync(session)),
       [createMutation.mutateAsync]
@@ -224,6 +226,8 @@ export function useAttendanceRecords({
     classRecords: classQuery.data ?? EMPTY_RECORDS,
     isSessionLoading: sessionQuery.isLoading,
     isClassLoading: classQuery.isLoading,
+    gagalSesi: belumTermuat(sessionQuery),
+    gagalKelas: belumTermuat(classQuery),
     saveRecord,
     saveRecordsBatch,
     hapusRecords,

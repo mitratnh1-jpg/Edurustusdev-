@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClassRoom } from '../types';
+import { belumTermuat } from '../lib/statusMuat';
 import { queryKeys, recordsPrefix } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
@@ -115,6 +116,7 @@ export function useClasses() {
     classes: query.data ?? EMPTY_CLASSES,
     hitungIsi,
     isLoading: query.isLoading,
+    gagal: belumTermuat(query),
     addClass,
     editClass,
     simpanJalur,

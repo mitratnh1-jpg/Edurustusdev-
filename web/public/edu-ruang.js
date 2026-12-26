@@ -69,6 +69,8 @@
   if (top) {
     window.EDU_RUANG = true;
     document.documentElement.classList.add('edu-ruang');
+    if (APP !== 'sadira') document.documentElement.classList.add('edu-app-top');
+    if (APP !== 'sadira' && !APPH) document.documentElement.classList.add('edu-web-top');
     document.addEventListener('click', function (ev) {
       if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;

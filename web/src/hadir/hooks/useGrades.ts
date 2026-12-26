@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClassRoom, GradeRecord, Student } from '../types';
+import { belumTermuat } from '../lib/statusMuat';
 import { queryKeys } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
@@ -121,6 +122,7 @@ export function useGrades(activeClass: ClassRoom | null, enabled = true) {
   return {
     grades,
     isLoading: query.isLoading,
+    gagal: belumTermuat(query),
     updateGrade,
     generateAllDescriptions,
     applyDescriptions: terapkanDeskripsi,

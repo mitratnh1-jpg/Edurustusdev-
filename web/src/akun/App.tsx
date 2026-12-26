@@ -98,6 +98,13 @@ export default function App() {
   }, []);
   useEffect(() => { if (session) reload(); else { setMe(null); setCloud(null); } }, [session?.user.id, reload]);
 
+  useEffect(() => {
+    if (!session || !err) return;
+    const f = () => { void reload(); };
+    window.addEventListener('online', f);
+    return () => window.removeEventListener('online', f);
+  }, [session?.user.id, err, reload]);
+
   const uid = session?.user.id || '';
   const pisahkan = useCallback((id: string) => { setNaskah({ uid: '', beres: false }); siapkanNaskah(id).then(beres => setNaskah({ uid: id, beres })); }, []);
   useEffect(() => { setTanyaKeluar(false); if (uid) pisahkan(uid); else setNaskah({ uid: '', beres: false }); }, [uid, pisahkan]);
@@ -157,6 +164,7 @@ export default function App() {
   const tabs = TABS.filter(t => !(app && (t.id === 'paket' || t.id === 'keranjang' || (t.id === 'sekolah' && !me?.schools.length && !me?.memberships.length)))).filter(t => (app && t.id === 'ruang') || !t.pro || pro || (wait && t.id === 'ruang') || (t.id === 'sekolah' && !!me?.schools.length) || (keep && t.id !== 'ruang'));
   const tab: Tab = (tabs.find(t => t.id === route.split('/')[0])?.id) || (app ? 'ruang' : route === 'checkout' ? 'keranjang' : pro || wait ? 'ruang' : 'paket');
 
+  const heroMuat = err ? 'Data akun belum bisa dimuat. Paket dan data Anda tidak berubah.' : 'Menyiapkan data akun Anda.';
   const heroTxt = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini; aplikasi versi Free tetap bisa dipakai sambil menunggu.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan lima modul mengajar aktif tanpa biaya dalam satu alur: kuota murid sekali per akun dan batas pemakaian bulanan. Pantau sisa kuota di bawah; bila penuh, data lama tetap aman dan Anda bisa memilih paket berbayar di Paket & tagihan.' : pro && e?.provisional ? `Akses sementara aktif sampai ${tgl(e.valid_until)} selama pembayaran diverifikasi admin. Bila transfer tidak ditemukan, akses sementara dicabut.` : pro ? `Modul berbayar Anda terbuka di beranda Hadir Guru. Masa aktif terpanjang sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Paket berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}.` : e?.delete_at ? `Paket sudah berakhir. Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor; perpanjang paket untuk menyimpan lagi.` : 'Akun Free memakai aplikasi versi Free yang berdiri sendiri dengan fitur terbatas. Pilih Paket PRO Terintegrasi atau Lisensi PRO per Aplikasi untuk membuka ruang kerja terintegrasi: cadangan cloud, pengumpul hasil, penyimpanan berkas, dan Hadir tanpa batas kelas.';
   const appHero = e?.trial_pending ? 'Akun Anda sudah dibuat. Beranda Hadir Guru terbuka setelah admin menyetujui akun ini.' : e?.suspended ? 'Akun ini sedang ditangguhkan admin. Data tetap disimpan sesuai masa retensi. Hubungi admin Rutusdev Edu.' : pro && e?.trial ? 'Hadir dan modul mengajar aktif tanpa biaya dengan kuota terbatas. Pantau sisa kuota di bawah; data lama tetap aman bila kuota penuh.' : pro ? `Hak akses aktif sampai ${tgl(e?.valid_until)}.` : e?.status === 'grace' ? `Masa aktif berakhir ${tgl(e.valid_until)}. Data masih bisa dibuka dan diunduh sampai ${tgl(e.grace_until)}. ${APP_NOTE}` : e?.delete_at ? `Data cloud masih disimpan sampai ${tgl(e.delete_at)} dan bisa diekspor. ${APP_NOTE}` : `Akun ini belum memiliki akses Hadir Guru. ${APP_NOTE}`;
   return (
@@ -180,10 +188,10 @@ export default function App() {
     <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-4 pt-1">
 
       <section className="rt-hero mt-4">
-        <span className="rt-pill rt-pill-dark">{e ? (e.suspended ? 'Ditangguhkan' : e.trial && pro ? 'PRO Gratis' : pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : e.trial_pending ? 'Menunggu persetujuan' : 'Free') : 'Memuat'}</span>
-        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{pro || wait ? BRAND : e?.plan_name || (app ? BRAND : 'Akun Free')}</h1>
+        <span className="rt-pill rt-pill-dark">{e ? (e.suspended ? 'Ditangguhkan' : e.trial && pro ? 'PRO Gratis' : pro ? (e.provisional ? 'Aktif sementara' : 'Paket aktif') : e.status === 'grace' ? 'Masa tenggang' : e.trial_pending ? 'Menunggu persetujuan' : 'Free') : err ? 'Belum terhubung' : 'Memuat'}</span>
+        <h1 className="!text-white text-2xl sm:text-3xl font-medium mt-3">{pro || wait || !e ? BRAND : e.plan_name || (app ? BRAND : 'Akun Free')}</h1>
         {(pro || wait) && <p className="!text-sky-100 font-semibold">{TAGLINE}{e?.trial ? ' · PRO Gratis' : wait ? ' · menunggu PRO Gratis' : e?.plan_name ? ` · ${e.plan_name}` : ''}</p>}
-        <p>{app ? appHero : heroTxt}</p>
+        <p>{!e ? heroMuat : app ? appHero : heroTxt}</p>
       </section>
 
       {e?.trial_rejected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Pengajuan PRO Gratis akun ini ditolak admin. Hadir hanya bisa dipakai dengan batas PRO Gratis, tanpa penyimpanan cloud. {app ? APP_NOTE : 'Anda tetap bisa memakai aplikasi versi Free atau memilih paket berbayar di Paket & tagihan.'}</p>}
@@ -201,11 +209,11 @@ export default function App() {
         </div>
       )}
       {recovery && <div className="mt-4"><NewPassword done={() => setRecovery(false)} /></div>}
-      {err && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{err} <button type="button" className="underline" onClick={() => reload()}>Coba lagi</button></p>}
+      {err && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"><p className="min-w-0 flex-1 basis-48">{err}</p><button type="button" className="rt-btn min-h-11" onClick={() => reload()}>Coba lagi</button></div>}
 
       <TabNav items={tabs.filter(t => app || !menuPages.some(m => m.id === t.id)).map(t => ({ id: t.id, label: `${t.label}${t.id === 'keranjang' && cart.length ? ` (${cart.length})` : ''}` }))} active={tab} onPick={id => go(id)} />
       <main className="mt-4" role="tabpanel">
-        {!me ? <Skeleton /> : (
+        {!me ? !err && <Skeleton /> : (
           <Batas key={tab}><Suspense fallback={<Skeleton />}>
             {tab === 'ruang' && app && <PlayBilling reload={() => reload(true)} paid={pro && !e?.trial && !e?.provisional} email={me?.email} />}
             {tab === 'ruang' && <Ruang me={me} open={s => go('app/' + s)} toCart={() => go('keranjang')} toPengumpul={() => go('pengumpul')} />}

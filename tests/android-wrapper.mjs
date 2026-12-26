@@ -15,6 +15,9 @@ ok(twa.features?.playBilling?.enabled === true && /playbilling\.provider\.Paymen
 ok(!/firebase|play-services-ads|gms:play-services-analytics|appsflyer|facebook|adjust|amplitude|mixpanel|crashlytics|sentry/i.test(g + man), 'wrapper: tanpa SDK iklan atau analitik');
 ok(!/localhost|127\.0\.0\.1|http:\/\//.test(g.replace(/http:\/\/(schemas\.android\.com|www\.apache\.org)[^'"\s]*/g, '')), 'wrapper: tanpa URL lokal atau http');
 ok(twa.enableNotifications === false && /enableNotifications: false/.test(g), 'wrapper: delegasi notifikasi web tetap mati');
+const svc = (man.match(/<service\s+android:name="\.DelegationService"[\s\S]*?<\/service>/) || [])[0] || '';
+ok(/android:enabled="true"/.test(svc) && /android:exported="true"/.test(svc) && /TRUSTED_WEB_ACTIVITY_SERVICE/.test(svc), 'wrapper: layanan yang dipakai Play Billing menyala');
+ok(/onAreNotificationsEnabled\([^)]*\)\s*\{\s*return false;/.test(dl) && /onNotifyNotificationWithChannel\([^)]*\)\s*\{\s*return false;/.test(dl) && /checkNotificationPermission/.test(dl) && /getNotificationPermissionRequestPendingIntent/.test(dl), 'wrapper: layanan itu menolak notifikasi web');
 const IZIN = ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM'].map(x => 'android.permission.' + x);
 const izin = [...man.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map(m => m[1]).sort();
 ok(JSON.stringify(izin) === JSON.stringify(IZIN) && !/USE_EXACT_ALARM/.test(man), 'wrapper: izin manifest hanya yang ada di daftar (' + IZIN.join(', ') + ')');

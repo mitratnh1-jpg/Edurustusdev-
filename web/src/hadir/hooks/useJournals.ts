@@ -7,6 +7,7 @@ import {
   JournalEntry,
   Student,
 } from '../types';
+import { belumTermuat } from '../lib/statusMuat';
 import { queryKeys } from '../lib/queryKeys';
 import { useToast } from '../contexts/ToastContext';
 import { useDataSource } from './useDataSource';
@@ -84,6 +85,7 @@ export function useJournals(enabled = true) {
   return {
     journals: query.data ?? EMPTY_JOURNALS,
     isLoading: query.isLoading,
+    gagal: belumTermuat(query),
     addJournal: useCallback(
       (entry: Omit<JournalEntry, 'id'>) => settle(addMutation.mutateAsync(entry)),
       [addMutation.mutateAsync]

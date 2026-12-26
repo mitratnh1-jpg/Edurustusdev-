@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+### Aplikasi Android: memuat, tanpa internet, dan Play Billing (versi 1.2.0)
+
+- Akun PRO tidak lagi melihat tulisan "belum memiliki akses" saat memuat atau tanpa internet. Beranda dan ruang kerja menampilkan pesan yang jelas, tombol Coba lagi, dan memuat ulang sendiri saat internet kembali.
+- Hadir memakai kerangka sejak awal, tanpa layar putih. Bila daftar kelas gagal dimuat, guru melihat pesan dan tidak lagi diarahkan membuat kelas baru.
+- Tombol dan isian Hadir di aplikasi minimal 44 piksel (40 di dalam tabel). Bilah langkah Worksheet Studio dan Quiz Studio tidak melompat saat dibuka.
+- Bungkus Android 1.2.0 (`versionCode` 3): layanan yang dipakai Play Billing kini menyala; notifikasi web tetap mati. **Perlu AAB baru di Play Console.** Penjualan tetap tertutup selama `play_billing_on` bernilai 0.
+- Tanpa SQL, tanpa dependensi baru, tanpa permintaan server tambahan selain pemuatan ulang saat internet kembali. Pembatalan: kembalikan PR ini. Rincian: `docs/play-store.md`.
+
 ### Halaman baca artikel dan panduan
 
 - Sampul kini di kiri dengan ukuran wajar; judul, ringkasan bergaya kutipan, dan tombol bagikan di kanan. Isi lebih mudah dibaca, dengan daftar isi, tulisan terbaru, dan tulisan terkait bergambar.
