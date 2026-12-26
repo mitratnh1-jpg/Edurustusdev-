@@ -325,6 +325,15 @@ func _bangun_batu() -> void:
 		add_child(node)
 		batu.append({"s": s, "a": a, "b": b, "fase": float(d[1]), "node": node, "pos": a, "putar": 0.0, "debu": false})
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_lanjut = "Lanjut menjelajah"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
 	pemain = k
 	kamera = kam
@@ -333,11 +342,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	suara = sr
 	bank = BankSoal.muat("pulau")
 	antrean.clear()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut menjelajah"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	for kp in kotak:
 		kp.aktif = true
 		kp.visible = true

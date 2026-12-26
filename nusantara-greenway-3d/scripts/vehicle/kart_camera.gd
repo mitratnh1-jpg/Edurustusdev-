@@ -29,6 +29,7 @@ const JAUH_TREK := 14.0
 const SUDUT_JUARA := 2.55
 const JARAK_JUARA := 5.4
 const TINGGI_JUARA := 1.9
+const FOV_JUARA := 56.0
 const JARAK_INTRO := 8.5
 const TINGGI_INTRO := 1.3
 const LENGKUNG_INTRO := 2.2
@@ -41,6 +42,7 @@ var tinggi_halus := INF
 var laju_tinggi := 0.0
 var pusat_y := 0.0
 var ideal_lalu := Vector3.INF
+var letak_ikut := Vector3.ZERO
 var arah_lalu := 0.0
 
 func mulai_intro(durasi: float, pusat: Vector3, sudut_awal: float) -> void:
@@ -84,19 +86,18 @@ func sorot_juara(durasi: float) -> void:
 	juara_total = durasi
 	juara_sisa = durasi
 
-func _pasang_juara(dt: float) -> void:
+func _pasang_juara(dt: float) -> float:
 	juara_sisa = maxf(juara_sisa - dt, 0.0)
 	var lewat := juara_total - juara_sisa
-	var e := smoothstep(0.0, 1.5, lewat) * smoothstep(0.0, 1.3, juara_sisa)
-	yaw = lerp_angle(yaw, target.arah_tampil(), 1.0 - exp(-4.2 * dt))
+	var e := smoothstep(0.0, 1.8, lewat) * smoothstep(0.0, 1.8, juara_sisa)
 	var pusat := _pusat_kart()
-	var sudut := yaw + SUDUT_JUARA * e
-	var biasa := _posisi_ideal() - pusat
+	var biasa := letak_ikut - pusat
+	var sudut := atan2(biasa.x, biasa.z) + SUDUT_JUARA * e
 	var r := lerpf(Vector2(biasa.x, biasa.z).length(), JARAK_JUARA, e)
 	global_position = pusat + Vector3(sin(sudut), 0, cos(sudut)) * r + Vector3.UP * lerpf(biasa.y, TINGGI_JUARA, e)
 	var maju := Vector3(-sin(yaw), 0, -cos(yaw))
 	look_at((pusat + maju * 3.0 + Vector3.UP * 1.4).lerp(pusat + Vector3.UP * 1.35, e), Vector3.UP)
-	fov = lerpf(fov, lerpf(70.0, 56.0, e), 1.0 - exp(-5.0 * dt))
+	return e
 
 func guncang(jumlah: float) -> void:
 	if not KameraPerahu.tenang():
@@ -178,9 +179,6 @@ func _process(dt: float) -> void:
 			_arahkan()
 			intro_selesai.emit()
 		return
-	if juara_sisa > 0.0:
-		_pasang_juara(dt)
-		return
 	var arah := target.arah_tampil()
 	if ideal_lalu == Vector3.INF:
 		arah_lalu = arah
@@ -189,16 +187,23 @@ func _process(dt: float) -> void:
 	var ideal := _posisi_ideal()
 	if ideal_lalu == Vector3.INF or ideal.distance_squared_to(ideal_lalu) > LOMPAT_JAUH * LOMPAT_JAUH:
 		ideal_lalu = ideal
-	var sisa := global_position - ideal_lalu
+	if juara_sisa <= 0.0:
+		letak_ikut = global_position
+	var sisa := letak_ikut - ideal_lalu
 	var geser := ideal - ideal_lalu
-	global_position = ideal + Vector3(_kejar(sisa.x, geser.x, KEJAR, dt), _kejar(sisa.y, geser.y, KEJAR, dt), _kejar(sisa.z, geser.z, KEJAR, dt))
+	letak_ikut = ideal + Vector3(_kejar(sisa.x, geser.x, KEJAR, dt), _kejar(sisa.y, geser.y, KEJAR, dt), _kejar(sisa.z, geser.z, KEJAR, dt))
 	ideal_lalu = ideal
-	_arahkan()
+	var sorot := 0.0
+	if juara_sisa > 0.0:
+		sorot = _pasang_juara(dt)
+	else:
+		global_position = letak_ikut
+		_arahkan()
 	_terapkan_guncang(dt)
 	var rasio := clampf(target.kecepatan / target.stats.kecepatan_maks, 0.0, 1.5)
 	var turbo := target.waktu_boost > 0.0
 	tarik_turbo = lerpf(tarik_turbo, 1.0 if turbo else 0.0, 1.0 - exp(-(7.0 if turbo else 2.5) * dt))
-	var sasaran := 68.0 + 8.0 * rasio + 12.0 * tarik_turbo
+	var sasaran := lerpf(68.0 + 8.0 * rasio + 12.0 * tarik_turbo, FOV_JUARA, sorot)
 	fov = lerpf(fov, sasaran, 1.0 - exp(-(9.0 if turbo else 4.0) * dt))
 
 func _terapkan_guncang(dt: float) -> void:

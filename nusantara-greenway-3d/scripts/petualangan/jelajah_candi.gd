@@ -414,6 +414,15 @@ func _jepit_jalan(pos: Vector3) -> Vector3:
 	var arah := (datar - terdekat).normalized()
 	return Vector3(terdekat.x + arah.x * izin, pos.y, terdekat.y + arah.y * izin)
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_lanjut = "Lanjut jelajah"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
 	pemain = k
 	kamera = kam
@@ -422,11 +431,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	suara = sr
 	bank = BankSoal.muat("candi")
 	antrean.clear()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut jelajah"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	for i in titik.size():
 		titik[i]["selesai"] = false
 		penanda[i].visible = true

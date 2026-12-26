@@ -214,6 +214,28 @@ func _atur_tampak(babak: String) -> void:
 			k.visible = not jalan
 			k.process_mode = Node.PROCESS_MODE_DISABLED if jalan else Node.PROCESS_MODE_INHERIT
 
+func nama_babak() -> String:
+	if not mode_jalan:
+		return ""
+	if bab_bawah != null:
+		return bab_bawah.kunci()
+	if pulang.aktif:
+		return "pulang"
+	if pusat.aktif:
+		return "kampung"
+	if pelayaran.tahap != "mati" or babak_laut.tahap != "mati":
+		return "laut"
+	if balap_sungai.tahap != "mati":
+		return "sungai"
+	if babak_sungai.tahap != "mati":
+		return "dermaga"
+	return "pulau" if jelajah_pulau.aktif or jelajah_pulau.tamat else "candi"
+
+func keadaan_babak() -> Array:
+	if not mode_jalan or karakter == null or layar == null:
+		return []
+	return [nama_babak(), karakter.global_position, layar.layar_hitam.color.a > 0.98]
+
 func _musik_babak() -> String:
 	if menu != null:
 		return "jelajah"
@@ -500,6 +522,7 @@ func mulai_balapan(id: String) -> void:
 	race.siapkan(trek, 3)
 	race.balapan_mulai.connect(func() -> void:
 		KualitasAdaptif.mulai_jaga()
+		PerekamPerforma.mulai(race, trek, keadaan_babak)
 		if not mode_jalan:
 			catatan_balap = Petualangan.catatan_kosong("balap", JalurEkspedisi.kini, true))
 	kart = _buat_kart(id, "Kamu", 14, -3.5)
@@ -565,6 +588,7 @@ func mulai_balapan(id: String) -> void:
 	kamera.doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
 	race.posisi_berubah.connect(_saat_posisi_berubah)
 	race.pemain_selesai.connect(_rayakan_finis)
+	race.pemain_selesai.connect(KualitasAdaptif.mulai_finis)
 	lajur = LajurTurbo.new()
 	race.add_child(lajur)
 	lajur.bangun(trek, race)
@@ -796,6 +820,8 @@ func mulai_petualangan(loncat := "") -> void:
 	var pandang := parkir - keluar * 7.5 - maju * 4.0 + Vector3.UP * 4.2
 	kamera.current = false
 	_atur_tampak("candi")
+	for n: Node in [rintangan, jelajah, balap_sungai, pelayaran, jelajah_pulau, rintangan_pulau]:
+		n.call("siapkan_panel")
 	karakter = KarakterJalan.new(sheet_pemain)
 	add_child(karakter)
 	karakter.lantai_y = trek.tanah_y() - 8.0

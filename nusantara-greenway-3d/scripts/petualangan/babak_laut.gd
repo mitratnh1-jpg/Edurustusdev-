@@ -130,6 +130,16 @@ func _cipratan() -> CPUParticles3D:
 	c.mesh = EfekBenturan.butiran(1.6, Color(1, 1, 1, 0.95))
 	return c
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_hadiah = Istilah.tenaga(LAMA_TURBO)
+	panel.teks_lanjut = "Lanjut berlayar"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan, sr: AudioManager, asal: Perahu, lain: Array = []) -> void:
 	karakter = k
 	kamera = kam
@@ -187,12 +197,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	karakter.naik_ke(perahu.kursi)
 	karakter.ekspresi = "semangat"
 	cadangan = {"pos": perahu.global_position, "yaw": perahu.yaw}
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_hadiah = Istilah.tenaga(LAMA_TURBO)
-		panel.teks_lanjut = "Lanjut berlayar"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	if hud == null:
 		hud = HudSungai.new()
 		add_child(hud)

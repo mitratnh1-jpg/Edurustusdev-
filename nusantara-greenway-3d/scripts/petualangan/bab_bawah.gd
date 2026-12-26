@@ -167,6 +167,15 @@ func _kotak_di(sj: float, x := 0.0, naik := 0.1) -> void:
 	kp.position = ruang.lorong.titik(sj, x, naik)
 	kotak.append(kp)
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_lanjut = "Lanjut jelajah"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
 	bangun()
 	pemain = k
@@ -176,11 +185,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	suara = sr
 	bank = BankSoal.muat(kunci())
 	antrean.clear()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut jelajah"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	misi = misi_tersimpan(pt, kunci())
 	if misi >= daftar_misi().size():
 		misi = 0

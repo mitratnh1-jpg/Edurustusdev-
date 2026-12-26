@@ -148,7 +148,7 @@ static func sesuaikan_layar(jendela: Window) -> void:
 	if jendela == null:
 		return
 	var rasio := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") or Perangkat.seluler() else 1.0
-	var css := float(mini(jendela.size.x, jendela.size.y)) / rasio
+	var css := float(mini(jendela.size.x, jendela.size.y)) / (rasio * Irama.kanvas())
 	jendela.content_scale_factor = 1.18 if css < CSS_KECIL else 1.0
 	_aman = Vector4.ZERO
 	var bagian := JedaWeb.tepi_aman()

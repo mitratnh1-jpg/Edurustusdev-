@@ -112,6 +112,15 @@ func _bangun_penanda() -> void:
 		add_child(akar)
 		penanda.append(akar)
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_lanjut = "Lanjut jelajah"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
 	pemain = k
 	kamera = kam
@@ -121,11 +130,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	bank = BankSoal.muat("pulau")
 	antrean.clear()
 	kristal = pulau.get_node_or_null("Kristal") as Node3D
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut jelajah"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	for i in titik.size():
 		titik[i]["selesai"] = false
 		penanda[i].visible = i < 3

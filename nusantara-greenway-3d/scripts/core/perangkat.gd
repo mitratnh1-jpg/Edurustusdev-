@@ -5,6 +5,7 @@ const JARAK_GAMBAR := [95.0, 28.0, 10.5, 12.6, 30.0, 10.5]
 const LAJU_MAKS := [60, 60, 90, 60, 30, 90]
 const LONGGAR_LAJU := 1.12
 const LAJU_CEPAT := 64
+const LONGGAR_LAYAR := 1.1
 const SELANG_PERIKSA := 1000
 const JEDA_KELUAR := 2500
 const PESAN_KELUAR := "Tekan kembali sekali lagi untuk keluar. Kemajuanmu sudah tersimpan."
@@ -18,6 +19,7 @@ var tepi_lalu := Vector4.ZERO
 
 static var kelas_laju := 0
 static var irama := 0
+static var laju_tuju := 0
 
 static func seluler() -> bool:
 	return OS.has_feature("mobile")
@@ -46,16 +48,29 @@ static func bisa_diperlambat(laju: int) -> bool:
 static func terapkan_laju(kelas: int) -> void:
 	kelas_laju = kelas
 	if seluler():
-		var laju := laju_gambar(kelas, DisplayServer.screen_get_refresh_rate(), irama)
-		if Engine.max_fps != laju:
-			Engine.max_fps = laju
+		var segar := Irama.segar()
+		laju_tuju = laju_gambar(kelas, segar, irama)
+		Irama.atur(laju_tuju)
+		var batas := 0 if Irama.aktif() else batas_gambar(laju_tuju, segar)
+		if Engine.max_fps != batas:
+			Engine.max_fps = batas
+
+static func batas_gambar(laju: int, segar: float) -> int:
+	return ceili(float(laju) * LONGGAR_LAYAR) if absf(segar - float(laju)) < 1.0 else laju
 
 static func tepi_aman() -> Vector4:
 	if tepi_uji != Vector4.ZERO:
 		return tepi_uji
 	if not seluler():
 		return Vector4.ZERO
-	return hitung_tepi(DisplayServer.get_display_safe_area(), DisplayServer.screen_get_size())
+	return hitung_tepi(susutkan(DisplayServer.get_display_safe_area(), Irama.kanvas()), DisplayServer.screen_get_size())
+
+static func susutkan(aman: Rect2i, skala: float) -> Rect2i:
+	if skala >= 1.0:
+		return aman
+	var ujung := Vector2i((Vector2(aman.end) * skala).ceil())
+	var awal := Vector2i((Vector2(aman.position) * skala).ceil())
+	return Rect2i(awal, ujung - awal)
 
 static func hitung_tepi(aman: Rect2i, layar: Vector2i) -> Vector4:
 	if not aman.has_area() or layar.x <= 0 or layar.y <= 0:

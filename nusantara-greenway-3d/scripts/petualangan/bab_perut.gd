@@ -206,6 +206,7 @@ func _sudut_cermin(c: Dictionary) -> float:
 
 func _tampilkan(dt: float) -> void:
 	var f := Engine.get_physics_interpolation_fraction()
+	perut.ayun_bandul((waktu - (1.0 - f) / float(Engine.physics_ticks_per_second)) * JalurEkspedisi.angka("laju_bahaya"))
 	for c in perut.cermin:
 		c["sudut"] = lerp_angle(float(c["sudut"]), _sudut_cermin(c), 1.0 - exp(-12.0 * dt))
 		(c["rupa"] as Node3D).rotation.y = float(c["sudut"])

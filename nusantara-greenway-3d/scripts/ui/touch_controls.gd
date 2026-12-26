@@ -37,6 +37,7 @@ var tombol_suara: Button
 var tombol_musik: Button
 var tombol_tokoh: Button
 var tombol_guncang: Button
+var tombol_rekam: Button
 var tombol_pulih: Button
 var tombol_jeda: Button
 var layar_jeda: Jeda
@@ -165,7 +166,10 @@ func _bangun_bilah_atas() -> void:
 	tombol_guncang.pressed.connect(_ganti_guncang)
 	tombol_tokoh = Button.new()
 	tombol_tokoh.pressed.connect(_ganti_tokoh)
-	for b: Button in [tombol_jeda, tombol_pulih, tombol_grafik, tombol_guncang, tombol_suara, tombol_musik, tombol_tokoh]:
+	tombol_rekam = Button.new()
+	tombol_rekam.visible = Perangkat.seluler()
+	tombol_rekam.pressed.connect(_ganti_rekam)
+	for b: Button in [tombol_jeda, tombol_pulih, tombol_grafik, tombol_guncang, tombol_suara, tombol_musik, tombol_tokoh, tombol_rekam]:
 		b.custom_minimum_size = Vector2(LEBAR_TOMBOL, 58)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 20)
@@ -176,14 +180,13 @@ func _bangun_bilah_atas() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		atas.add_child(b)
 	kolom.add_child(atas)
-	for pasang: Array in [[tombol_grafik, tombol_guncang], [tombol_suara, tombol_musik]]:
+	for pasang: Array in [[tombol_grafik, tombol_guncang], [tombol_suara, tombol_musik], [tombol_tokoh, tombol_rekam]]:
 		var jajar := HBoxContainer.new()
 		jajar.add_theme_constant_override("separation", 10)
 		for b: Button in pasang:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			jajar.add_child(b)
 		kolom.add_child(jajar)
-	kolom.add_child(tombol_tokoh)
 	var baris := HBoxContainer.new()
 	baris.add_theme_constant_override("separation", 10)
 	kolom.add_child(baris)
@@ -342,6 +345,7 @@ func _segarkan_teks() -> void:
 	tombol_suara.text = "Suara: Hidup" if suara_aktif else "Suara: Mati"
 	tombol_musik.text = "Musik: Hidup" if PemutarMusik.nyala else "Musik: Mati"
 	tombol_tokoh.text = "Suara tokoh: Hidup" if Ucapan.nyala else "Suara tokoh: Mati"
+	tombol_rekam.text = "Uji performa: Hidup" if PerekamPerforma.nyala else "Uji performa: Mati"
 	tombol_guncang.text = "Guncangan: Mati" if KameraPerahu.kurangi_guncang else "Guncangan: Hidup"
 
 func _ganti_mode() -> void:
@@ -374,6 +378,11 @@ func _ganti_tokoh() -> void:
 	_segarkan_teks()
 	_simpan()
 
+func _ganti_rekam() -> void:
+	PerekamPerforma.atur(not PerekamPerforma.nyala, get_tree().root)
+	_segarkan_teks()
+	_simpan()
+
 func _ganti_guncang() -> void:
 	KameraPerahu.kurangi_guncang = not KameraPerahu.kurangi_guncang
 	_segarkan_teks()
@@ -399,6 +408,8 @@ func _muat() -> void:
 	PemutarMusik.nyala = bool(cfg.get_value("suara", "musik", true))
 	Ucapan.nyala = bool(cfg.get_value("suara", "tokoh", true))
 	KameraPerahu.kurangi_guncang = bool(cfg.get_value("kamera", "tenang", KameraPerahu.kurangi_guncang))
+	if Perangkat.seluler():
+		PerekamPerforma.atur(bool(cfg.get_value("grafik", "rekam", false)), get_tree().root)
 	KualitasAdaptif.terapkan(get_viewport())
 
 func _simpan() -> void:
@@ -407,6 +418,7 @@ func _simpan() -> void:
 	cfg.set_value("kontrol", "mode", kontrol.mode)
 	cfg.set_value("grafik", "hemat", KualitasAdaptif.mode == KualitasAdaptif.Mode.HEMAT)
 	cfg.set_value("grafik", "mode", KualitasAdaptif.mode)
+	cfg.set_value("grafik", "rekam", PerekamPerforma.nyala)
 	cfg.set_value("suara", "aktif", suara_aktif)
 	cfg.set_value("suara", "musik", PemutarMusik.nyala)
 	cfg.set_value("suara", "tokoh", Ucapan.nyala)
