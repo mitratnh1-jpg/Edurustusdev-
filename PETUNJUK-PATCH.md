@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+### Beranda: bacaan bergaya majalah di bagian hitam
+
+- Bagian hitam kini berjudul "Bacaan terbaru untuk guru": satu tulisan besar dan empat judul bergambar di sampingnya, lengkap dengan tanggal dan menit baca. Seluruh kartu bisa diketuk. Tombol cepat: Pusat belajar, Artikel, Panduan.
+- Tanpa SQL, tanpa dependensi baru. Beban server: jumlah permintaan database tetap, tambahan paling banyak lima baris baca setiap halaman disusun ulang (cache lima menit).
+- Pembatalan: kembalikan PR ini. Rincian: `docs/BERANDA.md`. Uji: `npm run test:beranda:e2e`.
+
 ### Worksheet Studio: tombol "Putar audio" langsung bersuara
 
 - Setelah mengetik teks listening di editor LKPD, tekanan pertama pada "Putar audio" dulu hilang karena tombolnya dibangun ulang tepat saat ditekan. Kini tombol hanya dibangun ulang bila teks atau bahasanya berubah.

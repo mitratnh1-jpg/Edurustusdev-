@@ -174,11 +174,21 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
   .pdots{margin-top:.2rem}
 }
 
-/* Kartu "Teknologi": hitam pekat seperti footer */
 .sec-black{background:#000;color:#fff}
 .sec-black .h2{color:#fff}
 .sec-black .on-ink{color:#B9C3DD}
-.sec-black .btn-sky{background:var(--yel);color:#000}.sec-black .btn-sky:hover{background:var(--yel2);color:#000}
+.mj-kepala{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.9rem 2rem;margin-bottom:1.6rem}.mj-kepala .h2{margin:0}
+.mj-pil{display:flex;flex-wrap:wrap;gap:.5rem}.sec-black .mj-pil a{display:inline-flex;align-items:center;min-height:44px;padding:.5rem 1.05rem;border:1.5px solid #5B6789;border-radius:999px;color:#fff;font-weight:700;font-size:.9rem;text-decoration:none}.sec-black .mj-pil a:hover{border-color:#fff}.sec-black .mj-pil .mj-pil-u{background:var(--yel);border-color:var(--yel);color:#000}.sec-black .mj-pil .mj-pil-u:hover{background:var(--yel2);border-color:var(--yel2)}
+.mj{display:grid;gap:1.2rem 2.2rem;align-items:start}.mj-daftar{display:grid}.mj-k{position:relative;min-width:0;border-radius:18px;cursor:pointer;touch-action:manipulation}
+.mj-daftar .mj-k{display:grid;grid-template-columns:clamp(84px,24vw,112px) minmax(0,1fr);gap:1rem;align-items:center;padding:1rem 0;border-radius:0;border-top:1px solid #2B3350}
+.mj-img{display:flex;align-items:center;justify-content:center;border-radius:18px}.mj-img.c-sky{background:var(--p-sky)}.mj-img.c-rose{background:var(--p-rose)}.mj-img.c-lilac{background:var(--p-lilac)}.mj-img.c-mint{background:var(--p-mint)}.mj-img.c-sand{background:var(--p-sand)}
+.mj-utama .mj-img{aspect-ratio:4/3;border-radius:28px;margin-bottom:1.1rem}.post-img .mj-utuh{object-fit:contain}.post-img .mj-ilus{width:88%;height:auto;object-fit:contain}
+.mj-isi{display:grid;gap:.4rem;min-width:0}.mj-isi h3{margin:0;font-size:1.06rem;line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}.mj-utama h3{font-size:clamp(1.4rem,3vw,2rem);line-height:1.18;letter-spacing:-.02em}
+.sec-black .mj h3 a{color:#fff;text-decoration:none}.mj h3 a::after{content:"";position:absolute;inset:0}.mj-k:hover h3 a{text-decoration:underline;text-decoration-color:var(--yel);text-decoration-thickness:2px}
+.mj-isi p{margin:0;color:#B9C3DD;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.mj-isi small{color:#B9C3DD;font-size:.84rem}.mj-isi small span{white-space:nowrap}.mj-jenis{color:var(--yel);font-weight:700;font-size:.82rem}
+.mj-k:focus-within{outline:3px solid var(--yel);outline-offset:4px}.mj h3 a:focus-visible{outline:none}.sec-black .mj-pil a:focus-visible{outline-color:var(--yel);border-radius:999px}
+@media(min-width:700px){.mj:has(.mj-daftar){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.mj-daftar .mj-k:first-child{border-top:0;padding-top:0}}
+@media(min-width:1000px){.mj-utama .mj-img{aspect-ratio:3/2}}
 /* Prinsip kami (ponsel/tablet): kartu menumpuk, menempel di atas, kartu berikutnya meluncur menutupinya */
 @media(max-width:900px){
   .stack{display:flex;flex-direction:column;gap:0}
