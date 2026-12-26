@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+### Beranda: warna bagian "Mulai dari kebutuhan di kelas"
+
+- Latar biru polos diganti gradasi kuning ke biru yang menyambung dari bagian Empat pilar. Bayangan kartu pilar tidak lagi terpotong garis lurus.
+- Tanpa SQL, tanpa dependensi baru, tanpa beban server. Pembatalan: kembalikan PR ini. Berkas: `web/public/edu.css`.
+
 ### Banyak guru masuk dan absen bersamaan
 
 - Guru tidak lagi dikeluarkan dari akun saat layanan login sedang ramai. Sesi disimpan dan diperpanjang lagi otomatis, di Akun, Hadir, dan SADIRA PRO.
