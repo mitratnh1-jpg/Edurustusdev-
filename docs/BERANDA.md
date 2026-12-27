@@ -8,6 +8,17 @@
 - Tablet mendatar, laptop, dan PC: teks di kiri, gambar di kanan.
 - Layar yang sangat pendek: Hero ikut tergulir, tidak menempel di atas.
 
+### Slide 2: film "Dari bel masuk sampai bel pulang"
+
+- Markup di `worker/film.ts` (judul, enam jam, dan tautan), pemutar di `web/public/js/hero.js` (`buatFilm`), gaya di `web/public/edu.css` (kelas `.hf-*`). Postingan terbaru mulai dari slide 3.
+- Berkas di `web/public/hero/`: `sehari.mp4` (mendatar) dan `sehari-tegak.mp4` (layar tegak), masing-masing 20 detik, 30 bingkai per detik, tanpa suara, dengan gambar diam `.webp` dari bingkai pertama. Setiap berkas diganti, naikkan `V` di `worker/film.ts`.
+- Video diunduh sekali, saat slide 1 hampir selesai atau slide 2 dibuka. Hanya satu versi yang diunduh, sesuai bentuk layar.
+- Video selesai, slide pindah ke slide 3. Tombol jeda menghentikan video dan slider bersamaan. Di layar penuh, slide tidak berpindah sampai layar penuh ditutup.
+- Video berhenti saat halaman digulir, tab disembunyikan, atau slide berganti.
+- Mode hemat data, gerak dikurangi, atau peramban yang menolak putar otomatis: gambar diam dengan tombol "Putar video".
+- Video gagal diunduh: gambar tetap tampil dan slide berpindah dengan pengatur waktu biasa.
+- Jam di layar (`.hf-j`) mengikuti waktu video. Bila adegan diubah, sesuaikan angka detik di `JADWAL`.
+
 ## Pameran aplikasi ("Lihat cara kerjanya")
 
 - Satu slide per aplikasi: karakter 3D, satu video pendek, satu kalimat, dan tombol buka. Isi di `worker/pamer.ts`, gaya `.pm-*` di `web/public/edu.css`, gerak di `web/public/js/pamer.js`.
@@ -27,12 +38,12 @@
 - Fungsi `majalah` dan `kartuMajalah` di `worker/public.ts`, gaya `.mj-*` di `web/public/edu.css`.
 - Menampilkan lima artikel atau panduan terbaru: satu sampul besar dan empat judul bergambar. Mulai lebar 700 px dua kolom; di bawahnya satu kolom.
 - Seluruh kartu bisa diketuk. Tombol di atasnya menuju Pusat belajar, Artikel, dan Panduan.
-- Sampul mendatar mengisi kotak. Sampul tegak atau yang ukurannya tidak tercatat ditampilkan utuh pada tulisan utama. Tulisan tanpa sampul memakai ilustrasi situs.
+- Sampul mendatar mengisi kotak. Sampul tegak atau yang ukurannya tidak tercatat ditampilkan utuh pada tulisan utama. Latar di sekeliling sampul adalah biru poster `#1E43C9` (`.mj-poster`), supaya menyatu dengan warna semua poster artikel. Tulisan tanpa sampul memakai ilustrasi situs.
 - Menit baca memakai rumus yang sama dengan halaman artikel (`wordCount`, 200 kata per menit).
 - Beban: jumlah permintaan ke database tetap. Isi lima tulisan ikut dibaca, paling banyak lima baris tambahan setiap kali halaman disusun ulang; hasilnya tersimpan di cache lima menit.
 
 ## Berkas gaya dan skrip
 
-Nomor versi `edu.css?v=` dan `edu.js?v=` di `worker/layout.ts`, serta `pamer.js?v=` di `web/public/edu.js`, dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya video pameran) tidak muncul.
+Nomor versi `edu.css?v=` dan `edu.js?v=` di `worker/layout.ts`, serta `pamer.js?v=` dan `hero.js?v=` di `web/public/edu.js`, dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya video pameran) tidak muncul.
 
 Uji: `npm run test:beranda:e2e`.

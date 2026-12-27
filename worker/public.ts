@@ -8,6 +8,7 @@ import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './cont
 import { pustakaPage } from './library';
 import { bentukSampul, daftarIsi, kartuBacaan, naikkanJudul, tombolBagikan } from './bacaan';
 import { pamer } from './pamer';
+import { film } from './film';
 import { loadAds, wc, privacyAds, ADS_MIN_WORDS, ADS_MIN_WORDS_APP, type Ads } from './ads';
 
 const PER_PAGE = 12;
@@ -57,7 +58,7 @@ const menitBaca = (kata: number) => `${Math.max(1, Math.round(kata / 200))} meni
 const ILUS_BACAAN = ['digital-learning', 'lesson-planner', 'quiz-studio', 'teacher-tools', 'ai-for-educators'];
 const kartuMajalah = (p: Row, i: number): string => {
   const utama = i === 0, sampul = p.cover_key ? img(p.cover_key, '', p.cw, p.ch, utama && bentukSampul(p) === 'tegak' ? 'mj-utuh' : '') : `<img class="mj-ilus" src="/ill/${ILUS_BACAAN[i % ILUS_BACAAN.length]}.svg" alt="" width="240" height="180" loading="lazy" decoding="async">`;
-  return `<article class="mj-k${utama ? ' mj-utama' : ''}"><div class="post-img mj-img c-${tone(i)}">${sampul}</div><div class="mj-isi"><span class="mj-jenis">${p.kind === 'guides' ? 'Panduan' : 'Artikel'}</span><h3><a href="/${esc(p.kind)}/${esc(p.slug)}/">${esc(p.title)}</a></h3>${utama && p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ''}<small>${fmtDate(p.published_at)} · <span>${menitBaca(wordCount(p.body_md))}</span></small></div></article>`;
+  return `<article class="mj-k${utama ? ' mj-utama' : ''}"><div class="post-img mj-img ${p.cover_key ? 'mj-poster' : `c-${tone(i)}`}">${sampul}</div><div class="mj-isi"><span class="mj-jenis">${p.kind === 'guides' ? 'Panduan' : 'Artikel'}</span><h3><a href="/${esc(p.kind)}/${esc(p.slug)}/">${esc(p.title)}</a></h3>${utama && p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ''}<small>${fmtDate(p.published_at)} · <span>${menitBaca(wordCount(p.body_md))}</span></small></div></article>`;
 };
 const majalah = (posts: Row[]): string => `<section class="sec sec-ink sec-black"><div class="wrap"><div class="mj-kepala"><h2 class="h2">Bacaan terbaru untuk guru</h2><nav class="mj-pil" aria-label="Kumpulan bacaan"><a class="mj-pil-u" href="/learn/">Pusat belajar</a><a href="/articles/">Artikel</a><a href="/guides/">Panduan</a></nav></div>
 ${posts.length ? `<div class="mj">${kartuMajalah(posts[0], 0)}${posts.length > 1 ? `<div class="mj-daftar">${posts.slice(1).map((p, i) => kartuMajalah(p, i + 1)).join('')}</div>` : ''}</div>` : '<p class="on-ink">Artikel dan panduan pertama sedang disiapkan.</p>'}</div></section>`;
@@ -109,17 +110,18 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
       env.DB.prepare(`SELECT * FROM applications WHERE ${pubWhere('applications')} ORDER BY featured DESC, sort_order, title LIMIT 24`).bind(now).all<Row>(),
       latest(env, now, 5)]);
     const ps = pillars.results || [];
-    const slides = posts.map((p, i) => { const base = '/' + p.kind, href = `${base}/${esc(p.slug)}/`; return `<article class="hslide hslide-post${p.cover_key ? '' : ' hs-nocover'}" aria-roledescription="slide" aria-label="${i + 2} dari ${posts.length + 1}">${img(p.cover_key, p.cover_alt, p.cw, p.ch, 'hs-bg') || ''}<div class="hs-shade"></div><div class="wrap hs-copy"><span class="chip">${p.kind === 'guides' ? 'Panduan' : 'Artikel'}</span><h2 class="hs-t"><a href="${href}">${esc(p.title)}</a></h2><p class="hs-p">${esc(p.excerpt || '')}</p><small class="hs-m">${fmtDate(p.published_at)}</small></div></article>`; }).join('');
-    const body = `<section class="hero" aria-roledescription="carousel" aria-label="Sorotan Rutusdev Edu"><div class="hero-track"><div class="hslide hslide-intro" aria-roledescription="slide" aria-label="1 dari ${posts.length + 1}"><div class="wrap hero-in"><div class="intro">
+    const jumlah = posts.length + 2, pameran = pamer(apps.results || []);
+    const slides = posts.map((p, i) => { const base = '/' + p.kind, href = `${base}/${esc(p.slug)}/`; return `<article class="hslide hslide-post${p.cover_key ? '' : ' hs-nocover'}" aria-roledescription="slide" aria-label="${i + 3} dari ${jumlah}">${img(p.cover_key, p.cover_alt, p.cw, p.ch, 'hs-bg') || ''}<div class="hs-shade"></div><div class="wrap hs-copy"><span class="chip">${p.kind === 'guides' ? 'Panduan' : 'Artikel'}</span><h2 class="hs-t"><a href="${href}">${esc(p.title)}</a></h2><p class="hs-p">${esc(p.excerpt || '')}</p><small class="hs-m">${fmtDate(p.published_at)}</small></div></article>`; }).join('');
+    const body = `<section class="hero" aria-roledescription="carousel" aria-label="Sorotan Rutusdev Edu"><div class="hero-track"><div class="hslide hslide-intro" aria-roledescription="slide" aria-label="1 dari ${jumlah}"><div class="wrap hero-in"><div class="intro">
 <div class="welcome"><h1 class="h0">Aplikasi Digital untuk <span class="grad">Guru Indonesia</span></h1><small>Selamat datang, Guru! Pilih alat untuk <span class="grad">pekerjaan kelas hari ini.</span></small></div>
 <div class="intro-art">${[['lesson-planner', 'Rencana Pembelajaran'], ['quiz-studio', 'Kuis Interaktif'], ['assessment-studio', 'Asesmen']].map(([f, t]) => `<span class="ilus"><img src="/ill/${f}.svg" alt="" width="240" height="180" decoding="async"><em>${t}</em></span>`).join('')}</div>
-<p class="cta"><a class="btn btn-sky btn-lg" href="/apps/">${esc(S.cta_primary || 'Jelajahi aplikasi')} →</a> <a class="btn btn-line btn-lg" href="/about/">${esc(S.cta_secondary || 'Kenali Rutusdev Edu')}</a></p></div></div></div>${slides}</div></section>
+<p class="cta"><a class="btn btn-sky btn-lg" href="/apps/">${esc(S.cta_primary || 'Jelajahi aplikasi')} →</a> <a class="btn btn-line btn-lg" href="/about/">${esc(S.cta_secondary || 'Kenali Rutusdev Edu')}</a></p></div></div></div>${film(jumlah, pameran ? '#pm-judul' : '')}${slides}</div></section>
 <div class="over">
 <section class="sec paths"><div class="wrap center"><span class="kicker">Empat pilar</span><h2 class="h2 sec-title">Empat pilar untuk guru</h2>
 <div class="ptabs" role="tablist" aria-label="Pilih pilar">${ps.map((p, i) => `<button type="button" role="tab" class="ptab" data-i="${i}" aria-selected="${i === 0}"><img src="${illSrc(p.slug)}" alt="" width="26" height="20" loading="lazy" decoding="async"><span>${esc(p.name)}</span></button>`).join('')}</div></div>
 <div class="pflow" tabindex="0" role="region" aria-label="Kartu empat pilar"><div class="ptrack">${ps.map((p, i) => `<a class="pcard pc-${['sky', 'rose', 'lilac', 'orange'][i] ?? 'sky'}" data-i="${i}" href="/${esc(p.slug)}/"><span class="pn">${num(i)}</span><img class="part" src="${illSrc(p.slug)}" alt="" width="240" height="180" loading="lazy" decoding="async"><div class="pbody"><h3>${esc(p.name)}</h3><p>${esc(p.description || '')}</p><span class="pbtn" aria-hidden="true">Jelajahi <span>→</span></span></div></a>`).join('')}</div></div>
 <div class="pdots" aria-label="Penanda kartu"></div></section>
-${pamer(apps.results || []) || `<section class="sec sec-powder"><div class="wrap"><h2 class="h2">Lihat cara kerjanya</h2>${empty('Aplikasi akan segera tampil di sini.')}</div></section>`}
+${pameran || `<section class="sec sec-powder"><div class="wrap"><h2 class="h2">Lihat cara kerjanya</h2>${empty('Aplikasi akan segera tampil di sini.')}</div></section>`}
 ${majalah(posts)}
 <section class="sec"><div class="wrap"><h2 class="h2">Prinsip kami</h2><div class="tiles tiles-4 stack">
 <article class="tile c-sky"><span class="tile-n">01</span><h3>Mudah dipakai</h3><p>Setiap alat menyelesaikan satu pekerjaan yang jelas dan berulang.</p>${art('/ill/principle-easy.svg')}</article>
