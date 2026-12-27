@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+### Beranda: pameran aplikasi dengan karakter 3D dan video
+
+- Kartu aplikasi "Mulai dari kebutuhan di kelas" diganti slide "Lihat cara kerjanya": satu aplikasi per slide, dengan karakter guru dan murid SD, SMP, serta SMA. Video berputar sendiri tanpa suara, lalu slide pindah otomatis.
+- Tanpa SQL, tanpa dependensi baru. Beban server: tidak ada tambahan; gambar dan video adalah berkas statis yang diunduh saat terlihat.
+- Pembatalan: kembalikan PR ini. Rincian: `docs/BERANDA.md`. Uji: `npm run test:beranda:e2e`.
+
 ### Penjelasan privasi sesuai versi Free dan PRO
 
 - Kartu "Privasi sejak awal" di beranda dan prinsip privasi di halaman Tentang dulu menyebut tidak ada pengumpulan data. Itu hanya berlaku untuk versi Free. Kini keduanya menjelaskan bahwa Free menyimpan di peramban, sedangkan PRO dan Hadir menyimpan di cloud akun guru, dengan tautan ke Kebijakan privasi.

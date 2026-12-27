@@ -21,7 +21,7 @@ const st = (sql, a = []) => ({
 const env = { DB: { prepare: (s) => st(s), batch: (l) => Promise.all(l.map((s) => s.all())) }, ASSETS: { fetch: async () => new Response('', { status: 404 }) }, MEDIA: { get: async () => null } };
 globalThis.caches = { default: { match: async () => undefined, put: async () => {}, delete: async () => true } };
 const { default: w } = await import(process.env.SMOKE_BUILD + '/worker/index.js');
-const JENIS = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const JENIS = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 const srv = http.createServer(async (q, r) => {
   const p = q.url.split('?')[0], f = path.join(ROOT, 'web/public', p);
   if (!p.endsWith('/') && fs.existsSync(f) && fs.statSync(f).isFile()) { r.writeHead(200, { 'content-type': JENIS[path.extname(f)] || 'application/octet-stream' }); return r.end(fs.readFileSync(f)); }
@@ -51,13 +51,16 @@ const buka = async (lebar, tinggi, opsi = {}, nama = 'wajar') => {
   await p.evaluate(() => document.fonts.load("700 40px 'Plus Jakarta Sans'").then(() => document.fonts.ready));
   return { c, p, galat };
 };
-const keKartu = async (p) => {
-  await p.locator('.geser').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
-  await p.locator('.geser-ui').waitFor();
+const kePamer = async (p) => {
+  await p.locator('.pm-rel').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
+  await p.locator('.pm-n:not([hidden])').waitFor({ state: 'attached' });
 };
+const posisi = (p) => p.locator('.pm-rel').evaluate((e) => Math.round(e.scrollLeft));
 const diam = async (p) => { let x = -1; for (let i = 0; i < 40; i++) { const n = await posisi(p); if (n === x) return n; x = n; await p.waitForTimeout(120); } return x; };
-const posisi = (p) => p.locator('.geser').evaluate((e) => Math.round(e.scrollLeft));
-const sejajar = (p) => p.locator('.geser').evaluate((e) => { const t = parseFloat(getComputedStyle(e).scrollPaddingLeft) || 0, k = e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft); return e.scrollLeft >= e.scrollWidth - e.clientWidth - 2 || [...e.children].some((x) => Math.abs(x.getBoundingClientRect().left - k) < 3); });
+const kini = async (p) => { await diam(p); return p.locator('.pm-rel').evaluate((e) => Math.round(e.scrollLeft / e.clientWidth)); };
+const pas = (p) => p.locator('.pm-rel').evaluate((e) => Math.abs(e.scrollLeft / e.clientWidth - Math.round(e.scrollLeft / e.clientWidth)) < 0.01);
+const video = (p, slug) => p.locator(`#pamer-${slug} video`).evaluate((v) => ({ jalan: !v.paused && !v.ended, bisu: v.muted, isi: !!v.currentSrc, t: v.currentTime }));
+const tunggu = async (f, ms = 12000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await f()) return true; await new Promise((r) => setTimeout(r, 120)); } return false; };
 
 for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360], [768, 1024], [820, 1100], [901, 560], [1000, 542], [1024, 600], [1280, 720], [1440, 900], [1920, 1000]]) {
   const { c, p, galat } = await buka(l, t, {}, nama);
@@ -77,60 +80,60 @@ for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 6
 }
 
 {
-  const { c, p, galat } = await buka(1280, 720);
-  await keKartu(p);
-  const [kiri, kanan] = [p.getByRole('button', { name: 'Aplikasi sebelumnya' }), p.getByRole('button', { name: 'Aplikasi berikutnya' })];
-  ok(await p.locator('.geser .tile').count() === JUMLAH && JUMLAH >= 8, `semua ${JUMLAH} aplikasi tampil`);
-  ok(await kiri.isDisabled() && await kanan.isEnabled(), 'di awal: tombol kiri mati, kanan hidup');
-  await kanan.click();
-  ok(await diam(p) > 600 && await sejajar(p), 'mouse: tombol kanan menggeser beberapa kartu');
-  for (let i = 0; i < 5 && await kanan.isEnabled(); i++) { await kanan.click(); await diam(p); }
-  const akhir = await p.locator('.geser .tile').last().evaluate((e) => e.getBoundingClientRect().right <= innerWidth);
-  ok(await kanan.isDisabled() && akhir, 'mouse: kartu terakhir terlihat utuh di ujung');
-  await kiri.click();
-  ok(await diam(p) >= 0 && await kanan.isEnabled(), 'mouse: tombol kiri kembali');
-
-  await p.locator('.geser').evaluate((e) => { e.scrollLeft = 0; });
-  await diam(p);
-  const k = await p.locator('.geser .tile').nth(2).boundingBox();
-  await p.mouse.move(k.x + 100, k.y + 60);
-  await p.mouse.down();
-  await p.mouse.move(k.x - 150, k.y + 62, { steps: 8 });
-  await p.mouse.move(k.x - 350, k.y + 62, { steps: 8 });
-  await p.mouse.up();
-  const x = await diam(p);
-  await p.waitForTimeout(600);
-  ok(x > 300 && new URL(p.url()).pathname === '/', 'mouse: tarik menggeser tanpa membuka aplikasi ' + x);
-  ok(await sejajar(p) && Math.abs(await posisi(p) - x) < 3 && !(await p.locator('.geser.tarik').count()), 'mouse: berhenti rapi di tepi kartu');
-
-  await p.locator('.geser').focus();
-  const x1 = await posisi(p);
-  await p.keyboard.press('ArrowLeft');
-  ok(await diam(p) < x1, 'keyboard: panah kiri menggeser');
-  await p.locator('.geser').evaluate((e) => { e.scrollLeft = 0; });
-  await diam(p);
-  await p.locator('.geser .tile').first().click();
-  await p.waitForURL('**/apps/**');
-  ok(true, 'mouse: klik biasa tetap membuka aplikasi');
-  await p.goto(ORIGIN + '/apps/');
-  await p.locator('.tile .tile-art').first().scrollIntoViewIfNeeded();
-  await p.waitForTimeout(700);
-  const g = await p.locator('.tile .tile-art').first().boundingBox();
-  await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  const { c, p, galat } = await buka(1280, 800), media = [];
+  p.on('request', (r) => { if (r.url().includes('.mp4')) media.push(r.url()); });
   await p.waitForTimeout(400);
-  await p.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
-  await p.waitForURL('**/apps/*/');
-  ok(true, 'halaman Aplikasi: klik pada gambar membuka aplikasi');
-  ok(!galat.length, 'mouse: tanpa galat ' + galat.join('; '));
+  ok(!media.length, 'pameran: video belum diunduh sebelum bagiannya terlihat');
+  await kePamer(p);
+  const [kiri, kanan] = [p.getByRole('button', { name: 'Aplikasi sebelumnya' }), p.getByRole('button', { name: 'Aplikasi berikutnya' })];
+  const tab = p.locator('.pm-tab a');
+  ok(await p.locator('.pm-s').count() === JUMLAH && await tab.count() === JUMLAH && JUMLAH >= 8, `pameran: semua ${JUMLAH} aplikasi tampil`);
+  const tautan = await p.evaluate(() => [...document.querySelectorAll('.pm-s')].every((s) => s.querySelector('h3 a[href^="/apps/"]') && s.querySelector('.pm-buka[href^="/tools/"]') && s.querySelector('.pm-v img[alt]').alt.length > 10));
+  ok(tautan && await p.locator('.pm-at a[href="/apps/"]').count() === 1, 'pameran: tautan rincian, tombol buka, keterangan gambar, dan semua aplikasi ada');
+  await kanan.click();
+  ok(await kini(p) === 1 && await pas(p), 'pameran: panah kanan pindah satu slide');
+  await kiri.click();
+  ok(await kini(p) === 0, 'pameran: panah kiri kembali');
+  await kiri.click();
+  ok(await kini(p) === JUMLAH - 1, 'pameran: dari slide pertama ke slide terakhir');
+  await kanan.click();
+  ok(await kini(p) === 0, 'pameran: dari slide terakhir ke slide pertama');
+  await p.locator('.pm-rel').focus();
+  await p.keyboard.press('ArrowRight');
+  ok(await kini(p) === 1, 'pameran: papan ketik pindah slide');
+  await p.evaluate(() => document.activeElement.blur());
+  await tab.nth(3).click();
+  ok(await kini(p) === 3 && await tab.nth(3).getAttribute('aria-current') === 'true' && await p.locator('.pm-tab a[aria-current]').count() === 1, 'pameran: nama aplikasi membuka slidenya');
+
+  const slug = await p.locator('.pm-v[data-video]').first().evaluate((e) => e.closest('.pm-s').id.slice(6));
+  const urut = await p.locator('.pm-s').evaluateAll((a, s) => a.findIndex((e) => e.id === 'pamer-' + s), slug);
+  await tab.nth(urut).click();
+  ok(await tunggu(async () => (await video(p, slug)).jalan) && (await video(p, slug)).bisu, 'video: berputar sendiri tanpa suara');
+  await p.getByRole('button', { name: /^Jeda video/ }).first().click();
+  ok(!(await video(p, slug)).jalan, 'video: tombol jeda');
+  await p.locator(`#pamer-${slug} .pm-k`).click();
+  ok(await tunggu(async () => (await video(p, slug)).jalan), 'video: tombol putar');
+  await p.evaluate(() => scrollTo(0, 0));
+  ok(await tunggu(async () => !(await video(p, slug)).jalan), 'video: berhenti saat tidak terlihat');
+  await kePamer(p);
+  ok(await tunggu(async () => (await video(p, slug)).jalan), 'video: lanjut saat terlihat lagi');
+  await p.mouse.click(5, 5);
+  await p.locator(`#pamer-${slug} video`).evaluate((v) => { v.currentTime = v.duration - 0.4; });
+  ok(await tunggu(async () => await kini(p) === (urut + 1) % JUMLAH) && await pas(p), 'video: selesai lalu pindah ke slide berikutnya');
+  await tab.nth(0).click();
+  await kini(p);
+  await p.locator('.pm-s').first().locator('.pm-buka').click();
+  await p.waitForURL('**/tools/**');
+  ok(!galat.length, 'pameran: tombol buka menuju aplikasi, tanpa galat ' + galat.join('; '));
   await c.close();
 }
 
-for (const [nama, l, t] of [['HP', 390, 760], ['tablet tegak', 820, 1100], ['tablet mendatar', 1000, 542]]) {
+for (const [nama, l, t] of [['HP kecil', 320, 640], ['HP', 390, 760], ['tablet tegak', 820, 1100], ['tablet mendatar', 1000, 542]]) {
   const { c, p, galat } = await buka(l, t, { hasTouch: true, isMobile: true });
-  await keKartu(p);
-  const cdp = await c.newCDPSession(p), k = await p.locator('.geser').boundingBox();
+  await kePamer(p);
+  const cdp = await c.newCDPSession(p), k = await p.locator('.pm-rel').boundingBox();
   const usap = async (dx, dy) => {
-    const mulai = { x: Math.round(l * 0.6), y: Math.round(k.y + 200) };
+    const mulai = { x: Math.round(l * (dx < 0 ? 0.8 : 0.5)), y: Math.round(k.y + 220) };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [mulai] });
     for (let i = 1; i <= 12; i++) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mulai.x + (dx * i) / 12, y: mulai.y + (dy * i) / 12 }] });
@@ -139,20 +142,25 @@ for (const [nama, l, t] of [['HP', 390, 760], ['tablet tegak', 820, 1100], ['tab
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await p.waitForTimeout(300);
   };
-  await usap(-200, 0);
-  const x = await diam(p);
-  ok(x > 200 && await sejajar(p), `${nama}: usap jari menggeser dan berhenti di tepi kartu ${x}`);
+  await usap(-l * 0.6, 0);
+  ok(await kini(p) === 1 && await pas(p), `${nama}: usap jari pindah satu slide`);
   const y = await p.evaluate(() => scrollY);
   await usap(0, -160);
-  ok(await p.evaluate(() => scrollY) > y + 80 && Math.abs(await posisi(p) - x) < 3, `${nama}: usap ke atas tetap menggulir halaman`);
-  const besar = await p.locator('.geser-ui button').evaluateAll((a) => a.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44));
-  const intip = await p.locator('.geser').evaluate((e) => { e.scrollLeft = 0; const r = [...e.children].map((q) => q.getBoundingClientRect()); return r.some((q) => q.left < innerWidth - 12 && q.right > innerWidth); });
-  ok(besar && intip && !galat.length, `${nama}: tombol cukup besar, kartu berikutnya mengintip ${galat.join('; ')}`);
-  await p.locator('.geser').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
-  await diam(p);
-  await p.locator('.geser .tile h3 a').first().tap();
-  await p.waitForURL('**/apps/**');
-  ok(true, `${nama}: ketuk kartu membuka aplikasi`);
+  ok(await p.evaluate(() => scrollY) > y + 80 && await kini(p) === 1, `${nama}: usap ke atas tetap menggulir halaman`);
+  const u = await p.evaluate(() => {
+    const kotak = (e) => e.getBoundingClientRect(), s = document.querySelectorAll('.pm-s')[1], di = (e) => { const r = kotak(e); return r.left >= -1 && r.right <= innerWidth + 1; };
+    return { luber: document.documentElement.scrollWidth - innerWidth, teks: [...s.querySelectorAll('.pm-t > *'), s.querySelector('.pm-v')].every(di), besar: [...document.querySelectorAll('.pm-tab a,.pm-buka,.pm-k')].every((e) => e.offsetHeight >= 40) };
+  });
+  ok(u.luber <= 0 && u.teks && u.besar && !galat.length, `${nama}: muat di layar, tombol cukup besar ${JSON.stringify(u)} ${galat.join('; ')}`);
+  if (process.env.FOTO) await p.locator('.pm').screenshot({ path: `${process.env.FOTO}/pameran-${l}.png` });
+  await c.close();
+}
+
+{
+  const c = await b.newContext({ viewport: { width: 390, height: 760 }, javaScriptEnabled: false }), p = await c.newPage();
+  await c.route((u) => u.origin !== ORIGIN, (r) => r.abort());
+  await p.goto(ORIGIN + '/');
+  ok(await p.locator('.pm-s h3 a').count() === JUMLAH && await p.locator('.pm-n').isHidden() && !(await p.locator('.pm-k').count()), 'pameran: tanpa skrip semua aplikasi tetap ada');
   await c.close();
 }
 
@@ -198,11 +206,14 @@ for (const [nama, l, t] of [['HP', 390, 760], ['tablet tegak', 820, 1100], ['tab
 }
 
 {
-  const { c, p } = await buka(390, 760, { javaScriptEnabled: true, reducedMotion: 'reduce' });
-  await keKartu(p);
+  const { c, p } = await buka(1280, 800, { reducedMotion: 'reduce' }), media = [];
+  p.on('request', (r) => { if (r.url().includes('.mp4')) media.push(r.url()); });
+  await kePamer(p);
   await p.getByRole('button', { name: 'Aplikasi berikutnya' }).click();
-  await p.waitForTimeout(80);
-  ok(await posisi(p) > 200, 'gerak dikurangi: berpindah langsung tanpa animasi');
+  await p.waitForTimeout(120);
+  ok(await posisi(p) > 1000, 'gerak dikurangi: berpindah langsung tanpa animasi');
+  await p.waitForTimeout(800);
+  ok(!media.length && await p.locator('.pm-k').first().innerText() === 'Putar', 'gerak dikurangi: video menunggu tombol Putar');
   await c.close();
 }
 
