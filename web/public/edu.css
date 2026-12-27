@@ -477,8 +477,8 @@ a,button,.tile,.post,.card,.pcard{touch-action:manipulation}
 #pm-judul{scroll-margin-top:96px}
 @media(max-aspect-ratio:1/1){
   .hf-v picture,.hf-v video{height:80%}
-  .hf-v img{object-position:50% 0}.hf-v video{object-position:50% 0}
-  .hf-s{background:linear-gradient(0deg,var(--ink) 0%,var(--ink) 26%,rgba(10,31,92,.82) 36%,transparent 50%)}
+  .hf-v img,.hf-v video{object-position:50% 38%}
+  .hf-s{background:linear-gradient(0deg,var(--ink) 0%,var(--ink) 25%,rgba(10,31,92,.84) 36%,transparent 48%)}
   .hf-c{margin-bottom:0;gap:.8rem;padding-bottom:calc(var(--over-lap) + 6.2rem)}
   .hf-h{max-width:15ch;font-size:clamp(1.5rem,8vw,3.6rem)}
   .hf-v.penuh picture,.hf-v.penuh video{height:100%}
