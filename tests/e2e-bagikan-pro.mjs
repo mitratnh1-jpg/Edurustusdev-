@@ -7,7 +7,7 @@ const b = await chromium.launch();
 const PID = 'abcdefghijkl', KOL = 'k'.repeat(24), URL_LAMA = 'https://edu.rutusdev.com/s/' + PID;
 const rapi = s => String(s).replace(/\s+/g, ' ').trim();
 
-async function buka(app, { lebar = 1280, pro = true, ls = {}, ss = {}, live = [] } = {}) {
+async function buka(app, { lebar = 1280, pro = true, ls = {}, ss = {}, live = [], lambat = 0 } = {}) {
   const c = await b.newContext({ viewport: { width: lebar, height: 900 }, serviceWorkers: 'block' });
   const x = { c, panggil: [], unggah: [], galat: [] };
   await c.addInitScript(([k, v, a, s, d, p]) => {
@@ -27,6 +27,7 @@ async function buka(app, { lebar = 1280, pro = true, ls = {}, ss = {}, live = []
     if (/edu\/me$/.test(p)) return J({ entitlement: { status: 'active', submissions_month: 2000 }, usage: { submissions_month: 3 } });
     return J({});
   });
+  if (lambat) await c.route(ORIGIN + '/edu-cloud.js', async r => { await new Promise(f => setTimeout(f, lambat)); await r.continue(); });
   x.p = await c.newPage(); x.p.on('pageerror', e => x.galat.push(e.message)); x.p.on('dialog', d => d.accept());
   await x.p.goto(`${ORIGIN}/tools/${app}/${pro ? '' : '?mandiri'}`); await x.p.waitForTimeout(1200);
   x.foto = async n => { if (FOTO) { fs.mkdirSync(FOTO, { recursive: true }); await x.p.screenshot({ path: `${FOTO}/${n}.png`, fullPage: false }); } };
@@ -140,6 +141,13 @@ for (const lebar of [320, 800, 1280]) await bagian(`edit interaksi ${lebar}`, as
 });
 
 const isiPrompt = async p => { await p.getByRole('button', { name: /Siapkan & salin prompt/ }).click(); return p.getByLabel('Prompt AI siap salin').inputValue(); };
+await bagian('cloud lambat', async () => {
+  const x = await buka('learning-media-studio', { lambat: 900 });
+  ok(await x.p.locator('[data-terkunci]').first().waitFor({ timeout: 6000 }).then(() => true, () => false), 'PRO tetap tampil sebagai PRO saat skrip cloud terlambat'); await x.c.close();
+  const f = await buka('learning-media-studio', { lambat: 900, pro: false });
+  ok(await f.p.getByLabel(/Judul atau topik/).isVisible() && await f.p.locator('[data-terkunci]').count() === 0, 'Free tetap tampil sebagai Free saat skrip cloud terlambat'); await f.c.close();
+});
+
 for (const lebar of [320, 800, 1280]) await bagian(`konsep ${lebar}`, async () => {
   const x = await buka('learning-media-studio', { lebar }), { p } = x, T = `konsep awal PRO ${lebar}px: `, grup = p.getByRole('radiogroup', { name: 'Konsep slide' });
   const isian = [p.getByLabel(/Judul atau topik/), p.getByLabel('Mata pelajaran'), p.getByLabel('Kelas (wajib)')], kunci = p.locator('[data-terkunci]');

@@ -6,6 +6,7 @@
 
 - Tujuh video baru melengkapi pameran: Hadir, Worksheet Studio, Lesson Planner, Assessment Studio, Game Studio, SADIRA, dan Learning Media Studio. Muridnya SD, SMP, dan SMA sesuai aplikasinya.
 - Video bisa dibuka layar penuh, dan kini 1280x720 agar tetap tajam. Latar di belakang karakter berubah menjadi biru bergradasi, senada dengan layar pembuka game.
+- Perbaikan: Learning Media Studio, Lesson Planner, dan Assessment Studio versi PRO kadang tampil sebagai Free sampai guru mengetik, karena skrip editor bisa berjalan sebelum `edu-cloud.js`. Kini `web/src/lib/setelahCloud.ts` menunggu skrip itu di ruang kerja PRO; Free tidak berubah. Uji: `npm run test:bagikan:e2e`.
 - Tanpa SQL, tanpa dependensi baru. Beban server: tidak ada tambahan; video adalah berkas statis, paling besar sekitar 2 MB, dan baru diunduh saat slidenya terlihat.
 - Pembatalan: kembalikan PR ini. Rincian: `docs/BERANDA.md`. Uji: `npm run test:beranda:e2e`.
 

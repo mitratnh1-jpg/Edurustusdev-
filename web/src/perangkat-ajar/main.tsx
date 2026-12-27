@@ -6,14 +6,15 @@ import './styles/app.css';
 import './styles/rutus.css';
 import './styles/templat-cetak.css';
 import { pasangFokusDialog } from '../lib/fokusDialog';
+import { setelahCloud } from '../lib/setelahCloud';
 
 pasangFokusDialog();
 
 // Font non-blokir (lihat index.html): diaktifkan setelah skrip siap.
 document.querySelectorAll<HTMLLinkElement>('link[data-async]').forEach((l) => { l.media = 'all'; });
 
-createRoot(document.getElementById('root')!).render(
+setelahCloud(() => createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />
   </ErrorBoundary>
-);
+));
