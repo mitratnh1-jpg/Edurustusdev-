@@ -111,8 +111,17 @@ for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 6
   ok(await tunggu(async () => (await video(p, slug)).jalan) && (await video(p, slug)).bisu, 'video: berputar sendiri tanpa suara');
   await p.getByRole('button', { name: /^Jeda video/ }).first().click();
   ok(!(await video(p, slug)).jalan, 'video: tombol jeda');
-  await p.locator(`#pamer-${slug} .pm-k`).click();
+  await p.locator(`#pamer-${slug} .pm-k:not(.pm-f)`).click();
   ok(await tunggu(async () => (await video(p, slug)).jalan), 'video: tombol putar');
+  const besar = () => p.locator(`#pamer-${slug} .pm-v`).evaluate((e) => { const r = e.getBoundingClientRect(), v = e.querySelector('video').getBoundingClientRect(); return document.fullscreenElement === e && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && Math.abs(v.width - innerWidth) < 2; });
+  await p.locator(`#pamer-${slug} .pm-f`).click();
+  ok(await tunggu(besar) && (await video(p, slug)).jalan, 'video: layar penuh memenuhi layar dan tetap berputar');
+  await p.locator(`#pamer-${slug} video`).evaluate((v) => { v.currentTime = v.duration - 0.2; });
+  ok(await tunggu(async () => !(await video(p, slug)).jalan) && await besar(), 'video: selesai di layar penuh tidak memindahkan slide');
+  await p.locator(`#pamer-${slug} .pm-k:not(.pm-f)`).click();
+  ok(await tunggu(async () => (await video(p, slug)).jalan), 'video: bisa diputar ulang di layar penuh');
+  await p.getByRole('button', { name: /^Keluar dari layar penuh/ }).click();
+  ok(await tunggu(() => p.evaluate(() => !document.fullscreenElement && !document.querySelector('.pm-v.penuh'))) && await kini(p) === urut && await pas(p), 'video: keluar layar penuh kembali ke slide yang sama');
   await p.evaluate(() => scrollTo(0, 0));
   ok(await tunggu(async () => !(await video(p, slug)).jalan), 'video: berhenti saat tidak terlihat');
   await kePamer(p);

@@ -12,8 +12,10 @@
 
 - Satu slide per aplikasi: karakter 3D, satu video pendek, satu kalimat, dan tombol buka. Isi di `worker/pamer.ts`, gaya `.pm-*` di `web/public/edu.css`, gerak di `web/public/js/pamer.js`.
 - Aplikasi baru perlu entri di `PAMER` (kunci = slug) dan berkas di `web/public/pamer/`: `<slug>.webp` (sampul 960x540), `<slug>-b.webp` (di belakang kartu), `<slug>-d.webp` (duduk di atas kartu), `<slug>-s.webp` (di samping kartu; tidak tampil di HP), masing-masing 1500x1000 tembus pandang. Tanpa entri, aplikasi tetap ada di `/apps/`.
-- Video: `<slug>.mp4`, H.264, 960x540, 30 fps, tanpa suara, sekitar 1 MB. Isi `video` di `PAMER` dengan nomor versinya; naikkan nomornya bila berkas diganti, karena browser menyimpannya 30 hari.
+- Video: `<slug>.mp4`, H.264, 1280x720, 30 fps, 15 detik, tanpa suara, paling besar sekitar 2 MB. Tulisan di dalam video diletakkan di tengah bawah, di antara tombol jeda dan tombol layar penuh. Isi `video` di `PAMER` dengan nomor versinya; nomor itu juga dipakai sampulnya, jadi naikkan bila video atau sampul diganti, karena browser menyimpannya 30 hari.
 - Video berputar sendiri tanpa suara saat bagiannya terlihat. Setelah selesai, slide pindah ke aplikasi berikutnya, dan dari yang terakhir kembali ke yang pertama. Tombol jeda menghentikan keduanya. Bila tautan di slide sedang dipilih lewat papan ketik, video diulang dan slide tidak berpindah.
+- Tombol di pojok kanan bawah membuka video layar penuh. Di Android layar ikut diputar mendatar bila didukung. Selama layar penuh slide tidak berpindah; video yang selesai menunggu diputar ulang, dan setelah keluar kembali ke slide yang sama. iPhone memakai pemutar layar penuh bawaannya.
+- Latar di belakang karakter (`.pm-m`) memakai gradasi biru yang sama dengan layar pembuka game (`web/public/game/greenway-3d/mulai.css`).
 - Berhenti saat tidak terlihat. Pada mode kurangi gerak atau hemat data, video menunggu tombol Putar.
 - Beban: tanpa permintaan database tambahan dan tanpa kerja server. Video dilayani sebagai berkas statis dan baru diunduh saat slidenya terlihat; video berikutnya diunduh setelah video sekarang lewat setengah.
 - Berkas statis Cloudflare tidak mendukung permintaan sebagian (Range) yang dibutuhkan Safari. Karena itu video diunduh utuh lalu diputar dari memori (`blob:`), dan CSP memuat `media-src 'self' blob:`.
@@ -31,6 +33,6 @@
 
 ## Berkas gaya dan skrip
 
-Nomor versi `edu.css?v=` dan `edu.js?v=` di `worker/layout.ts` dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya video pameran) tidak muncul.
+Nomor versi `edu.css?v=` dan `edu.js?v=` di `worker/layout.ts`, serta `pamer.js?v=` di `web/public/edu.js`, dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya video pameran) tidak muncul.
 
 Uji: `npm run test:beranda:e2e`.

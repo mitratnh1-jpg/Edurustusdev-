@@ -18,7 +18,7 @@
   }
   lazyMod('.hero', '/js/hero.js', '0px');
   lazyMod('.pflow', '/js/pflow.js', '400px 0px');
-  lazyMod('.pm', '/js/pamer.js', '400px 0px');
+  lazyMod('.pm', '/js/pamer.js?v=2', '400px 0px');
   lazyMod('.stack', '/js/stack.js', '400px 0px');
 
   // 3) Gambar malas dengan skeleton: kotak gambar bershimmer sampai gambar selesai dimuat, lalu memudar masuk.
