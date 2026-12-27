@@ -1,6 +1,6 @@
 import { esc } from './util';
 
-const V = 2;
+const V = 3;
 const JADWAL: [number, string, string][] = [
   [0, '06.45', 'Selamat pagi, Guru!'],
   [3.4, '07.00', 'Presensi beres'],
