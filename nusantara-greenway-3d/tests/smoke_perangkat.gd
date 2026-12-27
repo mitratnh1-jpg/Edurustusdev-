@@ -23,6 +23,8 @@ func _uji() -> void:
 	cek(Perangkat.laju_gambar(main, 60.0, 1) == 60 and Perangkat.laju_gambar(main, 120.0, 1) == 60, "layar 60 dan 120 Hz tidak diperlambat")
 	cek(Perangkat.laju_gambar(main, 144.0) == 72, "layar 144 Hz bermain di 72 karena 60 tidak terbagi rata")
 	cek(Perangkat.laju_gambar(KualitasAdaptif.Laju.IRIT, 144.0) == 48, "mode hemat di layar 144 Hz memakai 48 gambar per detik")
+	cek(Perangkat.batas_gambar(60, 60.3) == 66 and Perangkat.batas_gambar(60, 59.94) == 66, "di layar 60 Hz irama diatur layar, bukan pembatas laju")
+	cek(Perangkat.batas_gambar(60, 120.0) == 60 and Perangkat.batas_gambar(30, 60.0) == 30, "pembatas laju tetap dipakai bila game lebih lambat dari layar")
 	for hz: float in [60.0, 75.0, 90.0, 120.0, 144.0, 165.0]:
 		for kelas in Perangkat.JARAK_GAMBAR.size():
 			var laju := Perangkat.laju_gambar(kelas, hz)

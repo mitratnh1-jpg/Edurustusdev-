@@ -539,6 +539,8 @@ func _process(dt: float) -> void:
 	if kart == null or race == null:
 		return
 	if not gerigi.is_visible_in_tree() and waktu_intro <= 0.0:
+		if peta.is_visible_in_tree():
+			titik_peta.queue_redraw()
 		return
 	label_kecepatan.text = str(int(absf(kart.kecepatan) * 4.0))
 	var f := absf(kart.kecepatan) / maxf(kart.stats.kecepatan_maks * 1.25, 1.0)

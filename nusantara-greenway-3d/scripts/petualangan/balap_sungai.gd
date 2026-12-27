@@ -44,6 +44,7 @@ var layar: LayarJalan
 var petualangan: Petualangan
 var suara: AudioManager
 var panel: PanelKuis
+var alih: AlihWaktu
 var bank: Dictionary = {}
 var antrean: Array = []
 var s_start := 0.0
@@ -192,6 +193,18 @@ func kosongkan() -> void:
 	layar = null
 	suara = null
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_hadiah = Istilah.tenaga(LAMA_TURBO)
+	panel.teks_lanjut = "Lanjut balapan"
+	add_child(panel)
+	panel.hangatkan()
+	alih = AlihWaktu.new()
+	add_child(alih)
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan, sr: AudioManager, id_pemain: String, rival: Array) -> void:
 	kosongkan()
 	karakter = k
@@ -238,12 +251,7 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 	_tampilkan(true)
 	rintangan.pakai(perahu, suara)
 	rintangan.pulihkan()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_hadiah = Istilah.tenaga(LAMA_TURBO)
-		panel.teks_lanjut = "Lanjut balapan"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	if not rintangan.kotak_kena.is_connected(_saat_kotak):
 		rintangan.kotak_kena.connect(_saat_kotak)
 		rintangan.diserang.connect(_saat_diserang)
@@ -268,6 +276,9 @@ func mulai(k: KarakterJalan, kam: KameraPerahu, ly: LayarJalan, pt: Petualangan,
 
 func berhenti() -> void:
 	tahap = "mati"
+	menunggu_kuis = false
+	if alih != null:
+		alih.batal()
 	set_physics_process(false)
 	rintangan.aktif = false
 	_tampilkan(false)
@@ -516,19 +527,20 @@ func _saat_kotak(p: Perahu, _kp: KotakPertanyaan) -> void:
 			if suara != null:
 				suara.bunyi_3d("boost", p.global_position, -4.0)
 		return
-	if tahap != "balap":
+	if tahap != "balap" or menunggu_kuis:
 		return
 	var s := _ambil_soal()
 	if s.is_empty():
 		pemain.beri_turbo(LAMA_TURBO)
 		return
 	menunggu_kuis = true
-	panel.tampil(s, "Kotak Pertanyaan Sungai")
+	alih.melambat(panel.tampil.bind(s, "Kotak Pertanyaan Sungai"))
 
 func _saat_dijawab(hasil: bool) -> void:
 	if not menunggu_kuis:
 		return
 	menunggu_kuis = false
+	alih.melaju()
 	if petualangan != null:
 		petualangan.catat_panel(panel)
 		layar.xp(petualangan.xp)

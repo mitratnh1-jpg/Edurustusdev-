@@ -405,6 +405,15 @@ func pakai(ya: bool) -> void:
 		berhenti()
 		jalur.atur_pintu(true, 0.0)
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_lanjut = "Lanjut berjalan"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+
 func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager) -> void:
 	pemain = k
 	kamera = kam
@@ -413,11 +422,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	suara = sr
 	bank = BankSoal.muat("jalan")
 	antrean.clear()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut berjalan"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
+	siapkan_panel()
 	for kp in kotak:
 		kp.aktif = true
 		kp.visible = true

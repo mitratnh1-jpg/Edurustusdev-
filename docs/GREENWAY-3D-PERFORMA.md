@@ -330,3 +330,25 @@ Diukur di komputer uji tanpa kartu grafis, 900 x 600, kart diam di titik yang sa
 Gambar dari jalan dibandingkan per titik. Yang berbeda hanya kotak pertanyaan yang berputar dan titik kecil di kejauhan. Pohon taman candi sempat diberi bentuk ketiga yang lebih ringan, lalu dibatalkan karena hematnya hanya 1 sampai 2% dan satu pohon tampak hilang.
 
 **Belum diukur di HP atau tablet sungguhan.** Uji: `tests/smoke_jauh.gd`.
+
+## Penyamaan dengan versi Android 0.6.9 (26 Des 2026)
+
+Pemilik meminta versi Android 0.6.9 dibawa ke web. Isinya perubahan game 0.6.4 sampai 0.6.9.
+
+| Bagian | Di web |
+|---|---|
+| Tinggi kart diratakan (`KartController._ratakan_tinggi`), kamera juara menyatu dengan kamera pengikut (`KartCamera.letak_ikut`) | Berlaku |
+| Gerak benda di jalan, sungai, dan pulau diratakan antar langkah fisika (`GerakHalus`) | Berlaku |
+| Panel kuis tiap bab disiapkan saat masuk petualangan, di balik layar gelap (`siapkan_panel`) | Berlaku |
+| Kartu soal di balapan: laju melambat 0,18 detik sebelum kartu terbuka dan kembali dalam 0,3 detik (`AlihWaktu`), kartu berikutnya disiapkan lebih dulu | Berlaku |
+| Laju gambar penuh selama bilah waktu soal bergerak | Berlaku |
+| Pengunci detak layar, pendorong CPU, batas kanvas Android, dan mutu turun karena gambar telat | Tidak berlaku. `Irama` tidak menemukan pengunci di peramban, jadi semua bacaannya kosong |
+| Tombol "Uji performa" | Disembunyikan, hanya untuk Android |
+
+Pilihan misi guru, tugas dari tautan, dan ruang bersama tidak diubah. Tidak ada permintaan server baru dan tidak ada migrasi D1. `quit_on_go_back=false` ditambahkan ke `project.godot` supaya sama dengan proyek Android; di peramban tidak berpengaruh.
+
+Diuji dengan Chromium tanpa kartu grafis memakai CSP dari `_headers`: menu, pilih jalur, balapan, kartu soal, waktu habis, lalu balapan berlanjut. **Belum diukur di HP atau tablet sungguhan.**
+
+Uji: `tests/smoke_finis.gd`, `tests/smoke_mulus.gd`, `tests/smoke_irama.gd`.
+
+Temuan yang belum diperbaiki: di laptop layar sentuh, ketukan pertama ke pilihan jawaban sesudah memakai papan ketik tidak masuk, ketukan berikutnya masuk. Versi web sebelum penyamaan ini juga begitu. Dengan sentuhan saja, ketukan pertama langsung masuk.

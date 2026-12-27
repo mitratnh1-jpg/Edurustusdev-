@@ -43,6 +43,7 @@ var jaga_awal := -INF
 var jaga_akhir := INF
 var rng := RandomNumberGenerator.new()
 var waktu := 0.0
+var halus: GerakHalus
 var bahan_buih: StandardMaterial3D
 
 func bangun(a: AlurSungai, s_tahap: Array[float], s_akhir: float, s_kotak: Array[float], s_sepi: Array[float]) -> void:
@@ -269,14 +270,24 @@ func _tanam_toman(s: float) -> void:
 	add_child(semprot)
 	toman.append({"node": node, "tanda": tanda, "semprot": semprot, "s": s, "dari": -arah * w * 0.38, "ke": arah * w * 0.38, "tahap": "tunggu", "waktu": 0.0, "jeda": 0.0, "kena": []})
 
+func _process(_dt: float) -> void:
+	if aktif and halus != null:
+		halus.tampil(Engine.get_physics_interpolation_fraction())
+
 func _physics_process(dt: float) -> void:
 	if not aktif or alur == null:
 		return
 	waktu += dt
+	if halus == null:
+		halus = GerakHalus.new()
+		for d: Dictionary in kayu + buaya + toman:
+			halus.daftar(d["node"])
+	halus.pulih()
 	_atur_jaga()
 	_proses_kayu(dt)
 	_proses_buaya(dt)
 	_proses_toman(dt)
+	halus.rekam()
 	for i in kotak.size():
 		var kp := kotak[i]
 		kp.visible = _jaga(deret_kotak[i / 3])

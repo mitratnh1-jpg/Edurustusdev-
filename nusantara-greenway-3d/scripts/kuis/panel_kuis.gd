@@ -54,6 +54,10 @@ var gagal_kirim := 0
 var sisa_gulir := 0.0
 var gaya_tombol: Dictionary = {}
 var gaya_waktu: StyleBoxFlat
+var menyiapkan := false
+var soal_siap: Dictionary = {}
+
+static var bergerak: PanelKuis
 
 const WARNA_HURUF := [Color("0369a1"), Color("b45309"), Color("7e22ce"), Color("be185d")]
 
@@ -146,6 +150,11 @@ func _ready() -> void:
 	pemutar = AudioStreamPlayer.new()
 	pemutar.bus = "SFX"
 	add_child(pemutar)
+
+func hangatkan() -> void:
+	visible = true
+	_atur_tinggi()
+	visible = false
 
 func _fokus_awal() -> Control:
 	if aktif:
@@ -255,8 +264,29 @@ func _bunyi(nama: String) -> void:
 	pemutar.stream = load("res://assets/audio/%s.wav" % nama)
 	pemutar.play()
 
+func siapkan_soal(s: Dictionary, judul: String) -> void:
+	if visible or aktif or s.is_empty():
+		return
+	soal = s
+	judul_soal = judul
+	salah_kali = 0
+	dicoba = []
+	hanya_bantuan = false
+	tanpa_waktu = AturanGuru.tanpa_batas(soal)
+	menyiapkan = true
+	_buka("utama")
+	hangatkan()
+	menyiapkan = false
+	soal_siap = s
+
+func _pakai_siap(judul: String) -> bool:
+	var sama := is_same(soal, soal_siap) and not soal_siap.is_empty() and judul_soal == judul and salah_kali == 0
+	soal_siap = {}
+	return sama
+
 func tampil(s: Dictionary, judul: String) -> void:
 	var catatan := BantuanBelajar.baca()
+	var siap := catatan.is_empty() and is_same(s, soal_siap) and _pakai_siap(judul)
 	soal = TugasGuru.pilih(s) if catatan.is_empty() else catatan["soal"]
 	judul_soal = judul
 	menunggu_server = -1
@@ -268,7 +298,11 @@ func tampil(s: Dictionary, judul: String) -> void:
 	kabar_nilai = false
 	tanpa_waktu = salah_kali > 0 or AturanGuru.tanpa_batas(soal)
 	aktif = true
-	_buka(str(catatan.get("tahap", "utama")))
+	if siap and is_same(soal, s):
+		JedaWeb.bacakan("")
+		_pindah_fokus()
+	else:
+		_buka(str(catatan.get("tahap", "utama")))
 	_munculkan()
 
 func tampil_bantuan(s: Dictionary, judul: String, salah: int) -> void:
@@ -308,7 +342,8 @@ func _buka(ke: String) -> void:
 	if ke != "utama" and not daftar.has(ke):
 		ke = daftar[0] if ke == "prasyarat" else "utama"
 	tahap = ke
-	JedaWeb.bacakan("")
+	if not menyiapkan:
+		JedaWeb.bacakan("")
 	tombol_baca.visible = AturanGuru.ya("bacakan") and JedaWeb.bisa_baca()
 	tahap_berikut = ""
 	salah_dukungan.clear()
@@ -349,7 +384,8 @@ func _buka(ke: String) -> void:
 	gulir_ke_balikan = 0
 	rapikan = 4
 	_atur_tinggi()
-	_pindah_fokus()
+	if not menyiapkan:
+		_pindah_fokus()
 
 func _tawarkan(ke: String) -> void:
 	tahap_berikut = ke
@@ -527,9 +563,13 @@ func _lanjut() -> void:
 	get_tree().paused = false
 	dijawab.emit(hasil_benar)
 
+static func sedang_bergerak() -> bool:
+	return is_instance_valid(bergerak) and bergerak.visible and bergerak.bilah_waktu.visible
+
 func _process(dt: float) -> void:
 	if not visible:
 		return
+	bergerak = self
 	if rapikan > 0:
 		rapikan -= 1
 		_atur_tinggi()

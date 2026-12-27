@@ -6,6 +6,10 @@ const BOOST_KECIL := 1.1
 const BOOST_BESAR := 2.0
 const JEDA_PULIH := 1.0
 const PANDANG_DARAT := 0.4
+const SARING_TINGGI := 0.3
+const SARING_LAJU := SARING_TINGGI * SARING_TINGGI / (2.0 - SARING_TINGGI)
+const PUDAR_TINGGI := 0.85
+const SELISIH_TINGGI := 0.05
 
 var stats := KartStats.new()
 var kontrol := DriveInput.new()
@@ -50,6 +54,9 @@ var jeda_reaksi := 0.0
 var prioritas_reaksi := 0
 var pos_lalu := Vector3.ZERO
 var pos_kini := Vector3.ZERO
+var letak_lalu := Vector3.ZERO
+var selisih_tinggi := 0.0
+var turun_halus := 0.0
 var arah_lalu := 0.0
 var arah_kini := 0.0
 var normal_kini := Vector3.UP
@@ -166,7 +173,7 @@ func _ukur_visual(di_lantai: bool, dt: float) -> void:
 	if visual is KartRig:
 		var kam := get_viewport().get_camera_3d()
 		var dekat := ai == null or (kam != null and kam.global_position.distance_squared_to(global_position) < 1600.0)
-		(visual as KartRig).ukur_tanah(get_world_3d().direct_space_state, global_position, lama_udara > 0.05, dekat)
+		(visual as KartRig).ukur_tanah(get_world_3d().direct_space_state, pos_kini, lama_udara > 0.05, dekat)
 
 func _physics_process(dt: float) -> void:
 	if ai != null:
@@ -200,13 +207,32 @@ func _physics_process(dt: float) -> void:
 	else:
 		normal_kini = normal_kini.lerp(_normal_udara(), 1.0 - exp(-7.0 * dt)).normalized()
 	pos_lalu = pos_kini
-	pos_kini = global_position
+	_ratakan_tinggi(di_lantai and is_on_floor())
+	pos_kini = global_position + Vector3.UP * selisih_tinggi
 	arah_lalu = arah_kini
 	arah_kini = heading
 	_ukur_visual(di_lantai, dt)
 	if visual is KartVisual:
 		visual.global_position = global_position
 		visual.perbarui(dt, kemudi_halus, drift_aktif, arah_drift, kecepatan, normal_kini, heading)
+
+func _ratakan_tinggi(menapak: bool) -> void:
+	var geser := global_position - letak_lalu
+	letak_lalu = global_position
+	if geser.length_squared() > 4.0:
+		selisih_tinggi = 0.0
+		turun_halus = 0.0
+		return
+	if not menapak:
+		selisih_tinggi *= PUDAR_TINGGI
+		turun_halus = geser.y
+		return
+	var sisa := geser.y - turun_halus - selisih_tinggi
+	turun_halus += sisa * SARING_LAJU
+	selisih_tinggi = sisa * (SARING_TINGGI - 1.0)
+	if absf(selisih_tinggi) > SELISIH_TINGGI:
+		selisih_tinggi = clampf(selisih_tinggi, -SELISIH_TINGGI, SELISIH_TINGGI)
+		turun_halus = lerpf(turun_halus, geser.y, SARING_TINGGI)
 
 func _normal_udara() -> Vector3:
 	var maju := Vector3(-sin(heading), 0.0, -cos(heading))

@@ -5,6 +5,7 @@ signal skor_berubah
 
 const INDEKS_DERET := [185, 594, 846]
 const GESER_KOTAK := [-4.6, 0.0, 4.6]
+const JEDA_SIAPKAN := 0.6
 
 var trek: TrackBuilder
 var race: RaceManager
@@ -20,6 +21,10 @@ var salah := 0
 var nomor := 0
 var hud: RaceHud
 var suara: AudioManager
+var panel_lain: PanelKuis
+var soal_lain: Dictionary = {}
+var soal_kini: Dictionary = {}
+var alih := AlihWaktu.new()
 
 func siapkan(t: TrackBuilder, r: RaceManager, pemain: KartController, data: Dictionary) -> void:
 	trek = t
@@ -36,10 +41,26 @@ func siapkan(t: TrackBuilder, r: RaceManager, pemain: KartController, data: Dict
 			k.global_position = trek.titik[idx] + trek.kanan(idx) * g
 			isi.append(k)
 		deret.append(isi)
-	panel = PanelKuis.new()
-	panel.teks_hadiah = Istilah.TENAGA + "."
-	add_child(panel)
-	panel.dijawab.connect(_saat_dijawab)
+	add_child(alih)
+	panel = _buat_panel()
+	panel_lain = _buat_panel()
+	siapkan_berikut()
+
+func _buat_panel() -> PanelKuis:
+	var p := PanelKuis.new()
+	p.teks_hadiah = Istilah.TENAGA + "."
+	add_child(p)
+	p.dijawab.connect(_saat_dijawab)
+	return p
+
+func _kepala(n: int) -> String:
+	return "%s  ·  Kotak Pertanyaan %d" % [judul(), n]
+
+func siapkan_berikut() -> void:
+	if not soal_lain.is_empty() or panel_lain.visible:
+		return
+	soal_lain = _ambil_soal()
+	panel_lain.siapkan_soal(soal_lain, _kepala(nomor + 1))
 
 func judul() -> String:
 	return str(bank.get("judul", "Kuis"))
@@ -82,13 +103,25 @@ func _physics_process(_dt: float) -> void:
 					p.kart.waktu_boost = maxf(p.kart.waktu_boost, 1.2)
 
 func _tanya() -> void:
-	var s := _ambil_soal()
-	if s.is_empty():
+	if alih.sedang_melambat() or panel.visible:
 		return
+	soal_kini = soal_lain if not soal_lain.is_empty() else _ambil_soal()
+	if soal_kini.is_empty():
+		return
+	if not soal_lain.is_empty():
+		var p := panel
+		panel = panel_lain
+		panel_lain = p
+		soal_lain = {}
 	nomor += 1
-	panel.tampil(s, "%s  ·  Kotak Pertanyaan %d" % [judul(), nomor])
+	alih.melambat(_buka_kartu)
+
+func _buka_kartu() -> void:
+	panel.tampil(soal_kini, _kepala(nomor))
+	get_tree().create_timer(JEDA_SIAPKAN).timeout.connect(siapkan_berikut)
 
 func _saat_dijawab(hasil: bool) -> void:
+	alih.melaju()
 	Petualangan.muat().catat_panel(panel)
 	if panel.dilewati:
 		skor_berubah.emit()

@@ -30,7 +30,12 @@ const JAGA_AWAL := 2.5
 const UNTUNG_MIN := 0.93
 const PATAH := 0.04
 const PATAH_BANYAK := 5
+const TELAT_BANYAK := 0.1
+const TELAT_GAMBAR_MIN := 40.0
+const TINGKAT_TELAT := 2
 const JENDELA_CATATAN := 5.0
+const LAMA_FINIS := 12.0
+const TAHAN_LAJU := 1500
 const LONGGAR_TERBATAS := 1.25
 const TINGKAT_TERBATAS := 2
 const SKALA := [1.0, 0.85, 0.72, 0.62, 0.5]
@@ -59,12 +64,20 @@ var pernah_uji := false
 var ukur_awal := 0.0
 var batas := LAMBAT
 var lambat_beruntun := 0
+var telat_beruntun := 0
+var telat_awal := Vector2(-1.0, -1.0)
 var detik_lalu := 0
 var laju_kini := -1
+var laju_penuh_sampai := 0
+var jeda_lalu := false
 var hitung_gambar := 0
 var hitung_waktu := 0.0
 var hitung_lama := 0.0
 var kelancaran := Vector2.ZERO
+var sesudah_finis := Vector3.ZERO
+var finis_waktu := 0.0
+var finis_gambar := 0
+var finis_lama := 0.0
 
 static func pasang(induk: Node) -> KualitasAdaptif:
 	var k := KualitasAdaptif.new()
@@ -128,7 +141,7 @@ func laju_layar() -> int:
 		return Laju.MAIN
 	if JedaWeb.dijeda:
 		return Laju.DIAM
-	if (Engine.get_main_loop() as SceneTree).paused:
+	if (Engine.get_main_loop() as SceneTree).paused and not PanelKuis.sedang_bergerak():
 		return Laju.TENANG
 	if tingkat_efektif() >= TINGKAT_MAKS:
 		return Laju.RENDAH
@@ -237,13 +250,26 @@ func _saat_ukuran_berubah() -> void:
 
 func _ready() -> void:
 	get_window().size_changed.connect(_saat_ukuran_berubah)
+	Irama.ukur(true)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _input(_event: InputEvent) -> void:
+	laju_penuh_sampai = Time.get_ticks_msec() + TAHAN_LAJU
+
+func _tahan_laju(laju: int, kini: int) -> int:
+	var dijeda := get_tree().paused
+	if dijeda and not jeda_lalu:
+		laju_penuh_sampai = maxi(laju_penuh_sampai, kini + TAHAN_LAJU)
+	jeda_lalu = dijeda
+	if laju == Laju.TENANG and kini < laju_penuh_sampai:
+		return Laju.RENDAH if tingkat_efektif() >= TINGKAT_MAKS else Laju.MAIN
+	return laju
 
 func _process(_dt: float) -> void:
 	var kini := Time.get_ticks_usec()
 	var dt := float(kini - detik_lalu) / 1.0e6
 	detik_lalu = kini
-	var laju := laju_layar()
+	var laju := _tahan_laju(laju_layar(), Time.get_ticks_msec())
 	if laju != laju_kini:
 		laju_kini = laju
 		JedaWeb.laju(laju)
@@ -258,9 +284,25 @@ func _process(_dt: float) -> void:
 		return
 	catat(dt)
 
+static func mulai_finis() -> void:
+	if aktif == null:
+		return
+	aktif.finis_waktu = LAMA_FINIS
+	aktif.finis_gambar = 0
+	aktif.finis_lama = 0.0
+
+func _catat_finis(dt: float) -> void:
+	finis_waktu -= dt
+	finis_gambar += 1
+	finis_lama = maxf(finis_lama, dt)
+	if finis_waktu <= 0.0:
+		sesudah_finis = Vector3(float(finis_gambar) / (LAMA_FINIS - finis_waktu), finis_lama * 1000.0, Irama.segar())
+
 func _catat_kelancaran(dt: float) -> void:
 	if menguji or not dunia_siap or dt > TERPUTUS * 5.0:
 		return
+	if finis_waktu > 0.0:
+		_catat_finis(dt)
 	hitung_gambar += 1
 	hitung_waktu += dt
 	hitung_lama = maxf(hitung_lama, dt)
@@ -273,7 +315,13 @@ func _catat_kelancaran(dt: float) -> void:
 static func teks_kelancaran() -> String:
 	if aktif == null or aktif.kelancaran.x <= 0.0:
 		return "Kelancaran: belum terukur"
-	return "Kelancaran: %d gambar/detik, terlama %d ms (mutu %d dari %d)" % [roundi(aktif.kelancaran.x), roundi(aktif.kelancaran.y), TINGKAT_MAKS + 1 - tingkat_efektif(), TINGKAT_MAKS + 1]
+	var teks := "Kelancaran: %d gambar/detik, terlama %d ms (mutu %d dari %d%s)" % [roundi(aktif.kelancaran.x), roundi(aktif.kelancaran.y), TINGKAT_MAKS + 1 - tingkat_efektif(), TINGKAT_MAKS + 1, _teks_layar(Irama.segar())]
+	if aktif.sesudah_finis.x > 0.0:
+		teks += "\nSesudah finis: %d gambar/detik, terlama %d ms%s" % [roundi(aktif.sesudah_finis.x), roundi(aktif.sesudah_finis.y), _teks_layar(aktif.sesudah_finis.z)]
+	return teks
+
+static func _teks_layar(segar: float) -> String:
+	return ", layar %d Hz%s" % [roundi(segar), " terkunci" if Irama.aktif() else ""] if segar >= 1.0 else ""
 
 static func banyak_patah(isi: PackedFloat32Array) -> bool:
 	var n := 0
@@ -287,6 +335,8 @@ func catat(dt: float) -> void:
 		return
 	if dt > TERPUTUS:
 		return
+	if telat_awal.x < 0.0:
+		telat_awal = Irama.jumlah_telat()
 	contoh.append(dt)
 	kumpul += dt
 	if kumpul < (UJI_JENDELA if menguji else JAGA_JENDELA) or contoh.size() < SAMPEL_MIN:
@@ -294,11 +344,27 @@ func catat(dt: float) -> void:
 	var rata := rerata(contoh)
 	if not menguji and banyak_patah(contoh):
 		rata = maxf(rata, batas * 1.01)
+	var telat := bagian_telat(telat_awal, Irama.jumlah_telat())
 	_kosongkan()
 	if menguji:
 		_nilai_uji(rata)
 	else:
 		_nilai_jaga(rata)
+		_nilai_telat(telat)
+
+static func bagian_telat(awal: Vector2, kini: Vector2) -> float:
+	var gambar := kini.x - awal.x
+	return (kini.y - awal.y) / gambar if awal.x >= 0.0 and gambar >= TELAT_GAMBAR_MIN else 0.0
+
+func _nilai_telat(bagian: float) -> void:
+	telat_beruntun = telat_beruntun + 1 if bagian > TELAT_BANYAK else 0
+	if telat_beruntun < 2 or jeda > 0.0 or tingkat >= TINGKAT_TELAT:
+		return
+	telat_beruntun = 0
+	tingkat += 1
+	jeda = JAGA_JEDA
+	terapkan(get_viewport(), false)
+	simpan()
 
 static func rerata(isi: PackedFloat32Array) -> float:
 	var urut := isi.duplicate()
@@ -312,6 +378,7 @@ static func rerata(isi: PackedFloat32Array) -> float:
 func _kosongkan() -> void:
 	contoh.clear()
 	kumpul = 0.0
+	telat_awal = Vector2(-1.0, -1.0)
 
 static func beban_uji() -> float:
 	return UJI_BEBAN_SENTUH if layar_sentuh() and tingkat < 2 else UJI_BEBAN
@@ -353,7 +420,7 @@ static func batas_laju(dasar: float, laju: int) -> float:
 	return maxf(dasar, pas)
 
 func _nilai_jaga(rata: float) -> void:
-	_putuskan(rata, Engine.max_fps if Perangkat.seluler() else 0)
+	_putuskan(rata, Perangkat.laju_tuju if Perangkat.seluler() else 0)
 
 func _putuskan(rata: float, laju: int) -> void:
 	var tenggat := batas_laju(batas, laju)

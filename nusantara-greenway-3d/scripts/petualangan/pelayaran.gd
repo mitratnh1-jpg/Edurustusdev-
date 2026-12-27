@@ -320,6 +320,16 @@ func _buat_tutup_palka() -> void:
 	tutup_tabrak.disabled = true
 	kapal.badan.add_child(tutup_tabrak)
 
+func siapkan_panel() -> void:
+	if panel != null:
+		return
+	panel = PanelKuis.new()
+	panel.teks_lanjut = "Lanjut berlayar"
+	add_child(panel)
+	panel.hangatkan()
+	panel.dijawab.connect(_saat_dijawab)
+	panel.bantuan_selesai.connect(_saat_bantuan_selesai)
+
 func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, sr: AudioManager, segar := false) -> void:
 	pemain = k
 	kamera = kam
@@ -328,12 +338,7 @@ func mulai(k: KarakterJalan, kam: KameraJalan, ly: LayarJalan, pt: Petualangan, 
 	suara = sr
 	bank = BankSoal.muat("kapal")
 	antrean.clear()
-	if panel == null:
-		panel = PanelKuis.new()
-		panel.teks_lanjut = "Lanjut berlayar"
-		add_child(panel)
-		panel.dijawab.connect(_saat_dijawab)
-		panel.bantuan_selesai.connect(_saat_bantuan_selesai)
+	siapkan_panel()
 	if ui == null:
 		_bangun_ui()
 	tugas = {"navigasi": false, "layar": [false, false, false], "muatan": 0, "tanda": [false, false, false], "rahasia": false, "palka": false, "gulung": false, "kemudi": false}
