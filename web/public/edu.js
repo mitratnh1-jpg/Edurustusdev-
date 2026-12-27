@@ -16,7 +16,7 @@
     var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); load(src); } }, { rootMargin: margin });
     io.observe(el);
   }
-  lazyMod('.hero', '/js/hero.js', '0px');
+  lazyMod('.hero', '/js/hero.js?v=2', '0px');
   lazyMod('.pflow', '/js/pflow.js', '400px 0px');
   lazyMod('.pm', '/js/pamer.js?v=2', '400px 0px');
   lazyMod('.stack', '/js/stack.js', '400px 0px');

@@ -28,6 +28,8 @@
   Cache-Control: public, max-age=300
 /pamer/*
   Cache-Control: public, max-age=2592000
+/hero/*
+  Cache-Control: public, max-age=2592000
 /ill/*
   Cache-Control: public, max-age=2592000
 /logo-*

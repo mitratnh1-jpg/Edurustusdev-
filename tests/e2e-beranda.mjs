@@ -72,6 +72,88 @@ for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 6
   await c.close();
 }
 
+const film = (p) => p.evaluate(() => {
+  const t = document.querySelector('.hero-track'), v = document.querySelector('.hf-v video'), s = document.querySelectorAll('.hero-segs i')[1];
+  return { ke: Math.round(t.scrollLeft / t.clientWidth), jalan: !!v && !v.paused && !v.ended, bisu: !!v && v.muted, t: v ? v.currentTime : 0, jam: [...document.querySelectorAll('.hf-j li')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.querySelector('b').textContent).join(), isi: Number((s.firstChild.style.transform.match(/[\d.]+/) || [0])[0]) };
+});
+const keFilm = async (p) => { await p.getByRole('button', { name: 'Slide berikutnya' }).click(); return tunggu(() => p.evaluate(() => { const t = document.querySelector('.hero-track'); return Math.abs(t.scrollLeft - t.clientWidth) < 1; })); };
+const maju = (p, t) => p.locator('.hf-v video').evaluate((v, x) => { v.currentTime = x < 0 ? v.duration + x : x; }, t);
+
+{
+  const { c, p, galat } = await buka(1280, 800), media = [];
+  p.on('request', (r) => { if (r.url().includes('.mp4')) media.push(r.url()); });
+  const s = await p.evaluate(() => ({ h1: document.querySelectorAll('h1').length, label: [...document.querySelectorAll('.hero-track > *')].map((e) => e.getAttribute('aria-label')).join(), alt: document.querySelector('.hf-v img').alt.length, h2: document.querySelector('.hslide-film h2').textContent }));
+  ok(s.h1 === 1 && s.alt > 40 && s.h2 === 'Dari bel masuk sampai bel pulang' && s.label === '1 dari 5,2 dari 5,3 dari 5,4 dari 5,5 dari 5', 'film: slide kedua, satu h1, dan urutan slide benar ' + JSON.stringify(s));
+  ok(!media.length, 'film: video belum diunduh saat halaman dibuka');
+  ok(await tunggu(async () => (await film(p)).ke === 1 && (await film(p)).jalan, 15000) && (await film(p)).bisu && media.length === 1 && media[0].includes('/hero/sehari.mp4'), 'film: slide pindah sendiri lalu video berputar tanpa suara');
+  await maju(p, 7.5);
+  ok(await tunggu(async () => (await film(p)).jam === '08.30') && (await film(p)).isi > 0.3, 'film: jam dan garis kemajuan mengikuti video');
+  await p.getByRole('button', { name: 'Jeda putar otomatis' }).click();
+  ok(await tunggu(async () => !(await film(p)).jalan), 'film: tombol jeda menghentikan video');
+  await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'Lanjutkan putar otomatis' }).click();
+  ok(await tunggu(async () => (await film(p)).jalan) && (await film(p)).t > 7, 'film: dilanjutkan dari tempat berhenti');
+  await p.evaluate(() => scrollTo(0, innerHeight));
+  ok(await tunggu(async () => !(await film(p)).jalan), 'film: berhenti saat halaman digulir');
+  await p.evaluate(() => scrollTo(0, 0));
+  ok(await tunggu(async () => (await film(p)).jalan), 'film: lanjut saat kembali ke atas');
+  const besar = () => p.evaluate(() => { const k = document.querySelector('.hf-v'), r = k.getBoundingClientRect(); return document.fullscreenElement === k && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2; });
+  await p.getByRole('button', { name: 'Layar penuh', exact: true }).click();
+  ok(await tunggu(besar) && (await film(p)).jalan, 'film: layar penuh tetap berputar');
+  await maju(p, -0.2);
+  ok(await tunggu(async () => !(await film(p)).jalan) && await besar(), 'film: selesai di layar penuh tidak memindahkan slide');
+  await p.locator('.hf-v .main').click();
+  ok(await tunggu(async () => (await film(p)).jalan), 'film: bisa diputar ulang di layar penuh');
+  await p.locator('.hf-v').getByRole('button', { name: 'Keluar dari layar penuh' }).click();
+  ok(await tunggu(async () => !(await besar()) && (await film(p)).jalan) && (await film(p)).ke === 1, 'film: keluar dari layar penuh kembali ke slide yang sama');
+  await p.mouse.move(600, 300);
+  await maju(p, -0.4);
+  ok(await tunggu(async () => (await film(p)).ke === 2, 4000), 'film: selesai lalu pindah ke slide berikutnya, juga saat tetikus di atas slide');
+  await p.getByRole('button', { name: 'Slide sebelumnya' }).click();
+  ok(await tunggu(async () => (await film(p)).ke === 1 && (await film(p)).jalan) && (await film(p)).t < 3 && media.length === 1, 'film: kembali ke slide memutar dari awal tanpa mengunduh ulang');
+  await p.locator('.hf-b a').click();
+  ok(await tunggu(() => p.evaluate(() => { const y = document.querySelector('#pm-judul').getBoundingClientRect().top; return y >= document.querySelector('.hd').getBoundingClientRect().bottom && y < innerHeight / 2; })) && !galat.length, 'film: tombol menuju bagian Lihat cara kerjanya ' + galat.join('; '));
+  await c.close();
+}
+
+for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360], [820, 1100], [1000, 542], [1280, 800], [1920, 1000]]) for (const nama of ['wajar', 'lebar']) {
+  const { c, p, galat } = await buka(l, t, {}, nama), media = [];
+  p.on('request', (r) => { if (r.url().includes('.mp4')) media.push(r.url()); });
+  await keFilm(p);
+  const main = await tunggu(async () => (await film(p)).jalan);
+  await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  const m = await p.evaluate(() => {
+    const k = (s) => document.querySelector(s).getBoundingClientRect();
+    return { atas: Math.round(k('.hf-h').top - k('.hd').bottom), bawah: Math.round(k('.hero-ui').top - k('.hf-b').bottom), luber: document.documentElement.scrollWidth - innerWidth, keluar: [...document.querySelectorAll('.hf-h,.hf-j li,.hf-b > *')].filter((e) => e.getBoundingClientRect().right > innerWidth || e.scrollWidth > e.clientWidth + 1).length, kecil: [...document.querySelectorAll('.hf-b > :not([hidden])')].filter((e) => e.offsetHeight < 44).length };
+  });
+  ok(main && media[0].includes(l <= t ? 'sehari-tegak.mp4' : 'sehari.mp4') && m.atas >= 8 && m.bawah >= 8 && m.luber <= 0 && !m.keluar && !m.kecil && !galat.length, `film ${l}x${t} fon ${nama}: muat dan memakai versi layar yang tepat ${JSON.stringify(m)} ${galat.join('; ')}`);
+  if (process.env.FOTO && nama === 'wajar') await p.screenshot({ path: `${process.env.FOTO}/film-${l}x${t}.png` });
+  await c.close();
+}
+
+{
+  const { c, p } = await buka(1280, 800, { reducedMotion: 'reduce' }), media = [];
+  p.on('request', (r) => { if (r.url().includes('.mp4')) media.push(r.url()); });
+  await keFilm(p);
+  await p.waitForTimeout(600);
+  ok(!media.length && !(await film(p)).jalan, 'film: gerak dikurangi menampilkan gambar diam');
+  await p.getByRole('button', { name: 'Putar video', exact: true }).first().click();
+  ok(await tunggu(async () => (await film(p)).jalan), 'film: gerak dikurangi tetap bisa diputar dengan tombol');
+  await maju(p, -0.3);
+  await p.waitForTimeout(1500);
+  ok((await film(p)).ke === 1 && !(await film(p)).jalan, 'film: gerak dikurangi tidak berpindah sendiri');
+  await c.close();
+}
+
+{
+  const { c, p, galat } = await buka(1280, 800);
+  await p.route('**/hero/*.mp4*', (r) => r.fulfill({ status: 404, body: '' }));
+  await keFilm(p);
+  await p.mouse.move(5, 5);
+  ok(await tunggu(async () => (await film(p)).ke === 2, 20000) && !galat.length, 'film: gagal diunduh, gambar tampil lalu slide tetap berpindah ' + galat.join('; '));
+  await c.close();
+}
+
 {
   const { c, p } = await buka(1000, 542);
   const tanpaVersi = await p.evaluate(() => [...document.querySelectorAll('script[src="/edu.js"],link[href="/edu.css"]')].length);
@@ -168,7 +250,7 @@ for (const [nama, l, t] of [['HP kecil', 320, 640], ['HP', 390, 760], ['tablet t
   ok(await p.evaluate(() => scrollY) > y + 80 && await kini(p) === 1, `${nama}: usap ke atas tetap menggulir halaman`);
   const u = await p.evaluate(() => {
     const kotak = (e) => e.getBoundingClientRect(), s = document.querySelectorAll('.pm-s')[1], di = (e) => { const r = kotak(e); return r.left >= -1 && r.right <= innerWidth + 1; };
-    return { luber: document.documentElement.scrollWidth - innerWidth, teks: [...s.querySelectorAll('.pm-t > *'), s.querySelector('.pm-v')].every(di), besar: [...document.querySelectorAll('.pm-tab a,.pm-buka,.pm-k')].every((e) => e.offsetHeight >= 40) };
+    return { luber: document.documentElement.scrollWidth - innerWidth, teks: [...s.querySelectorAll('.pm-t > *'), s.querySelector('.pm-v')].every(di), besar: [...document.querySelectorAll('.pm-tab a,.pm-buka,.pm .pm-k')].every((e) => e.offsetHeight >= 40) };
   });
   ok(u.luber <= 0 && u.teks && u.besar && !galat.length, `${nama}: muat di layar, tombol cukup besar ${JSON.stringify(u)} ${galat.join('; ')}`);
   if (process.env.FOTO) await p.locator('.pm').screenshot({ path: `${process.env.FOTO}/pameran-${l}.png` });
@@ -179,7 +261,7 @@ for (const [nama, l, t] of [['HP kecil', 320, 640], ['HP', 390, 760], ['tablet t
   const c = await b.newContext({ viewport: { width: 390, height: 760 }, javaScriptEnabled: false }), p = await c.newPage();
   await c.route((u) => u.origin !== ORIGIN, (r) => r.abort());
   await p.goto(ORIGIN + '/');
-  ok(await p.locator('.pm-s h3 a').count() === JUMLAH && await p.locator('.pm-n').isHidden() && !(await p.locator('.pm-k').count()), 'pameran: tanpa skrip semua aplikasi tetap ada');
+  ok(await p.locator('.pm-s h3 a').count() === JUMLAH && await p.locator('.pm-n').isHidden() && !(await p.locator('.pm .pm-k').count()), 'pameran: tanpa skrip semua aplikasi tetap ada');
   await c.close();
 }
 
@@ -208,9 +290,9 @@ for (const [nama, l, t] of [['HP kecil', 320, 640], ['HP', 390, 760], ['tablet t
     await p.locator('.mj').scrollIntoViewIfNeeded();
     const u = await p.evaluate(() => {
       const kotak = (s) => document.querySelector(s).getBoundingClientRect(), utama = kotak('.mj-utama'), daftar = kotak('.mj-daftar');
-      return { luber: document.documentElement.scrollWidth - innerWidth, samping: daftar.left > utama.right, keluar: [...document.querySelectorAll('.mj-k *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length, kecil: [...document.querySelectorAll('.mj-pil a')].filter((e) => e.offsetHeight < 44).length };
+      return { luber: document.documentElement.scrollWidth - innerWidth, samping: daftar.left > utama.right, keluar: [...document.querySelectorAll('.mj-k *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length, kecil: [...document.querySelectorAll('.mj-pil a')].filter((e) => e.offsetHeight < 44).length, latar: getComputedStyle(document.querySelector('.mj-utama .mj-img')).backgroundColor };
     });
-    ok(u.luber <= 0 && !u.keluar && !u.kecil && u.samping === (l >= 700) && !galat.length, `bacaan ${l}px: muat, tombol cukup besar, ${u.samping ? 'dua kolom' : 'satu kolom'} ${galat.join('; ')}`);
+    ok(u.luber <= 0 && !u.keluar && !u.kecil && u.latar === 'rgb(30, 67, 201)' && u.samping === (l >= 700) && !galat.length, `bacaan ${l}px: muat, tombol cukup besar, ${u.samping ? 'dua kolom' : 'satu kolom'} ${galat.join('; ')}`);
     if (process.env.FOTO) await p.locator('.sec-black').screenshot({ path: `${process.env.FOTO}/bacaan-${l}.png` });
     if (l === 390) {
       await p.locator('.mj-daftar').scrollIntoViewIfNeeded();
@@ -232,7 +314,7 @@ for (const [nama, l, t] of [['HP kecil', 320, 640], ['HP', 390, 760], ['tablet t
   await p.waitForTimeout(120);
   ok(await posisi(p) > 1000, 'gerak dikurangi: berpindah langsung tanpa animasi');
   await p.waitForTimeout(800);
-  ok(!media.length && await p.locator('.pm-k').first().innerText() === 'Putar', 'gerak dikurangi: video menunggu tombol Putar');
+  ok(!media.length && await p.locator('.pm .pm-k').first().innerText() === 'Putar', 'gerak dikurangi: video menunggu tombol Putar');
   await c.close();
 }
 

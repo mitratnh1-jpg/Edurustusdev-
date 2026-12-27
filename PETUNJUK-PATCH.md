@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+### Beranda: film di slide kedua Hero dan latar biru untuk poster bacaan
+
+- Slide kedua Hero kini film 3D 20 detik "Dari bel masuk sampai bel pulang": satu hari mengajar dari presensi sampai rekap, dengan jam yang ikut berganti. Video berputar sendiri tanpa suara, dan slide pindah otomatis begitu video selesai. Ada tombol "Lihat cara kerjanya" dan "Layar penuh".
+- Ada dua versi video, mendatar dan tegak, supaya pas di PC, tablet, dan HP. Postingan terbaru mulai dari slide ketiga.
+- Di "Bacaan terbaru untuk guru", latar di sekeliling poster kini biru yang sama dengan posternya.
+- Tanpa SQL, tanpa dependensi baru. Beban server: tidak ada tambahan permintaan ke database; video adalah berkas statis, hanya satu versi yang diunduh, dan baru diunduh saat slide kedua akan tampil.
+- Pembatalan: kembalikan PR ini. Rincian: `docs/BERANDA.md`. Uji: `npm run test:beranda:e2e`.
+
 ### Beranda: video untuk semua aplikasi, layar penuh, dan latar biru
 
 - Tujuh video baru melengkapi pameran: Hadir, Worksheet Studio, Lesson Planner, Assessment Studio, Game Studio, SADIRA, dan Learning Media Studio. Muridnya SD, SMP, dan SMA sesuai aplikasinya.
