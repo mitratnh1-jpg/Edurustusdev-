@@ -5,7 +5,7 @@
 ### Beranda: video untuk semua aplikasi, layar penuh, dan latar biru
 
 - Tujuh video baru melengkapi pameran: Hadir, Worksheet Studio, Lesson Planner, Assessment Studio, Game Studio, SADIRA, dan Learning Media Studio. Muridnya SD, SMP, dan SMA sesuai aplikasinya.
-- Video bisa dibuka layar penuh, dan kini 1280x720 agar tetap tajam. Latar di belakang karakter berubah menjadi biru seperti layar pembuka game.
+- Video bisa dibuka layar penuh, dan kini 1280x720 agar tetap tajam. Latar di belakang karakter berubah menjadi biru bergradasi, senada dengan layar pembuka game.
 - Tanpa SQL, tanpa dependensi baru. Beban server: tidak ada tambahan; video adalah berkas statis, paling besar sekitar 2 MB, dan baru diunduh saat slidenya terlihat.
 - Pembatalan: kembalikan PR ini. Rincian: `docs/BERANDA.md`. Uji: `npm run test:beranda:e2e`.
 

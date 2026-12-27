@@ -15,7 +15,7 @@
 - Video: `<slug>.mp4`, H.264, 1280x720, 30 fps, 15 detik, tanpa suara, paling besar sekitar 2 MB. Tulisan di dalam video diletakkan di tengah bawah, di antara tombol jeda dan tombol layar penuh. Isi `video` di `PAMER` dengan nomor versinya; nomor itu juga dipakai sampulnya, jadi naikkan bila video atau sampul diganti, karena browser menyimpannya 30 hari.
 - Video berputar sendiri tanpa suara saat bagiannya terlihat. Setelah selesai, slide pindah ke aplikasi berikutnya, dan dari yang terakhir kembali ke yang pertama. Tombol jeda menghentikan keduanya. Bila tautan di slide sedang dipilih lewat papan ketik, video diulang dan slide tidak berpindah.
 - Tombol di pojok kanan bawah membuka video layar penuh. Di Android layar ikut diputar mendatar bila didukung. Selama layar penuh slide tidak berpindah; video yang selesai menunggu diputar ulang, dan setelah keluar kembali ke slide yang sama. iPhone memakai pemutar layar penuh bawaannya.
-- Latar di belakang karakter (`.pm-m`) memakai gradasi biru yang sama dengan layar pembuka game (`web/public/game/greenway-3d/mulai.css`).
+- Latar di belakang karakter (`.pm-m`) bergradasi dari biru muda ke biru royal lalu biru tua, senada dengan layar pembuka game.
 - Berhenti saat tidak terlihat. Pada mode kurangi gerak atau hemat data, video menunggu tombol Putar.
 - Beban: tanpa permintaan database tambahan dan tanpa kerja server. Video dilayani sebagai berkas statis dan baru diunduh saat slidenya terlihat; video berikutnya diunduh setelah video sekarang lewat setengah.
 - Berkas statis Cloudflare tidak mendukung permintaan sebagian (Range) yang dibutuhkan Safari. Karena itu video diunduh utuh lalu diputar dari memori (`blob:`), dan CSP memuat `media-src 'self' blob:`.
