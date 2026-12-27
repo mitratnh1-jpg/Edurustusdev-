@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+### Penjelasan privasi sesuai versi Free dan PRO
+
+- Kartu "Privasi sejak awal" di beranda dan prinsip privasi di halaman Tentang dulu menyebut tidak ada pengumpulan data. Itu hanya berlaku untuk versi Free. Kini keduanya menjelaskan bahwa Free menyimpan di peramban, sedangkan PRO dan Hadir menyimpan di cloud akun guru, dengan tautan ke Kebijakan privasi.
+- Tanpa SQL, tanpa dependensi baru, tanpa beban server. Pembatalan: kembalikan PR ini.
+
 ### Beranda: bacaan bergaya majalah di bagian hitam
 
 - Bagian hitam kini berjudul "Bacaan terbaru untuk guru": satu tulisan besar dan empat judul bergambar di sampingnya, lengkap dengan tanggal dan menit baca. Seluruh kartu bisa diketuk. Tombol cepat: Pusat belajar, Artikel, Panduan.

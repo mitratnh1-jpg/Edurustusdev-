@@ -189,6 +189,7 @@ a{color:var(--cer);text-underline-offset:3px}a:hover{color:var(--ink)}
 .mj-k:focus-within{outline:3px solid var(--yel);outline-offset:4px}.mj h3 a:focus-visible{outline:none}.sec-black .mj-pil a:focus-visible{outline-color:var(--yel);border-radius:999px}
 @media(min-width:700px){.mj:has(.mj-daftar){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.mj-daftar .mj-k:first-child{border-top:0;padding-top:0}}
 @media(min-width:1000px){.mj-utama .mj-img{aspect-ratio:3/2}}
+.tile p a{color:inherit;font-weight:700}.tile p a:hover{text-decoration-thickness:2px}
 /* Prinsip kami (ponsel/tablet): kartu menumpuk, menempel di atas, kartu berikutnya meluncur menutupinya */
 @media(max-width:900px){
   .stack{display:flex;flex-direction:column;gap:0}
