@@ -7,6 +7,7 @@ const CSP = [
   "style-src 'self' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
   "connect-src 'self' https://cloudflareinsights.com",
   "frame-src 'none'", "worker-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
   'upgrade-insecure-requests',

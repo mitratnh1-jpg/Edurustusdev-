@@ -7,6 +7,7 @@ import { layout, layoutApp, crumbsHtml, crumbsLd, channels, chIcon, chLink, orgL
 import { SERVICES, DELETE_SERVICE, REPORT_SERVICE, contactEnabled } from './contact';
 import { pustakaPage } from './library';
 import { bentukSampul, daftarIsi, kartuBacaan, naikkanJudul, tombolBagikan } from './bacaan';
+import { pamer } from './pamer';
 import { loadAds, wc, privacyAds, ADS_MIN_WORDS, ADS_MIN_WORDS_APP, type Ads } from './ads';
 
 const PER_PAGE = 12;
@@ -118,8 +119,7 @@ export async function renderPublic(req: Request, env: Env, ctx: ExecutionContext
 <div class="ptabs" role="tablist" aria-label="Pilih pilar">${ps.map((p, i) => `<button type="button" role="tab" class="ptab" data-i="${i}" aria-selected="${i === 0}"><img src="${illSrc(p.slug)}" alt="" width="26" height="20" loading="lazy" decoding="async"><span>${esc(p.name)}</span></button>`).join('')}</div></div>
 <div class="pflow" tabindex="0" role="region" aria-label="Kartu empat pilar"><div class="ptrack">${ps.map((p, i) => `<a class="pcard pc-${['sky', 'rose', 'lilac', 'orange'][i] ?? 'sky'}" data-i="${i}" href="/${esc(p.slug)}/"><span class="pn">${num(i)}</span><img class="part" src="${illSrc(p.slug)}" alt="" width="240" height="180" loading="lazy" decoding="async"><div class="pbody"><h3>${esc(p.name)}</h3><p>${esc(p.description || '')}</p><span class="pbtn" aria-hidden="true">Jelajahi <span>→</span></span></div></a>`).join('')}</div></div>
 <div class="pdots" aria-label="Penanda kartu"></div></section>
-<section class="sec sec-powder"><div class="wrap geser-kepala"><div><h2 class="h2">Mulai dari kebutuhan di kelas.</h2><p class="muted">Setiap aplikasi menyebut hasil yang Anda dapat: perangkat ajar siap cetak, kuis yang dibagikan lewat tautan, atau slide materi untuk murid.</p></div><a class="btn btn-line" href="/apps/">Lihat semua aplikasi</a></div>
-${(apps.results || []).length ? `<div class="geser" tabindex="0" role="region" aria-label="Daftar aplikasi, geser ke kiri atau kanan">${(apps.results || []).map(appCard).join('')}</div>` : `<div class="wrap">${empty('Aplikasi akan segera tampil di sini.')}</div>`}</section>
+${pamer(apps.results || []) || `<section class="sec sec-powder"><div class="wrap"><h2 class="h2">Lihat cara kerjanya</h2>${empty('Aplikasi akan segera tampil di sini.')}</div></section>`}
 ${majalah(posts)}
 <section class="sec"><div class="wrap"><h2 class="h2">Prinsip kami</h2><div class="tiles tiles-4 stack">
 <article class="tile c-sky"><span class="tile-n">01</span><h3>Mudah dipakai</h3><p>Setiap alat menyelesaikan satu pekerjaan yang jelas dan berulang.</p>${art('/ill/principle-easy.svg')}</article>
