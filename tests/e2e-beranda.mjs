@@ -105,6 +105,16 @@ for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 6
   await tab.nth(3).click();
   ok(await kini(p) === 3 && await tab.nth(3).getAttribute('aria-current') === 'true' && await p.locator('.pm-tab a[aria-current]').count() === 1, 'pameran: nama aplikasi membuka slidenya');
 
+  const semua = await p.locator('.pm-s').evaluateAll((a) => a.map((e) => e.id.slice(6)));
+  const macet = [];
+  for (const [i, s] of semua.entries()) {
+    await tab.nth(i).evaluate((e) => e.click());
+    await kini(p);
+    if (!await tunggu(async () => await p.locator(`#pamer-${s} video`).count() > 0 && (await video(p, s)).jalan)) macet.push(s);
+  }
+  ok(semua.length === JUMLAH && !macet.length, 'video: kedelapan aplikasi punya video yang berputar' + (macet.length ? ': macet ' + macet.join(',') : ''));
+  await tab.first().evaluate((e) => e.click());
+  await kini(p);
   const slug = await p.locator('.pm-v[data-video]').first().evaluate((e) => e.closest('.pm-s').id.slice(6));
   const urut = await p.locator('.pm-s').evaluateAll((a, s) => a.findIndex((e) => e.id === 'pamer-' + s), slug);
   await tab.nth(urut).click();

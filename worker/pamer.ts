@@ -4,12 +4,12 @@ const S = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="
 export const PAMER: Record<string, { warna: string; kalimat: string; cuplikan: string; video?: number }> = {
   hadir: { warna: 'sand', kalimat: 'Absen selesai sebelum kelas ramai. Nilai, jurnal, dan kas kelas ikut tercatat.', cuplikan: 'Pak Bakri mengabsen di layar kelas. Rutu yang tertidur kaget lalu mengangkat tangan, dan rekap kelas tampil.', video: 1 },
   'quiz-studio': { warna: 'rose', kalimat: 'Tulis soal, bagikan tautannya, lalu lihat hasil murid.', cuplikan: 'Guru menulis soal di layar, murid menjawab dari HP, lalu hasil kuis muncul di depan kelas.', video: 2 },
-  'worksheet-studio': { warna: 'mint', kalimat: 'LKPD yang dikerjakan murid dari HP, bukan kertas yang tercecer.', cuplikan: 'Tumpukan LKPD kertas Pak Bakri roboh. Murid lalu mengerjakan LKPD dari HP dan jawabannya masuk ke layar.' },
-  'lesson-planner': { warna: 'sky', kalimat: 'ATP, RPP, dan slide materi tersusun dalam satu alur.', cuplikan: 'Pak Bakri mengantuk menyusun RPP tengah malam. Setelah ATP, RPP, dan slide tersusun, ia tidur dan mengajar esok harinya.' },
-  'assessment-studio': { warna: 'lilac', kalimat: 'Isi data soal sekali. Naskah, kartu soal, dan kisi-kisi siap cetak.', cuplikan: 'Pak Bakri mengisi data soal, lalu naskah, kartu soal, dan kisi-kisi keluar dari layar. Murid SMA mengerjakan ujian.' },
-  'game-studio': { warna: 'sand', kalimat: 'Soal Anda berubah menjadi game yang dimainkan murid.', cuplikan: 'Soal berubah menjadi game di HP murid SD. Bel pulang berbunyi, tetapi semua masih bermain, termasuk Pak Bakri.' },
-  sadira: { warna: 'mint', kalimat: 'Ambil rapor sesuai nomor antrean, tanpa berdesakan.', cuplikan: 'Murid berdesakan mengambil rapor, lalu duduk santai menunggu nomor antrean dan menerima rapor satu per satu.' },
-  'learning-media-studio': { warna: 'rose', kalimat: 'Slide materi interaktif dengan bacaan, kosakata bersuara, dan listening.', cuplikan: 'Guru membuka bacaan dan kosakata di layar. Murid SMA menirukan kata, lalu mengerjakan listening dari HP.' },
+  'worksheet-studio': { warna: 'mint', kalimat: 'LKPD yang dikerjakan murid dari HP, bukan kertas yang tercecer.', cuplikan: 'Tumpukan LKPD kertas Pak Bakri roboh. Murid lalu mengerjakan LKPD dari HP dan jawabannya masuk ke layar.', video: 1 },
+  'lesson-planner': { warna: 'sky', kalimat: 'ATP, RPP, dan slide materi tersusun dalam satu alur.', cuplikan: 'Pak Bakri mengantuk menyusun RPP tengah malam. Setelah ATP, RPP, dan slide tersusun, ia tidur dan mengajar esok harinya.', video: 1 },
+  'assessment-studio': { warna: 'lilac', kalimat: 'Isi data soal sekali. Naskah, kartu soal, dan kisi-kisi siap cetak.', cuplikan: 'Pak Bakri mengisi data soal, lalu naskah, kartu soal, dan kisi-kisi keluar dari layar. Murid SMA mengerjakan ujian.', video: 1 },
+  'game-studio': { warna: 'sand', kalimat: 'Soal Anda berubah menjadi game yang dimainkan murid.', cuplikan: 'Soal berubah menjadi game di HP murid SD. Bel pulang berbunyi, tetapi semua masih bermain, termasuk Pak Bakri.', video: 1 },
+  sadira: { warna: 'mint', kalimat: 'Ambil rapor sesuai nomor antrean, tanpa berdesakan.', cuplikan: 'Murid berdesakan mengambil rapor, lalu duduk santai menunggu nomor antrean dan menerima rapor satu per satu.', video: 1 },
+  'learning-media-studio': { warna: 'rose', kalimat: 'Slide materi interaktif dengan bacaan, kosakata bersuara, dan listening.', cuplikan: 'Guru membuka bacaan dan kosakata di layar. Murid SMA menirukan kata, lalu mengerjakan listening dari HP.', video: 1 },
 };
 const URUT = Object.keys(PAMER);
 const BENTUK = [
