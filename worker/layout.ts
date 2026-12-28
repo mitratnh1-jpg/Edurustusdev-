@@ -54,7 +54,7 @@ export function layoutApp(p: Page): string {
   const link = (href: string, label: string) => `<a href="${href}"${p.path === href ? ' aria-current="page"' : ''}>${label}</a>`;
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0369A1"><meta name="robots" content="noindex,nofollow"><meta name="format-detection" content="telephone=no">
 <title>${esc(p.title)}</title><meta name="description" content="${esc(p.desc)}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/edu.css?v=14"><link rel="stylesheet" href="/footer.css?v=5">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/edu.css?v=15"><link rel="stylesheet" href="/footer.css?v=5">
 </head><body class="app-doc">
 <a class="skip" href="#main">Lewati ke konten</a>
 <header class="hd"><div class="wrap hd-in"><a class="brand" href="/akun/" aria-label="${SITE}, ke halaman Akun">${LOGO()}</a><a class="btn btn-line hd-login" href="/akun/" aria-label="Kembali ke halaman Akun">Kembali</a></div></header>
@@ -85,7 +85,7 @@ export function layout(env: Env, origin: string, S: Settings, p: Page): string {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5FB8F2"><meta name="author" content="${SITE}"><meta name="format-detection" content="telephone=no">${client ? `<meta name="google-adsense-account" content="${esc(client)}">` : ''}
 ${meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-async><noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript><link rel="stylesheet" href="/edu.css?v=14"><link rel="stylesheet" href="/footer.css?v=5"><link rel="stylesheet" href="/motion.css?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-async><noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript><link rel="stylesheet" href="/edu.css?v=15"><link rel="stylesheet" href="/footer.css?v=5"><link rel="stylesheet" href="/motion.css?v=3">
 ${(p.ld || []).map(ld).join('\n')}
 </head><body>
 <a class="skip" href="#main">Lewati ke konten</a>
@@ -107,6 +107,6 @@ ${ch.length || social ? `<div class="ft-contact">${ch.some(c => c.k !== 'email')
 <div class="ft-bar"><span>© ${new Date().getUTCFullYear()} Rutusdev Edu</span><span>Aplikasi dan solusi digital untuk guru Indonesia</span></div>
 </div><div class="ft-mark" aria-hidden="true">rutusdev</div></footer>
 <nav class="pill" aria-label="Navigasi cepat">${nav('home', '/', 'Beranda')}${nav('learn', '/learn/', 'Belajar')}<a class="pill-cta" href="/apps/"${p.active === 'apps' ? ' aria-current="page"' : ''}>Coba gratis <span aria-hidden="true">→</span></a>${nav('articles', '/articles/', 'Artikel')}${bot('pill-bot', '<span class="pill-bot-t">Tanya</span>')}</nav>
-<script src="/visit.js" defer${nn}></script><script src="/edu.js?v=5" defer${nn}></script>${(p.scripts || []).map(x => `<script src="${esc(x)}" defer${nn}></script>`).join('')}${p.adsJs ? `<script src="/ads.js?v=1" defer${nn}></script>` : ''}${env.CF_BEACON_TOKEN ? `<script defer${nn} src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
+<script src="/visit.js" defer${nn}></script><script src="/edu.js?v=6" defer${nn}></script>${(p.scripts || []).map(x => `<script src="${esc(x)}" defer${nn}></script>`).join('')}${p.adsJs ? `<script src="/ads.js?v=1" defer${nn}></script>` : ''}${env.CF_BEACON_TOKEN ? `<script defer${nn} src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${esc(env.CF_BEACON_TOKEN)}"}'></script>` : ''}
 </body></html>`;
 }

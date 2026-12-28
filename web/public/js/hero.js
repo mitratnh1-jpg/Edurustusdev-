@@ -157,6 +157,18 @@
     if (a === 'pp') { playing = !playing; paint(); schedule(); } else go(cur + (a === 'next' ? 1 : -1));
   });
   hero.addEventListener('mouseenter', function () { hover = true; }); hero.addEventListener('mouseleave', function () { hover = false; });
-  window.addEventListener('resize', function () { track.scrollLeft = cur * width(); });
+  var lebar = width(), batas = 0, lewat = false;
+  function ukur() { batas = hero.offsetHeight + window.innerHeight / 2; }
+  function lepaskan() {
+    var x = window.scrollY > batas;
+    if (x !== lewat) { lewat = x; hero.classList.toggle('lewat', x); }
+  }
+  window.addEventListener('scroll', lepaskan, { passive: true });
+  window.addEventListener('resize', function () {
+    ukur(); lepaskan();
+    if (width() === lebar) return;
+    lebar = width(); track.scrollLeft = cur * lebar;
+  });
+  ukur(); lepaskan();
   paint(); schedule();
 })();

@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Beranda: gulir lebih ringan, terutama di bagian video
+
+- Kartu video pameran tidak lagi miring, bilah atas memakai putih polos tanpa efek buram, dan Hero berhenti digambar setelah tertutup isi halaman.
+- Pil navigasi melepas efek buramnya selama halaman digulir.
+- Video pameran baru diunduh dan diputar setelah gulir berhenti. Bila bagiannya hanya dilewati, video tidak diunduh.
+- Penjelasan ada di `docs/BERANDA.md`, bagian "Gulir tetap ringan". Tanpa perubahan database; beban server berkurang karena unduhan video lebih sedikit. Pembatalan: kembalikan PR ini.
+
 ### Uji kelas langsung tidak lagi kadang gagal
 
 - Kode kelas buatan uji kadang diawali huruf N, padahal di aplikasi huruf itu khusus kode game. Kini uji mengikuti aturan yang sama dengan aplikasi.

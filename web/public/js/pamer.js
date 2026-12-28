@@ -5,7 +5,7 @@
   var panah = pm.querySelectorAll('.pm-n button'), bilah = pm.querySelector('.pm-tab');
   var tenang = W.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var hemat = !!(navigator.connection && navigator.connection.saveData);
-  var kini = 0, lebar = rel.clientWidth, terlihat = false, jeda = tenang || hemat, raf = 0;
+  var kini = 0, lebar = rel.clientWidth, terlihat = false, jeda = tenang || hemat, raf = 0, gulir = false, reda = 0;
   var MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
   var HENTI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>';
   var IKON = function (jalur) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + jalur + '"/></svg>'; };
@@ -48,7 +48,7 @@
       },
       main: function () {
         o.muat().then(function () {
-          if (i !== kini || jeda || !tampak() || d.hidden) return;
+          if (i !== kini || jeda || gulir || !tampak() || d.hidden) return;
           var p = v.play(); if (p) p.catch(rupa);
         }, rupa);
       },
@@ -101,7 +101,7 @@
   function jalankan() {
     putar.forEach(function (o, i) {
       if (!o) return;
-      if (i === kini && tampak() && !jeda && !d.hidden) o.main(); else o.henti();
+      if (i !== kini || !tampak() || jeda || d.hidden) o.henti(); else if (!gulir) o.main();
     });
   }
   function tandai() {
@@ -133,5 +133,9 @@
   });
   W.addEventListener('resize', function () { if (penuh() || rel.clientWidth === lebar) return; lebar = rel.clientWidth; ke(kini, false); });
   d.addEventListener('visibilitychange', jalankan);
+  W.addEventListener('scroll', function () {
+    gulir = true; clearTimeout(reda);
+    reda = setTimeout(function () { gulir = false; if (terlihat) jalankan(); }, 160);
+  }, { passive: true });
   new IntersectionObserver(function (e) { terlihat = e[e.length - 1].intersectionRatio >= 0.4; jalankan(); }, { threshold: [0, 0.4] }).observe(rel);
 })();

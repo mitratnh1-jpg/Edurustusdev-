@@ -24,7 +24,7 @@
 - Satu slide per aplikasi: karakter 3D, satu video pendek, satu kalimat, dan tombol buka. Isi di `worker/pamer.ts`, gaya `.pm-*` di `web/public/edu.css`, gerak di `web/public/js/pamer.js`.
 - Aplikasi baru perlu entri di `PAMER` (kunci = slug) dan berkas di `web/public/pamer/`: `<slug>.webp` (sampul 960x540), `<slug>-b.webp` (di belakang kartu), `<slug>-d.webp` (duduk di atas kartu), `<slug>-s.webp` (di samping kartu; tidak tampil di HP), masing-masing 1500x1000 tembus pandang. Tanpa entri, aplikasi tetap ada di `/apps/`.
 - Video: `<slug>.mp4`, H.264, 1280x720, 30 fps, 15 detik, tanpa suara, paling besar sekitar 2 MB. Tulisan di dalam video diletakkan di tengah bawah, di antara tombol jeda dan tombol layar penuh. Isi `video` di `PAMER` dengan nomor versinya; nomor itu juga dipakai sampulnya, jadi naikkan bila video atau sampul diganti, karena browser menyimpannya 30 hari.
-- Video berputar sendiri tanpa suara saat bagiannya terlihat. Setelah selesai, slide pindah ke aplikasi berikutnya, dan dari yang terakhir kembali ke yang pertama. Tombol jeda menghentikan keduanya. Bila tautan di slide sedang dipilih lewat papan ketik, video diulang dan slide tidak berpindah.
+- Video berputar sendiri tanpa suara saat bagiannya terlihat dan gulir sudah berhenti. Setelah selesai, slide pindah ke aplikasi berikutnya, dan dari yang terakhir kembali ke yang pertama. Tombol jeda menghentikan keduanya. Bila tautan di slide sedang dipilih lewat papan ketik, video diulang dan slide tidak berpindah.
 - Tombol di pojok kanan bawah membuka video layar penuh. Di Android layar ikut diputar mendatar bila didukung. Selama layar penuh slide tidak berpindah; video yang selesai menunggu diputar ulang, dan setelah keluar kembali ke slide yang sama. iPhone memakai pemutar layar penuh bawaannya.
 - Latar di belakang karakter (`.pm-m`) bergradasi dari biru muda ke biru royal lalu biru tua, senada dengan layar pembuka game.
 - Berhenti saat tidak terlihat. Pada mode kurangi gerak atau hemat data, video menunggu tombol Putar.
@@ -42,8 +42,16 @@
 - Menit baca memakai rumus yang sama dengan halaman artikel (`wordCount`, 200 kata per menit).
 - Beban: jumlah permintaan ke database tetap. Isi lima tulisan ikut dibaca, paling banyak lima baris tambahan setiap kali halaman disusun ulang; hasilnya tersimpan di cache lima menit.
 
+## Gulir tetap ringan
+
+- Bilah atas (`.hd`) memakai latar putih polos. Jangan beri `backdrop-filter`: setiap bingkai gulir harus digambar dua kali.
+- Kartu video (`.pm-p`) tidak diputar. Video yang bersudut bulat di dalam kotak miring memaksa peramban menggambar lapisan tambahan pada setiap bingkai.
+- Hero menempel selama masih terlihat. Setelah tertutup dan lewat setengah layar lagi, `hero.js` memberi kelas `lewat` (`position:relative`) supaya Hero tidak ikut digambar di bawah isi halaman. Tinggi halaman tidak berubah.
+- Pil navigasi di HP dan tablet tegak melepas efek buramnya selama halaman digulir (`.pill.is-away` di `motion.css`).
+- Video pameran baru diunduh dan diputar setelah gulir berhenti 160 milidetik. Video yang sudah berputar tidak dihentikan oleh gulir selama masih terlihat.
+
 ## Berkas gaya dan skrip
 
-Nomor versi `edu.css?v=` dan `edu.js?v=` di `worker/layout.ts`, serta `pamer.js?v=` dan `hero.js?v=` di `web/public/edu.js`, dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya video pameran) tidak muncul.
+Nomor versi `edu.css?v=`, `motion.css?v=`, dan `edu.js?v=` di `worker/layout.ts`, serta `pamer.js?v=` dan `hero.js?v=` di `web/public/edu.js`, dinaikkan setiap kali berkasnya berubah bersama markup. Tanpa itu browser memakai simpanan lama sampai satu jam atau lebih, dan fungsi baru (misalnya video pameran) tidak muncul.
 
 Uji: `npm run test:beranda:e2e`.
