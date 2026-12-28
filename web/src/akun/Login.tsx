@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { db, friendly, GOOGLE_ID, SITE_KEY } from './lib';
 import { GoogleButton } from './Google';
 import { TurnstileWidget, type TurnstileHandle } from './Turnstile';
@@ -16,6 +17,8 @@ const APP_TEXT: Partial<Record<Mode, { sub: string; sideText: string }>> = {
   masuk: { sub: 'Satu akun untuk Hadir dan modul mengajar Rutusdev Edu.', sideText: 'Daftar sekali dengan email sekolah atau email lain; akses mengikuti hak akses akun.' },
   daftar: { sub: 'Akses gratis langsung aktif untuk email sekolah (sch.id) yang terverifikasi. Email lain aktif setelah disetujui admin.', sideText: 'Masuk untuk membuka Hadir dan melihat kuota akun.' },
 };
+
+const LUNCUR = { duration: 1400, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both' as const };
 
 function Pass({ id, value, onChange, auto, label, help }: { id: string; value: string; onChange: (v: string) => void; auto: string; label: string; help?: string }) {
   const [show, setShow] = useState(false);
@@ -79,13 +82,61 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
     n.f?.animate([{ opacity: 0, transform: arah }, { opacity: 1, transform: 'none' }], muncul);
     if (n.top < 0) box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [mode]);
-  const ganti = (m: Mode) => { setMode(m); setSwap(true); setMsg(null); setPass(''); setPass2(''); setCap(null); };
+  const ganti = (m: Mode, css = false) => { setMode(m); setSwap(css); setMsg(null); setPass(''); setPass2(''); setCap(null); };
+  const letak = () => {
+    const p = box.current?.querySelector('.au-side'), f = box.current?.querySelector('.au-form');
+    return p && f ? { panel: p.getBoundingClientRect(), isi: f.getBoundingClientRect(), sudut: getComputedStyle(p).borderRadius } : null;
+  };
+  const luncur = (m: Mode) => {
+    const akar = document.documentElement, dari = letak(), pindah = (m === 'daftar') !== (mode === 'daftar');
+    if (!dari) return ganti(m);
+    const jalan: Animation[] = [];
+    sibuk.current = true;
+    akar.classList.add('au-geser');
+    const alih = document.startViewTransition(() => {
+      flushSync(() => ganti(m));
+      akar.classList.add('au-tiba');
+      if ((box.current?.getBoundingClientRect().top ?? 0) < 0) box.current?.scrollIntoView({ behavior: 'instant', block: 'start' });
+    });
+    alih.ready.then(() => {
+      const ke = letak();
+      if (!ke) return;
+      const gerak = (bagian: string, langkah: Keyframe[], waktu: KeyframeAnimationOptions = {}) => { jalan.push(akar.animate(langkah, { ...LUNCUR, ...waktu, pseudoElement: `::view-transition-${bagian}` })); };
+      const geser = (bagian: string, a: number, b: number) => gerak(bagian, [{ translate: `0 ${a}px` }, { translate: `0 ${b}px` }]);
+      const pudar = (bagian: string, a: number, b: number, delay: number, duration: number) => gerak(bagian, [{ opacity: a }, { opacity: b }], { delay, duration, easing: 'ease-in-out' });
+      geser('group(au-panel)', dari.panel.top - ke.panel.top, 0);
+      gerak('group(au-panel)', [{ height: `${dari.panel.height}px`, borderRadius: dari.sudut }, { height: `${ke.panel.height}px`, borderRadius: ke.sudut }]);
+      pudar('old(au-panel)', 1, 0, 180, 380);
+      pudar('new(au-panel)', 0, 1, 500, 480);
+      if (!pindah) {
+        pudar('old(au-lama)', 1, 0, 0, 420);
+        pudar('new(au-baru)', 0, 1, 340, 620);
+        return;
+      }
+      const awal = dari.panel.top + dari.panel.height / 2, akhir = ke.panel.top + ke.panel.height / 2;
+      const tinggi = 2 * (dari.isi.height + ke.isi.height), turun = m === 'daftar';
+      const tirai = (nama: string, gambar: string, atas: number, dibawah: boolean) => {
+        const naik = atas + (dibawah ? 0 : tinggi);
+        gerak(`group(${nama})`, [{ height: `${tinggi}px` }, { height: `${tinggi}px` }]);
+        geser(`group(${nama})`, awal - naik, akhir - naik);
+        geser(`${gambar}(${nama})`, naik - awal, naik - akhir);
+      };
+      tirai('au-lama', 'old', dari.isi.top, turun);
+      tirai('au-baru', 'new', ke.isi.top, !turun);
+      pudar('old(au-lama)', 1, 0, 850, 450);
+      pudar('new(au-baru)', 0, 1, 0, 450);
+    }).catch(() => {});
+    alih.finished.catch(() => {}).then(() => { jalan.forEach(a => a.cancel()); akar.classList.remove('au-geser', 'au-tiba'); sibuk.current = false; });
+  };
   const go = (m: Mode) => {
     if (sibuk.current) return;
-    if (!isApp()) return ganti(m);
+    const sempit = window.matchMedia('(max-width: 720px)').matches;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return ganti(m);
+    if (!isApp() && !sempit) return ganti(m, true);
     window.getSelection()?.removeAllRanges();
+    if (sempit && typeof document.startViewTransition === 'function') return luncur(m);
     const c = pos();
-    if (!c || typeof c.s.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return ganti(m);
+    if (!c || typeof c.s.animate !== 'function') return ganti(m);
     sibuk.current = true;
     for (const el of [c.f, ...Array.from(c.s.children)]) el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
     window.setTimeout(() => {

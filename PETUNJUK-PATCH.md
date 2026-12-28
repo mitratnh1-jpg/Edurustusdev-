@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Halaman akun: kartu Masuk dan Daftar bergeser pelan atas-bawah di HP
+
+- Di layar sampai 720 px, panel biru meluncur turun saat membuka Daftar dan naik saat kembali ke Masuk, selama 1,4 detik. Isian lama tertutup panel, isian baru muncul di belakangnya. Dulu isian lama hilang seketika.
+- Berlaku sama di web dan di aplikasi Android. Layar lebar tetap bergeser kiri kanan seperti semula.
+- Bila perangkat memilih gerak minimal, perpindahan terjadi tanpa animasi.
+- Penjelasan ada di `docs/EDU-PRO.md`, bagian "Perpindahan kartu Masuk dan Daftar". Tanpa perubahan database, izin, atau beban server. Pembatalan: kembalikan PR ini.
+
 ### Beranda: gulir lebih ringan, terutama di bagian video
 
 - Kartu video pameran tidak lagi miring, bilah atas memakai putih polos tanpa efek buram, dan Hero berhenti digambar setelah tertutup isi halaman.

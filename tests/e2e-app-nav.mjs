@@ -238,35 +238,62 @@ const NAV = { name: 'Navigasi utama' };
   await ctx.close();
 }
 
-{
-  const ctx = await ctxOf(360, false), page = await ctx.newPage();
-  await page.goto(ORIGIN + '/akun/?app=1');
-  const side = page.locator('.au-side');
-  await side.waitFor({ timeout: 15000 });
+for (const app of [1, 0]) {
+  const nama = app ? 'app' : 'web', ctx = await ctxOf(360, false), page = await ctx.newPage();
+  await page.route(ORIGIN + '/api/edu/plans', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ plans: [], sadira_price: 0 }) }));
+  await page.goto(ORIGIN + '/akun/?app=' + app);
+  await page.locator('.au-side').waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
   const rel = () => page.evaluate(() => document.querySelector('.au-side').getBoundingClientRect().top - document.querySelector('.au-auth').getBoundingClientRect().top);
+  const rekam = pilih => page.evaluate(pilih => new Promise(selesai => {
+    const h = document.documentElement, r = [], mulai = performance.now();
+    document.querySelector(pilih).click();
+    const lihat = () => {
+      const t = performance.now() - mulai;
+      if (h.classList.contains('au-tiba')) r.push({ t, y: parseFloat(getComputedStyle(h, '::view-transition-group(au-panel)').translate.split(' ')[1]) || 0, lama: +getComputedStyle(h, '::view-transition-old(au-lama)').opacity, tinggi: innerHeight });
+      else if (r.length) return selesai({ r, t });
+      if (t > 6000) return selesai({ r, t });
+      requestAnimationFrame(lihat);
+    };
+    requestAnimationFrame(lihat);
+  }), pilih);
   const y0 = await rel();
+  for (const [arah, judul] of [['turun', 'Buat akun'], ['naik', 'Masuk']]) {
+    const { r, t } = await rekam('.au-ghost'), tanda = arah === 'turun' ? 1 : -1;
+    ok((await page.locator('.au-title').innerText()).startsWith(judul), `${nama} HP: tombol membuka ${judul}`);
+    ok(r.length > 8 && t >= 1200 && t < 6000, `${nama} HP ${arah}: gerakan pelan sampai selesai (${Math.round(t)} ms, ${r.length} bingkai)`);
+    ok(r.slice(1).every((v, i) => (v.y - r[i].y) * tanda >= -.5) && Math.abs(r[0].y) > 100 && Math.abs(r.at(-1).y) < 30, `${nama} HP ${arah}: panel meluncur satu arah dari tempat lama ke tempat baru`);
+    ok(r.filter(v => v.t < 600).every(v => v.lama > .99), `${nama} HP ${arah}: isian lama tidak hilang tiba-tiba`);
+    ok(await page.evaluate(() => !document.documentElement.className.match(/au-(geser|tiba)/) && !document.getAnimations().some(a => a.effect.pseudoElement?.includes('view-transition'))), `${nama} HP ${arah}: tidak ada sisa animasi`);
+    ok(Math.abs((await rel()) - y0) < 2 === (arah === 'naik'), `${nama} HP ${arah}: letak akhir panel benar`);
+  }
   await page.locator('.au-ghost').click();
   await page.waitForTimeout(80);
-  ok(await page.evaluate(() => { const a = document.querySelector('.au-form').getAnimations()[0]; return document.querySelector('.au-title').textContent.startsWith('Masuk') && !!a; }), 'app masuk/daftar: isian lama memudar dulu sebelum diganti');
-  await page.waitForTimeout(170);
-  const an = await page.evaluate(() => { const s = document.querySelector('.au-side'); return s.getAnimations().map(a => a.effect.getTiming().duration); });
-  const yMid = await rel();
-  await page.waitForTimeout(250);
-  const yHalf = await rel();
-  await page.waitForTimeout(900);
-  const y1 = await rel();
-  ok(an.some(d => d >= 800), 'app masuk/daftar: panel bergeser dengan animasi pelan (>= 800 ms)');
-  ok(y1 > y0 + 100 && yMid < y1 - 50 && yHalf > yMid && yHalf < y1, 'app masuk/daftar: panel turun bertahap dari atas ke bawah');
+  await page.evaluate(() => document.querySelector('.au-ghost').click());
+  await page.waitForTimeout(2200);
+  ok((await page.locator('.au-title').innerText()).startsWith('Buat akun'), `${nama} HP: ketukan ganda tidak membatalkan perpindahan`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('.au-ghost').click();
-  await page.waitForTimeout(1500);
-  ok(Math.abs((await rel()) - y0) < 2, 'app masuk/daftar: panel kembali naik ke atas');
+  await page.waitForTimeout(60);
+  ok((await page.locator('.au-title').innerText()).startsWith('Masuk') && await page.evaluate(() => document.getAnimations().filter(a => a.effect.pseudoElement?.includes('view-transition') || a.effect.target?.closest?.('.au-auth')).length === 0), `${nama} HP: gerakan dimatikan bila pengguna memilih gerak minimal`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => { document.startViewTransition = undefined; });
+  await page.locator('.au-ghost').click();
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => document.querySelector('.au-side').getAnimations().some(a => a.effect.getTiming().duration >= 800)), `${nama} HP: peramban lama tetap memakai geseran pelan`);
+  await page.waitForTimeout(1200);
+  ok((await page.locator('.au-title').innerText()).startsWith('Buat akun'), `${nama} HP: peramban lama tetap berpindah`);
+  await ctx.close();
+}
+
+{
+  const ctx = await ctxOf(1024, false), page = await ctx.newPage();
   await page.route(ORIGIN + '/api/edu/plans', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ plans: [], sadira_price: 0 }) }));
   await page.goto(ORIGIN + '/akun/?app=0');
-  await side.waitFor({ timeout: 15000 });
+  await page.locator('.au-side').waitFor({ timeout: 15000 });
   await page.locator('.au-ghost').click();
   await page.waitForTimeout(80);
-  ok(await page.evaluate(() => document.querySelector('.au-side').getAnimations().every(a => !(a.effect.getTiming().duration >= 800))), 'web: animasi masuk/daftar tidak berubah');
+  ok(await page.evaluate(() => document.querySelector('.au-auth').classList.contains('swap') && document.querySelector('.au-side').getAnimations().some(a => a.animationName === 'au-left')), 'web layar lebar: animasi kiri kanan tidak berubah');
   await ctx.close();
 }
 
