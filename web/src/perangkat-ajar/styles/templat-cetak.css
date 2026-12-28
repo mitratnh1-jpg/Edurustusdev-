@@ -40,6 +40,64 @@
   --d-kawung: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%2378350f'/%3E%3Cg fill='%23ffe48a'%3E%3Cellipse cx='6' cy='6' rx='2.7' ry='6.2' transform='rotate(-45 6 6)'/%3E%3Cellipse cx='18' cy='6' rx='2.7' ry='6.2' transform='rotate(45 18 6)'/%3E%3Cellipse cx='6' cy='18' rx='2.7' ry='6.2' transform='rotate(45 6 18)'/%3E%3Cellipse cx='18' cy='18' rx='2.7' ry='6.2' transform='rotate(-45 18 18)'/%3E%3C/g%3E%3Cg fill='%2378350f'%3E%3Ccircle cx='6' cy='6' r='.9'/%3E%3Ccircle cx='18' cy='6' r='.9'/%3E%3Ccircle cx='6' cy='18' r='.9'/%3E%3Ccircle cx='18' cy='18' r='.9'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+.rt-paper[data-warna][data-templat] {
+  --d-tegas: var(--w-tegas);
+  --d-kepala: var(--w-muda);
+  --d-kepala-teks: var(--w-tegas);
+}
+.rt-paper[data-warna]:is([data-templat='bingkai'], [data-templat='pita'], [data-templat='nusantara']) {
+  --d-lembut: var(--w-lembut);
+}
+.rt-paper[data-warna][data-templat='bingkai'] {
+  --d-garis: var(--w-tegas);
+}
+.rt-paper[data-warna][data-templat='pita'] {
+  --d-garis: var(--w-utama);
+  --d-kepala: var(--w-utama);
+  --d-kepala-teks: #ffffff;
+}
+.rt-paper[data-warna][data-templat='ringkas'] {
+  --d-kepala: transparent;
+}
+.rt-paper[data-warna][data-templat='nusantara'] {
+  --d-garis: var(--w-utama);
+  --d-kepala: var(--w-tegas);
+  --d-kepala-teks: #ffffff;
+  --d-kawung: var(--w-kawung);
+}
+
+.rt-paper[data-warna]:not([data-templat]) .dok-judul {
+  background: var(--w-muda);
+  border-color: var(--w-tegas);
+  box-shadow: 3px 3px 0 var(--w-tegas);
+}
+.rt-paper[data-warna]:not([data-templat]) :is(.dok-judul *, .dok-bagian, .dok-alur h5, .dok-alur svg, .dok-alur-kartu .font-mono, .atp-table td.font-mono, .dok-lampiran-kepala h5, .print-lampiran-heading h4) {
+  color: var(--w-tegas);
+}
+.rt-paper[data-warna]:not([data-templat]) thead tr {
+  background: var(--w-muda) !important;
+  color: var(--w-tegas);
+}
+.rt-paper[data-warna]:not([data-templat]) thead tr > * {
+  background: transparent !important;
+  color: inherit !important;
+}
+.rt-paper[data-warna]:not([data-templat]) td div.bg-amber-100 {
+  background: var(--w-muda);
+  color: var(--w-tegas);
+}
+.rt-paper[data-warna]:not([data-templat]) :is(.dok-label, .dok-alur) {
+  background: var(--w-lembut);
+}
+.rt-paper[data-warna]:not([data-templat]) tbody tr {
+  background: transparent;
+}
+.rt-paper[data-warna]:not([data-templat]) [class*='print:border-black'] {
+  background: var(--w-lembut);
+  border-color: var(--w-utama);
+  color: var(--w-tegas);
+}
+
 .rt-paper[data-templat] :is(h1, h2, h3, h4, h5, h6, .font-sans, .font-display) {
   font-family: var(--d-isi);
 }
@@ -178,9 +236,9 @@
 
 .rt-paper[data-templat='pita'] .dok-judul {
   text-align: left;
-  background: #1d4ed8;
+  background: var(--w-utama, #1d4ed8);
   color: #ffffff;
-  border-left: 10px solid #ffc400;
+  border-left: 10px solid;
   padding: 14px 20px;
 }
 .rt-paper[data-templat='pita'] :is(.dok-judul h2, .dok-judul h3, .dok-judul p, .dok-judul span, h4.dok-bagian) {
@@ -193,8 +251,12 @@
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
 }
 .rt-paper[data-templat='pita'] .dok-lampiran-kepala {
-  border-left: 6px solid #ffc400;
+  border-left: 6px solid;
   padding-left: 10px;
+}
+
+.rt-paper[data-templat='pita'] :is(div.dok-judul, div.dok-lampiran-kepala) {
+  border-left-color: var(--w-aksen, #ffc400) !important;
 }
 
 .rt-paper[data-templat='ringkas'] .dok-kop {
@@ -215,7 +277,7 @@
 }
 .rt-paper[data-templat='ringkas'] .dok-bagian {
   font-size: 0.8rem;
-  border-top: 2px solid #111111;
+  border-top: 2px solid var(--d-tegas);
   padding-top: 6px;
 }
 .rt-paper[data-templat='ringkas'] :is(th, td) {

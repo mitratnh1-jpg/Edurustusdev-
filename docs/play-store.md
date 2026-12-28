@@ -161,7 +161,7 @@ Uji manual sebelum rilis: lihat gerbang di bagian Play Billing. `play_billing_on
 
 ## Perpindahan Masuk dan Daftar
 
-Berlaku hanya di mode app (`isApp()`), di `web/src/akun/Login.tsx`. Web memakai animasi CSS yang lama.
+Di layar sampai 720 px, web dan aplikasi memakai gerakan atas-bawah yang sama; lihat `docs/EDU-PRO.md`, bagian "Perpindahan kartu Masuk dan Daftar". Urutan di bawah hanya berlaku di mode app (`isApp()`) pada layar yang lebih lebar, di `web/src/akun/Login.tsx`.
 
 1. Isian dan isi panel lama memudar 130 ms. Ketukan kedua selama tahap ini diabaikan.
 2. Mode diganti. Panel biru bergeser 820 ms, dengan lengkung sudut dan tinggi kartu berubah dalam irama yang sama. Panel selalu berada di atas isian (`z-index`).

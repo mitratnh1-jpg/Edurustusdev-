@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+### Lesson Planner PRO: pilihan warna untuk templat cetak
+
+- Di langkah 4 "Preview & Cetak" ruang kerja PRO, di bawah pilihan templat kini ada "Warna templat": Bawaan, Biru, Toska, Hijau, Jingga, Merah, Merah muda, Ungu, Cokelat, dan Abu-abu.
+- Semua warna bisa dipasang di keenam templat untuk ATP, RPP, dan lampiran. Isi dan jumlah halaman tidak berubah, dan pilihan diingat.
+- Free tidak berubah: enam templat tetap ada, tanpa pilihan warna.
+- Perbaikan kecil: strip kuning di templat Pita, yang ada di gambar pilihannya, kini benar-benar tampil di dokumen (Free dan PRO).
+- Penjelasan ada di `docs/TEMPLAT-CETAK.md`. Tanpa perubahan database, dependensi, atau beban server. Pembatalan: kembalikan PR ini.
+
 ### Halaman akun: kartu Masuk dan Daftar bergeser pelan atas-bawah di HP
 
 - Di layar sampai 720 px, panel biru meluncur turun saat membuka Daftar dan naik saat kembali ke Masuk, selama 1,4 detik. Isian lama tertutup panel, isian baru muncul di belakangnya. Dulu isian lama hilang seketika.

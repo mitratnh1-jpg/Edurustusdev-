@@ -20,7 +20,7 @@ import { LkpdCetak } from './LkpdCetak';
 import { LampiranHtml } from './LampiranHtml';
 import { adaIsiHtml, normalisasiSrcGambar } from '../utils/lampiranHtml';
 import { kolomRekap, rubrikAdaTabel } from '../utils/rubrikEdit';
-import type { TemplatCetak } from '../utils/templatCetak';
+import { gayaWarna, type PaletCetak, type TemplatCetak } from '../utils/templatCetak';
 
 /** Gambar media: unggahan (data URL) lebih dulu, lalu tautan (mis. Google Drive). */
 const srcMedia = (m: LampiranMedia): string => m.dataUrl || normalisasiSrcGambar(m.url || '');
@@ -38,6 +38,7 @@ export interface PrintableDocumentProps {
   activeModulIndex?: number;
   watermarkOpacity?: number;
   templat?: TemplatCetak;
+  warna?: PaletCetak | null;
   onOpenRppEditor?: (initialTab?: 'desain' | 'sintaks' | 'eksplorasi' | 'asesmen' | 'lampiran') => void;
 }
 
@@ -51,6 +52,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   activeModulIndex,
   watermarkOpacity = 0.5,
   templat = 'standar',
+  warna = null,
   onOpenRppEditor,
 }) => {
   // Logo kop & watermark mengikuti identitas. Tanpa logo (atau alamat rusak) = dicetak tanpa gambar
@@ -1581,7 +1583,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   };
 
   return (
-    <div data-templat={templat === 'standar' ? undefined : templat} className="rt-paper relative bg-white rounded-xl p-4 sm:p-8 md:p-10 mx-auto max-w-7xl border border-[#e5e0da] shadow-[0_6px_24px_rgba(0,0,0,0.05)] print-container overflow-hidden">
+    <div data-templat={templat === 'standar' ? undefined : templat} data-warna={warna ? '' : undefined} style={warna ? gayaWarna(warna) : undefined} className="rt-paper relative bg-white rounded-xl p-4 sm:p-8 md:p-10 mx-auto max-w-7xl border border-[#e5e0da] shadow-[0_6px_24px_rgba(0,0,0,0.05)] print-container overflow-hidden">
       {/* Background Watermark (hanya bila logo diisi; saat cetak diulang di setiap halaman) */}
       {watermarkUrl && (
         <div

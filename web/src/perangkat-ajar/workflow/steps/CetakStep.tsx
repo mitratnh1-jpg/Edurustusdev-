@@ -8,7 +8,8 @@ import type { Workspace } from '../useWorkspace';
 import { clearPageRule, setPageRule } from '../pageRule';
 import { PilihTemplatCetak } from '../PilihTemplatCetak';
 import { cetakAndroid, isApp } from '../../../lib/appMode';
-import { bacaTemplat, simpanTemplat, type TemplatCetak } from '../../rpp/utils/templatCetak';
+import { bacaTemplat, bacaWarna, paletWarna, simpanTemplat, simpanWarna, type TemplatCetak, type WarnaCetak } from '../../rpp/utils/templatCetak';
+import { modePro } from '../TautanMurid';
 
 type Mode = Workspace['documentMode'];
 
@@ -50,6 +51,12 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const pilihTemplat = (id: TemplatCetak) => {
     setTemplat(id);
     simpanTemplat(id);
+  };
+  const pro = modePro();
+  const [warna, setWarna] = useState<WarnaCetak>(bacaWarna);
+  const pilihWarna = (id: WarnaCetak) => {
+    setWarna(id);
+    simpanWarna(id);
   };
   const app = isApp();
   const android = cetakAndroid();
@@ -133,7 +140,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
 
           <div className="space-y-2 pt-3 border-t border-[#e5e0da]">
             <span className="rt-label block">3 · Templat</span>
-            <PilihTemplatCetak nilai={templat} onPilih={pilihTemplat} />
+            <PilihTemplatCetak nilai={templat} onPilih={pilihTemplat} {...(pro && { warna, onWarna: pilihWarna })} />
           </div>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-3 border-t border-[#e5e0da]">
@@ -236,6 +243,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           documentMode={ws.documentMode}
           watermarkOpacity={ws.watermarkOpacity}
           templat={templat}
+          warna={pro ? paletWarna(warna) : null}
         />
         </div>
       </main>

@@ -3,11 +3,13 @@ import { chromium, guru, ok, selesai, ORIGIN } from './lib/browser.mjs';
 const TEMPLAT = ['Standar', 'Dinas', 'Bingkai', 'Pita', 'Ringkas', 'Nusantara'];
 const KERTAS = ['F4 Lanskap', 'F4 Potret', 'A4 Lanskap', 'A4 Potret'];
 const KUNCI = 'rpp-generator:v1:templat-cetak';
+const KUNCI_WARNA = 'rpp-generator:v1:warna-cetak';
+const WARNA = ['Bawaan', 'Biru', 'Toska', 'Hijau', 'Jingga', 'Merah', 'Merah muda', 'Ungu', 'Cokelat', 'Abu-abu'];
 
 const b = await chromium.launch();
 
-const siapkan = async (lebar) => {
-  const { c, p, galat } = await guru(b, { lebar, tinggi: 900 });
+const siapkan = async (lebar, pro) => {
+  const { c, p, galat } = await guru(b, { lebar, tinggi: 900, init: pro ? () => { window.EDU_RUANG = true; } : undefined });
   await p.goto(ORIGIN + '/tools/lesson-planner/');
   await p.getByRole('button', { name: 'Lewati dulu' }).click();
   await p.getByText('Coba dengan contoh data').click();
@@ -69,7 +71,7 @@ const kontrasRendah = (p) => p.evaluate(() => {
       const layar = await kontrasRendah(p);
       await p.emulateMedia({ media: 'print' });
       const cetak = await kontrasRendah(p);
-      await p.emulateMedia({ media: 'screen' });
+      await p.emulateMedia({ media: null });
       ok(sama && !beda.length && !layar.length && !cetak.length, `${dok} · ${t}: isi sama, jumlah halaman wajar, tulisan terbaca ${[...beda, ...layar, ...cetak].slice(0, 4).join('; ')}`);
     }
   }
@@ -82,19 +84,82 @@ const kontrasRendah = (p) => p.evaluate(() => {
   await p.reload();
   await keCetak(p);
   ok(await grup.getByRole('button', { name: 'Standar' }).getAttribute('aria-pressed') === 'true', 'simpanan rusak kembali ke Standar');
+  await p.evaluate((k) => localStorage.setItem(k, 'hijau'), KUNCI_WARNA);
+  await p.reload();
+  await keCetak(p);
+  ok(await p.getByRole('group', { name: 'Warna templat' }).count() === 0 && await p.locator('.rt-paper[data-warna]').count() === 0, 'Free: pilihan warna tidak ada dan simpanan warna PRO diabaikan');
   ok(galat.length === 0, 'tanpa galat ' + galat.join('; '));
   await c.close();
 }
 
+{
+  const { c, p, galat } = await siapkan(1300, true);
+  const grup = p.getByRole('group', { name: 'Warna templat' });
+  ok((await grup.getByRole('button').allInnerTexts()).map((t) => t.trim()).join() === WARNA.join(), 'PRO: Bawaan dan sembilan warna tampil');
+  ok(await grup.getByRole('button', { name: 'Bawaan' }).getAttribute('aria-pressed') === 'true' && await p.locator('.rt-paper[data-warna]').count() === 0, 'PRO: awalnya memakai warna asli templat');
+  await pilih(p, 'Ukuran kertas', 'A4 Lanskap');
+  const rupa = () => p.locator('.rt-paper').evaluate((e) => ['.dok-judul', '.dok-judul h2', 'thead tr', '.dok-bagian', '.dok-label'].map((s) => { const x = e.querySelector(s); if (!x) return ''; const g = getComputedStyle(x); return g.color + g.backgroundColor + g.borderLeftColor; }).join('|'));
+  for (const dok of ['ATP', 'RPP + Lampiran']) {
+    await pilih(p, 'Pilih dokumen', dok);
+    for (const t of TEMPLAT) {
+      await pilih(p, 'Templat cetak', t);
+      await pilih(p, 'Warna templat', 'Bawaan');
+      const [teks, hal, asli] = [await isi(p), await halaman(p), await rupa()];
+      const lihat = new Set([asli]), buruk = [];
+      for (const w of WARNA.slice(1)) {
+        await pilih(p, 'Warna templat', w);
+        lihat.add(await rupa());
+        if (await isi(p) !== teks) buruk.push(`${w}: isi berubah`);
+        const layar = await kontrasRendah(p);
+        await p.emulateMedia({ media: 'print' });
+        const cetak = await kontrasRendah(p);
+        await p.emulateMedia({ media: null });
+        buruk.push(...[...layar, ...cetak].map((x) => `${w}: ${x}`));
+      }
+      const n = await halaman(p);
+      if (n !== hal) buruk.push(`halaman ${hal} jadi ${n}`);
+      await pilih(p, 'Warna templat', 'Bawaan');
+      ok(lihat.size === WARNA.length && await rupa() === asli && !buruk.length, `PRO ${dok} · ${t}: sembilan warna berbeda, isi dan halaman sama, tulisan terbaca ${buruk.slice(0, 4).join('; ')}`);
+    }
+  }
+  await pilih(p, 'Templat cetak', 'Pita');
+  ok(await p.locator('.dok-judul').first().evaluate((e) => getComputedStyle(e).borderLeftColor) === 'rgb(255, 196, 0)', 'Pita: strip aksen kuning tampil');
+  await pilih(p, 'Warna templat', 'Toska');
+  await p.reload();
+  await keCetak(p);
+  ok(await grup.getByRole('button', { name: 'Toska' }).getAttribute('aria-pressed') === 'true' && await p.locator('.rt-paper[data-templat="pita"][data-warna]').count() === 1, 'PRO: templat dan warna diingat setelah dimuat ulang');
+  await p.evaluate((k) => localStorage.setItem(k, 'red;}</style><b>'), KUNCI_WARNA);
+  await p.reload();
+  await keCetak(p);
+  ok(await grup.getByRole('button', { name: 'Bawaan' }).getAttribute('aria-pressed') === 'true' && await p.locator('.rt-paper[data-warna]').count() === 0, 'PRO: simpanan warna rusak kembali ke Bawaan');
+  ok(galat.length === 0, 'PRO: tanpa galat ' + galat.join('; '));
+  await c.close();
+}
+
+{
+  const { c, p, galat } = await guru(b, { lebar: 390, tinggi: 900 });
+  await p.goto(ORIGIN + '/akun/#app/lesson-planner');
+  await p.reload();
+  const f = p.frameLocator('iframe[src*="/tools/lesson-planner"]');
+  await f.getByRole('button', { name: 'Lewati dulu' }).click();
+  await f.getByText('Coba dengan contoh data').click();
+  await f.getByRole('button', { name: /AKL/ }).first().click();
+  await f.locator('nav button', { hasText: 'Cetak' }).first().click();
+  await f.getByRole('group', { name: 'Warna templat' }).getByRole('button', { name: 'Hijau' }).click();
+  ok(await f.locator('.rt-paper[data-warna]').count() === 1 && !galat.length, 'ruang kerja PRO di akun: warna bisa dipilih ' + galat.join('; '));
+  await c.close();
+}
+
 for (const lebar of [320, 390, 768]) {
-  const { c, p, galat } = await siapkan(lebar);
+  const { c, p, galat } = await siapkan(lebar, true);
   const lebih = [];
   for (const t of TEMPLAT) {
     await pilih(p, 'Templat cetak', t);
     const n = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (n > 0) lebih.push(`${t} ${n}px`);
   }
-  const kotak = await p.getByRole('group', { name: 'Templat cetak' }).getByRole('button').evaluateAll((l) => l.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44 && e.scrollWidth <= e.clientWidth));
+  const warna = await p.getByRole('group', { name: 'Warna templat' }).getByRole('button').evaluateAll((l) => l.every((e) => e.offsetHeight >= 36 && e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= document.documentElement.clientWidth));
+  const kotak = warna && await p.getByRole('group', { name: 'Templat cetak' }).getByRole('button').evaluateAll((l) => l.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44 && e.scrollWidth <= e.clientWidth));
   ok(!lebih.length && kotak && !galat.length, `layar ${lebar}px: tidak melebar, tombol cukup besar ${lebih.join(', ')} ${galat.join('; ')}`);
   await c.close();
 }
