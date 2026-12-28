@@ -7,7 +7,7 @@ Lesson Planner, langkah 4 "Preview & Cetak", punya enam tampilan cetak untuk RPP
 | Standar (bawaan) | Tampilan lama dengan kotak judul kuning, tidak berubah |
 | Dinas | Hitam putih gaya surat resmi, aman untuk difotokopi |
 | Bingkai | Bingkai ganda di setiap halaman, judul di tengah |
-| Pita | Judul biru dan pita di setiap bagian, untuk printer warna |
+| Pita | Blok judul biru dengan strip kuning dan pita di setiap bagian, untuk printer warna |
 | Ringkas | Garis tipis tanpa blok warna, hemat tinta |
 | Nusantara | Hiasan kawung dan warna sogan khas batik |
 
@@ -18,7 +18,18 @@ Lesson Planner, langkah 4 "Preview & Cetak", punya enam tampilan cetak untuk RPP
 - `PrintableDocument` memberi atribut `data-templat` pada kertas. Untuk Standar atribut itu tidak dipasang, jadi gaya lama tidak tersentuh.
 - Semua gaya ada di `styles/templat-cetak.css`, selalu diawali `.rt-paper[data-templat='…']`.
 - Bingkai diulang di tiap halaman dengan elemen `position: fixed` saat mencetak.
-- Pilihan tidak dikirim ke server.
+- Pilihan disimpan di perangkat. Di ruang kerja PRO, kunci berawalan `rpp-generator:` ikut tersimpan bila guru menyimpan dokumen ke Cloud, jadi templat dan warna kembali saat dokumen dibuka lagi. Tidak ada permintaan tambahan ke server.
+
+## Warna templat (khusus PRO)
+
+Di ruang kerja PRO, di bawah pilihan templat ada "Warna templat": Bawaan, Biru, Toska, Hijau, Jingga, Merah, Merah muda, Ungu, Cokelat, dan Abu-abu. Semua warna bisa dipasang di keenam templat, dan gambar kecil templat ikut berganti warna. Bawaan memakai warna asli tiap templat.
+
+- Daftar warna ada di `WARNA_CETAK` (`rpp/utils/templatCetak.ts`). Tiap warna punya lima nilai: `tegas` untuk judul dan garis, `utama` untuk blok berisi tulisan putih, `muda` untuk baris judul tabel, `lembut` untuk kolom label, `aksen` untuk strip Pita.
+- `PrintableDocument` menerima `warna`, memasang atribut `data-warna`, dan mengisi variabel `--w-*` pada kertas. Gaya di `templat-cetak.css` memetakan variabel itu ke tiap templat. Garis tabel Standar dan Dinas tetap hitam; Ringkas tetap tanpa blok warna.
+- Motif kawung dibuat ulang oleh `kawung()` karena gambar latar tidak bisa membaca variabel CSS.
+- Pilihan tersimpan di `rpp-generator:v1:warna-cetak`. Nilai yang tidak dikenal kembali ke Bawaan. Free tidak menampilkan pilihan ini dan mengabaikan simpanannya (`modePro()` di `CetakStep.tsx`).
+- Menambah warna: tambah satu baris di `WARNA_CETAK`. Tulisan putih di atas `utama` dan `tegas`, serta `tegas` di atas `muda`, harus berkontras minimal 4,5:1; uji memeriksanya di layar dan di mode cetak.
+- Menghitung halaman di uji: kembalikan media dengan `emulateMedia({ media: null })`. Nilai `'screen'` membuat PDF memakai gaya layar.
 
 ## Menambah templat
 
@@ -29,7 +40,7 @@ Lesson Planner, langkah 4 "Preview & Cetak", punya enam tampilan cetak untuk RPP
 
 ## Mengembalikan
 
-Hapus impor `templat-cetak.css` di `main.tsx` dan bagian "Templat" di `CetakStep.tsx`. Data guru tidak terpengaruh.
+Hapus impor `templat-cetak.css` di `main.tsx` dan bagian "Templat" di `CetakStep.tsx`. Untuk warnanya saja, hapus `warna` dan `onWarna` di `CetakStep.tsx`. Data guru tidak terpengaruh.
 
 ## Mencetak di Android
 
