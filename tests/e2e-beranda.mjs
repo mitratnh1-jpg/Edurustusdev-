@@ -55,8 +55,9 @@ const kePamer = async (p) => {
   await p.locator('.pm-rel').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
   await p.locator('.pm-n:not([hidden])').waitFor({ state: 'attached' });
 };
-const posisi = (p) => p.locator('.pm-rel').evaluate((e) => Math.round(e.scrollLeft));
-const diam = async (p) => { let x = -1; for (let i = 0; i < 40; i++) { const n = await posisi(p); if (n === x) return n; x = n; await p.waitForTimeout(120); } return x; };
+const posisi = (p, s = '.pm-rel') => p.locator(s).evaluate((e) => Math.round(e.scrollLeft));
+const diam = async (p, s) => { let x = -1; for (let i = 0; i < 40; i++) { const n = await posisi(p, s); if (n === x) return n; x = n; await p.waitForTimeout(120); } return x; };
+const ketukTab = async (p, t) => { await diam(p, '.pm-tab'); await t.click(); };
 const kini = async (p) => { await diam(p); return p.locator('.pm-rel').evaluate((e) => Math.round(e.scrollLeft / e.clientWidth)); };
 const pas = (p) => p.locator('.pm-rel').evaluate((e) => Math.abs(e.scrollLeft / e.clientWidth - Math.round(e.scrollLeft / e.clientWidth)) < 0.01);
 const video = (p, slug) => p.locator(`#pamer-${slug} video`).evaluate((v) => ({ jalan: !v.paused && !v.ended, bisu: v.muted, isi: !!v.currentSrc, t: v.currentTime }));
@@ -200,7 +201,7 @@ for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360]
   await p.keyboard.press('ArrowRight');
   ok(await kini(p) === 1, 'pameran: papan ketik pindah slide');
   await p.evaluate(() => document.activeElement.blur());
-  await tab.nth(3).click();
+  await ketukTab(p, tab.nth(3));
   ok(await kini(p) === 3 && await tab.nth(3).getAttribute('aria-current') === 'true' && await p.locator('.pm-tab a[aria-current]').count() === 1, 'pameran: nama aplikasi membuka slidenya');
 
   const semua = await p.locator('.pm-s').evaluateAll((a) => a.map((e) => e.id.slice(6)));
@@ -215,7 +216,7 @@ for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360]
   await kini(p);
   const slug = await p.locator('.pm-v[data-video]').first().evaluate((e) => e.closest('.pm-s').id.slice(6));
   const urut = await p.locator('.pm-s').evaluateAll((a, s) => a.findIndex((e) => e.id === 'pamer-' + s), slug);
-  await tab.nth(urut).click();
+  await ketukTab(p, tab.nth(urut));
   ok(await tunggu(async () => (await video(p, slug)).jalan) && (await video(p, slug)).bisu, 'video: berputar sendiri tanpa suara');
   await p.getByRole('button', { name: /^Jeda video/ }).first().click();
   ok(!(await video(p, slug)).jalan, 'video: tombol jeda');
@@ -237,7 +238,7 @@ for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360]
   await p.mouse.click(5, 5);
   await p.locator(`#pamer-${slug} video`).evaluate((v) => { v.currentTime = v.duration - 0.4; });
   ok(await tunggu(async () => await kini(p) === (urut + 1) % JUMLAH) && await pas(p), 'video: selesai lalu pindah ke slide berikutnya');
-  await tab.nth(0).click();
+  await ketukTab(p, tab.nth(0));
   await kini(p);
   await p.locator('.pm-s').first().locator('.pm-buka').click();
   await p.waitForURL('**/tools/**');

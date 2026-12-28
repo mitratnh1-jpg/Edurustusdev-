@@ -2,6 +2,11 @@
 
 ## Ringkasan
 
+### Uji beranda tidak lagi kadang gagal di "tombol putar"
+
+- Uji mengetuk nama aplikasi saat deretnya masih bergeser. Alat uji lalu menggulir halaman sampai video keluar layar, sehingga video dijeda dan uji menganggap tombol Putar rusak.
+- Kini uji menunggu deret itu berhenti sebelum mengetuk. Hanya berkas uji; halaman, database, dan beban server tidak berubah. Pembatalan: kembalikan PR ini.
+
 ### Lesson Planner PRO: pilihan warna untuk templat cetak
 
 - Di langkah 4 "Preview & Cetak" ruang kerja PRO, di bawah pilihan templat kini ada "Warna templat": Bawaan, Biru, Toska, Hijau, Jingga, Merah, Merah muda, Ungu, Cokelat, dan Abu-abu.
