@@ -15,6 +15,20 @@ Paket berbayar untuk studio guru (Lesson Planner, Assessment Studio, Learning Me
 - **Katalog publik:** `GET /api/edu/plans` mengambil `server_edu('plans')` lalu disimpan di cache Cloudflare 1 jam. Pengunjung anonim tidak menyentuh database.
 - **Versi gratis tetap berdiri sendiri** tanpa akun: kelima studio dan SADIRA MANDIRI. Halaman PRO (`/akun/`, SADIRA PRO, Hadir) tidak menampilkan tombol donasi.
 
+## Perpindahan kartu Masuk dan Daftar
+
+Berlaku di layar sampai 720 px, di web dan di aplikasi Android (`luncur()` di `web/src/akun/Login.tsx`, gaya `au-geser` di `web/src/akun/index.css`).
+
+- Panel biru meluncur dari atas ke bawah saat membuka Daftar, dan dari bawah ke atas saat kembali ke Masuk. Lamanya 1,4 detik, diatur di `LUNCUR` (Login.tsx) dan `animation-duration` untuk `au-kartu` (index.css). Kedua angka harus sama.
+- Panel bekerja seperti tirai: isian lama terlihat di sisi yang belum dilewati, isian baru di sisi yang sudah dilewati. Batasnya selalu tepat di tengah panel, jadi tidak pernah terlihat.
+- Tulisan di panel berganti bergiliran, bukan bertumpuk.
+- "Lupa kata sandi" tidak memindahkan panel, jadi isiannya memudar bergantian.
+- Memakai View Transitions bawaan peramban, tanpa pustaka tambahan. Peramban yang belum mendukung memakai geseran 820 ms yang lama.
+- Animasi dilepas setelah selesai. Bila tertinggal, ia ikut menempel pada perpindahan berikutnya.
+- Bila perangkat memilih gerak minimal, kartu berganti tanpa animasi.
+- Layar lebih lebar dari 720 px tetap bergeser kiri kanan seperti semula.
+- Uji: `tests/e2e-app-nav.mjs`, baris berawalan "app HP" dan "web HP".
+
 ## Tiga tingkat: Free → PRO Gratis → PRO Berbayar
 
 | Tingkat | Untuk siapa | Batas |

@@ -70,25 +70,36 @@
 @keyframes au-right { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes au-left { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes au-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes au-down { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes au-up { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 720px) {
   .au-auth { grid-template-columns: 1fr; min-height: 0; border-radius: 22px; }
   .au-form { padding: 28px 20px 24px; }
-  .au-side { order: -1; padding: 30px 20px 32px; border-radius: 0 0 120px 120px / 0 0 48px 48px; }
-  .au-auth.flip .au-side { order: 1; border-radius: 120px 120px 0 0 / 48px 48px 0 0; }
-  .au-auth.swap .au-side { animation-name: au-down; }
-  .au-auth.swap.flip .au-side { animation-name: au-up; }
+  .au-side { order: -1; position: relative; z-index: 1; padding: 30px 20px 32px; border-radius: 21px 21px 120px 120px / 21px 21px 48px 48px; }
+  .au-auth.flip .au-side { order: 1; border-radius: 120px 120px 21px 21px / 48px 48px 21px 21px; }
 }
 @media (max-width: 420px) {
   .au-form { padding: 24px 14px 20px; }
 }
-html.edu-app .au-auth.swap .au-side, html.edu-app .au-auth.swap .au-form { animation: none; }
 html.edu-app .au-side { position: relative; z-index: 1; }
 html.edu-app .au-side, html.edu-app .au-mark, html.edu-app .au-title, html.edu-app .au-sub, html.edu-app .au-btn, html.edu-app .au-link { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 @media (max-width: 720px) {
   html.edu-app .au-auth { align-content: start; }
 }
+html.au-geser .au-auth { view-transition-name: au-kartu; }
+html.au-geser .au-form { view-transition-name: au-lama; }
+html.au-tiba .au-form { view-transition-name: au-baru; }
+html.au-geser .au-side { view-transition-name: au-panel; }
+html.au-geser .eh-top { view-transition-name: au-atas; }
+html.au-geser .bot-fab { view-transition-name: au-bot; }
+html.au-geser::view-transition { pointer-events: none; }
+html.au-geser::view-transition-group(au-kartu) { animation-duration: 1.4s; animation-timing-function: cubic-bezier(.45, .05, .4, 1); }
+html.au-geser::view-transition-group(au-lama), html.au-geser::view-transition-group(au-baru) { z-index: 1; overflow: clip; animation: none; }
+html.au-geser::view-transition-group(au-panel) { z-index: 2; overflow: clip; background: linear-gradient(165deg, #0369a1 0%, #075985 55%, #0c4a6e 100%); animation: none; }
+html.au-geser::view-transition-group(au-atas), html.au-geser::view-transition-group(au-bot) { z-index: 3; animation: none; }
+html.au-geser::view-transition-old(au-kartu), html.au-geser::view-transition-old(au-atas), html.au-geser::view-transition-old(au-bot) { display: none; }
+html.au-geser::view-transition-new(au-kartu) { height: 100%; animation: none; }
+html.au-geser::view-transition-new(au-atas), html.au-geser::view-transition-new(au-bot) { animation: none; }
+html.au-geser::view-transition-old(au-lama), html.au-geser::view-transition-new(au-baru), html.au-geser::view-transition-old(au-panel), html.au-geser::view-transition-new(au-panel) { animation: none; mix-blend-mode: normal; }
+html.au-geser::view-transition-old(root), html.au-geser::view-transition-new(root) { animation-duration: .7s; }
 @media (prefers-reduced-motion: reduce) {
   .au-auth.swap .au-side, .au-auth.swap .au-form { animation: none; }
 }
