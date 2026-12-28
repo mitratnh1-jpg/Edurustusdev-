@@ -10,7 +10,7 @@ body{overflow-wrap:break-word;min-width:0}
 /* header & pil */
 .hd{transition:box-shadow .25s ease,background .25s ease}.hd.is-stuck{box-shadow:0 8px 24px -14px rgba(10,31,92,.45)}
 .hd .logo{transition:height .25s ease}.hd.is-stuck .logo{height:26px}
-.pill{transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s ease}.pill.is-away{transform:translate(-50%,160%);opacity:0;pointer-events:none}
+.pill{transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s ease}.pill.is-away{transform:translate(-50%,160%);opacity:0;pointer-events:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* muncul saat gulir */
 .rv-on .rv{opacity:0;transform:translateY(20px) scale(.985);transition:opacity .6s ease var(--d,0ms),transform .65s cubic-bezier(.2,.8,.2,1) var(--d,0ms)}
 .rv-on .rv.in{opacity:1;transform:none}

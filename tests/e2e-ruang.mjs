@@ -3,11 +3,13 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, ok, selesai, guru, ORIGIN, ROOT } from './lib/browser.mjs';
+import { portBebas } from './port-bebas.mjs';
 
-const T = mkdtempSync(join(tmpdir(), 'ruang-')), PORT = 8900 + Math.floor(Math.random() * 90), B = `http://127.0.0.1:${PORT}`;
+const T = mkdtempSync(join(tmpdir(), 'ruang-')), PORT = await portBebas(), B = `http://127.0.0.1:${PORT}`;
 writeFileSync(join(T, 'entry.ts'), readFileSync(join(ROOT, 'tests/ekspedisi-room-entry.ts'), 'utf8').replace('__RUANG__', join(ROOT, 'worker/ekspedisi')));
 writeFileSync(join(T, 'wrangler.jsonc'), JSON.stringify({ name: 'ruange2e', main: 'entry.ts', compatibility_date: '2026-11-01', durable_objects: { bindings: [{ name: 'EKSPEDISI_ROOM', class_name: 'EkspedisiRoom' }] }, migrations: [{ tag: 'v1', new_sqlite_classes: ['EkspedisiRoom'] }], d1_databases: [{ binding: 'DB', database_name: 't', database_id: '00000000-0000-0000-0000-000000000000' }] }));
-const dev = spawn(join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--config', join(T, 'wrangler.jsonc'), '--port', String(PORT), '--ip', '127.0.0.1', '--local', '--persist-to', join(T, 'state')], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const dev = spawn(join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--config', join(T, 'wrangler.jsonc'), '--port', String(PORT), '--inspector-port', String(await portBebas()), '--ip', '127.0.0.1', '--local', '--persist-to', join(T, 'state')], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+process.on('exit', () => dev.kill());
 let log = '';
 dev.stdout.on('data', d => { log += d; });
 dev.stderr.on('data', d => { log += d; });

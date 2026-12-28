@@ -2,6 +2,19 @@
 
 ## Ringkasan
 
+### Beranda: gulir lebih ringan, terutama di bagian video
+
+- Kartu video pameran tidak lagi miring, bilah atas memakai putih polos tanpa efek buram, dan Hero berhenti digambar setelah tertutup isi halaman.
+- Pil navigasi melepas efek buramnya selama halaman digulir.
+- Video pameran baru diunduh dan diputar setelah gulir berhenti. Bila bagiannya hanya dilewati, video tidak diunduh.
+- Penjelasan ada di `docs/BERANDA.md`, bagian "Gulir tetap ringan". Tanpa perubahan database; beban server berkurang karena unduhan video lebih sedikit. Pembatalan: kembalikan PR ini.
+
+### Uji kelas langsung tidak lagi kadang gagal
+
+- Kode kelas buatan uji kadang diawali huruf N, padahal di aplikasi huruf itu khusus kode game. Kini uji mengikuti aturan yang sama dengan aplikasi.
+- Uji yang memakai server lokal kini memilih port kosong dan mematikan servernya walau uji berhenti di tengah jalan (`tests/port-bebas.mjs`).
+- Hanya berkas uji. Aplikasi, database, dan beban server tidak berubah. Pembatalan: kembalikan PR ini.
+
 ### Beranda: film di slide kedua Hero dan latar biru untuk poster bacaan
 
 - Slide kedua Hero kini film 3D 20 detik "Dari bel masuk sampai bel pulang": satu hari mengajar dari presensi sampai rekap, dengan jam yang ikut berganti. Video berputar sendiri tanpa suara, dan slide pindah otomatis begitu video selesai. Ada tombol "Lihat cara kerjanya" dan "Layar penuh".

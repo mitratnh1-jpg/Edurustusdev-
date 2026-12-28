@@ -166,6 +166,22 @@ for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360]
   p.on('request', (r) => { if (r.url().includes('.mp4')) media.push(r.url()); });
   await p.waitForTimeout(400);
   ok(!media.length, 'pameran: video belum diunduh sebelum bagiannya terlihat');
+  const hero = () => p.evaluate(() => { const h = document.querySelector('.hero'), r = h.getBoundingClientRect(), k = document.querySelector('.hd').getBoundingClientRect().bottom; return { gaya: getComputedStyle(h).position, atas: Math.round(r.top - k), bawah: Math.round(r.bottom - k), tinggi: document.documentElement.scrollHeight }; });
+  const awal = await hero();
+  let sempat = false;
+  await p.mouse.move(640, 400);
+  for (let i = 0; i < 60; i++) {
+    await p.mouse.wheel(0, 90);
+    await p.waitForTimeout(25);
+    sempat ||= await p.evaluate(() => { const r = document.querySelector('.pm-rel').getBoundingClientRect(); return r.top < innerHeight / 3 && r.bottom > innerHeight / 2; });
+  }
+  await p.waitForTimeout(500);
+  ok(sempat && !media.length, 'gulir: video tidak diunduh bila bagiannya hanya dilewati');
+  const jauh = await hero();
+  ok(awal.gaya === 'sticky' && jauh.gaya === 'relative' && jauh.bawah < 0 && jauh.tinggi === awal.tinggi, 'gulir: Hero dilepas setelah tertutup tanpa menggeser isi halaman ' + JSON.stringify([awal, jauh]));
+  await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  ok(await tunggu(async () => (await hero()).gaya === 'sticky' && (await hero()).atas === awal.atas), 'gulir: Hero menempel lagi saat kembali ke atas');
+  ok(await p.evaluate(() => ['.hd', '.pm-p'].every((x) => { const g = getComputedStyle(document.querySelector(x)); return g.backdropFilter === 'none' && g.transform === 'none'; })), 'gulir: bilah atas tanpa efek buram dan kartu video tidak diputar');
   await kePamer(p);
   const [kiri, kanan] = [p.getByRole('button', { name: 'Aplikasi sebelumnya' }), p.getByRole('button', { name: 'Aplikasi berikutnya' })];
   const tab = p.locator('.pm-tab a');

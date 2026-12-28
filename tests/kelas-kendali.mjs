@@ -8,8 +8,9 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { portBebas } from './port-bebas.mjs';
 
-const R = process.cwd(), T = mkdtempSync(join(tmpdir(), 'kendali-')), PORT = 8800 + Math.floor(Math.random() * 90), GP = PORT + 100;
+const R = process.cwd(), T = mkdtempSync(join(tmpdir(), 'kendali-')), PORT = await portBebas(), GP = await portBebas();
 const G = `http://127.0.0.1:${GP}`, GW = `ws://127.0.0.1:${GP}`;
 let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,7 +18,8 @@ const tunggu = async (f, ms = 6000) => { const t = Date.now(); while (Date.now()
 
 writeFileSync(join(T, 'entry.ts'), readFileSync(join(R, 'tests/live-room-entry.ts'), 'utf8').replace('__LIVE__', join(R, 'worker/live')));
 writeFileSync(join(T, 'wrangler.jsonc'), JSON.stringify({ name: 'kendali', main: 'entry.ts', compatibility_date: '2026-11-01', vars: { ALLOWED_ORIGIN: G }, durable_objects: { bindings: [{ name: 'LIVE_ROOM', class_name: 'LiveRoom' }] }, migrations: [{ tag: 'v1', new_sqlite_classes: ['LiveRoom'] }], d1_databases: [{ binding: 'DB', database_name: 'x', database_id: '00000000-0000-0000-0000-000000000000' }] }));
-const dev = spawn(join(R, 'node_modules/.bin/wrangler'), ['dev', '--config', join(T, 'wrangler.jsonc'), '--port', String(PORT), '--ip', '127.0.0.1', '--local', '--persist-to', join(T, 'state')], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, cwd: T });
+const dev = spawn(join(R, 'node_modules/.bin/wrangler'), ['dev', '--config', join(T, 'wrangler.jsonc'), '--port', String(PORT), '--inspector-port', String(await portBebas()), '--ip', '127.0.0.1', '--local', '--persist-to', join(T, 'state')], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, cwd: T });
+process.on('exit', () => dev.kill());
 let log = ''; dev.stdout.on('data', (d) => log += d); dev.stderr.on('data', (d) => log += d);
 if (!await tunggu(() => /Ready on/.test(log), 60000)) { console.log(log); dev.kill(); process.exit(1); }
 

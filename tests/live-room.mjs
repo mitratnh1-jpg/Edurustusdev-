@@ -6,12 +6,14 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { portBebas } from './port-bebas.mjs';
 
-const R = process.cwd(), T = mkdtempSync(join(tmpdir(), 'live-')), PORT = 8700 + Math.floor(Math.random() * 90);
+const R = process.cwd(), T = mkdtempSync(join(tmpdir(), 'live-')), PORT = await portBebas();
 const B = `http://127.0.0.1:${PORT}`, W = `ws://127.0.0.1:${PORT}`;
 writeFileSync(join(T, 'entry.ts'), readFileSync(join(R, 'tests/live-room-entry.ts'), 'utf8').replace('__LIVE__', join(R, 'worker/live')));
 writeFileSync(join(T, 'wrangler.jsonc'), JSON.stringify({ name: 'livetest', main: 'entry.ts', compatibility_date: '2026-11-01', durable_objects: { bindings: [{ name: 'LIVE_ROOM', class_name: 'LiveRoom' }] }, migrations: [{ tag: 'v1', new_sqlite_classes: ['LiveRoom'] }], d1_databases: [{ binding: 'DB', database_name: 't', database_id: '00000000-0000-0000-0000-000000000000' }] }));
-const dev = spawn(join(R, 'node_modules/.bin/wrangler'), ['dev', '--config', join(T, 'wrangler.jsonc'), '--port', String(PORT), '--ip', '127.0.0.1', '--local', '--persist-to', join(T, 'state')], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const dev = spawn(join(R, 'node_modules/.bin/wrangler'), ['dev', '--config', join(T, 'wrangler.jsonc'), '--port', String(PORT), '--inspector-port', String(await portBebas()), '--ip', '127.0.0.1', '--local', '--persist-to', join(T, 'state')], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+process.on('exit', () => dev.kill());
 let log = ''; dev.stdout.on('data', d => log += d); dev.stderr.on('data', d => log += d);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 120 && !/Ready on/.test(log); i++) await sleep(500);
@@ -19,7 +21,7 @@ if (!/Ready on/.test(log)) { console.log(log); dev.kill(); process.exit(1); }
 const selesai = (c) => { dev.kill(); process.exit(c); };
 
 let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
-const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', kode = () => Array.from({ length: 6 }, () => AB[Math.floor(Math.random() * 32)]).join('');
+const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', huruf = (a) => a[Math.floor(Math.random() * a.length)], kode = () => huruf(AB.replace('N', '')) + Array.from({ length: 5 }, () => huruf(AB)).join('');
 const rid = () => Math.random().toString(36).slice(2).padEnd(20, 'x').slice(0, 20);
 const QS = [{ id: 'qa1', t: 'j', x: 'Setuju?', o: ['Ya', 'Ragu', 'Tidak'], m: 0, k: [0], g: 'b' }, { id: 'qb1', t: 'b', x: 'Pendapatmu?', o: [], m: 0, k: [], g: 'b' }, { id: 'qc1', t: 'c', x: 'Satu kata', o: [], m: 0, k: [], g: 'b' }];
 const KUNCI = 'k'.repeat(32), pid = (i) => 'p' + String(i).padStart(15, '0');
