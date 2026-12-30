@@ -1,9 +1,9 @@
 \set ON_ERROR_STOP 1
 update edu.meta set v = 1 where k = 'trial_on';
 update edu.plans set active = false where code in ('studio', 'complete', 'school10', 'school30');
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000f1', 'gratisA@x.id'),
-  ('00000000-0000-0000-0000-0000000000f2', 'gratisB@x.id');
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000f1', 'gratisA@x.id', now()),
+  ('00000000-0000-0000-0000-0000000000f2', 'gratisB@x.id', now());
 create temp table hasil (uji text, ok boolean);
 grant all on hasil to authenticated, service_role;
 insert into hasil select 'batas bawaan PRO Gratis jalan tengah', c ->> 'trial_students' = '30' and c ->> 'trial_submissions' = '60' and c ->> 'trial_cap_classes' = '1'

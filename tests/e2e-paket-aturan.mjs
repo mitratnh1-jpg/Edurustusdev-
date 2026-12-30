@@ -35,12 +35,20 @@ for (const lebar of [1280, 320]) for (const [nama, sisa, total] of [['pertama', 
   ok(await p.locator('#masuk').isVisible() && await p.evaluate(() => { const r = document.querySelector('#masuk [role=alert]').getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight; }), 'akun diblokir dikeluarkan ke halaman masuk dengan penjelasan');
   await foto(p, 'diblokir-320');
   await c.close();
-  for (const [kirim, harap] of [['User is banned', 'diblokir admin'], ['Database error saving new user', 'tidak bisa dipakai mendaftar']]) {
+  for (const [kirim, harap] of [['User is banned', 'diblokir admin'], ['Database error saving new user', 'Email ini tidak bisa dipakai'], ['Error confirming user', 'masuk dengan akun itu']]) {
     const k = await b.newContext({ viewport: { width: 320, height: 850 }, serviceWorkers: 'block' }), q = await k.newPage();
     await k.route(u => !u.href.startsWith(ORIGIN), r => r.fulfill({ body: '' }));
     await k.route(ORIGIN + '/api/**', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
     await q.goto(ORIGIN + '/akun/?error=server_error&error_description=' + encodeURIComponent(kirim));
     ok(await q.getByText(harap).first().waitFor({ timeout: 15000 }).then(() => true, () => false), `kembali dari Google "${kirim}" diterjemahkan`);
+    if (kirim === 'Error confirming user') {
+      await q.getByRole('button', { name: 'Daftar sekarang' }).click();
+      await q.locator('#nm').fill('Guru Uji');
+      ok(await q.locator('#masuk').getByText('email sch.id dan belajar.id').first().waitFor({ timeout: 8000 }).then(() => true, () => false) && await lebarAman(q), 'daftar: menjelaskan email yang langsung aktif, muat di 320 px');
+      await q.locator('#em').fill('uji+dua@gmail.com');
+      await q.locator('#masuk form').evaluate(f => f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+      ok(await q.getByText('tanpa tanda +').first().waitFor({ timeout: 8000 }).then(() => true, () => false), 'daftar: alamat bertanda + diminta memakai email utama');
+    }
     await k.close();
   }
 }

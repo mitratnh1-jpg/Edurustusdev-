@@ -46,6 +46,7 @@ Jawaban umum untuk formulir:
 | Jenis data | Kategori Play | Contoh kolom | Tujuan | Disimpan di | Wajib/opsional | Dibagikan | Transit terenkripsi | Bisa dihapus | Retensi |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Email guru | Info pribadi: Email | `auth.users.email`, `profiles.email` | Akun, masuk, komunikasi tagihan | SB | Wajib | Tidak | Ya | Ya, hapus akun | Selama akun ada |
+| Sidik email terverifikasi | Info pribadi: Email (sidik SHA-256) | `edu.email_pemilik` | Pencegahan penipuan: satu email satu akun | SB | Wajib | Tidak | Ya | Ya, ikut akun | Selama akun ada |
 | Sidik email akun yang diblokir karena indikasi kecurangan | Info pribadi: Email (sidik SHA-256 dan petunjuk tersamar) | `edu.email_blokir` | Pencegahan penipuan, keamanan | SB | Hanya bila admin memblokir | Tidak | Ya | Dihapus saat blokir dibuka | Sampai blokir dibuka, termasuk setelah akun dihapus |
 | Nama guru, NIP, foto profil | Info pribadi: Nama, ID pengguna lain | `profiles.nama_lengkap`, `nip`, `avatar_url` | Fungsi aplikasi (kop cetak, jurnal) | SB | Opsional | Tidak | Ya | Ya | Selama akun ada |
 | NUPTK, nomor WhatsApp, mata pelajaran, jabatan, dan bio guru | Info pribadi: ID pengguna lain, Telepon, lainnya | `profiles.nuptk`, `phone`, `mapel_utama`, `jabatan`, `bio` | Fungsi aplikasi (profil guru) | SB | Opsional | Tidak | Ya | Ya, kosongkan kolomnya atau hapus akun | Selama akun ada |

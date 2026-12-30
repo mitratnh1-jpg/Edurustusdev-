@@ -9,11 +9,11 @@ select n.nspname as skema, (select count(*) from pg_class c where c.relnamespace
 from pg_namespace n where n.nspname in ('public', 'edu', 'sadira') order by 1;
 select n.nspname || '.' || c.relname as tabel, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::bigint as baris
 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'edu', 'sadira') and c.relkind = 'r' order by 1;
-select tgname as pemicu_akun from pg_trigger where tgrelid = 'auth.users'::regclass and tgname in ('sadira_on_auth_user_created', 'edu_setuju_sekolah', 'edu_ev_signup') order by 1;
+select tgname as pemicu_akun from pg_trigger where tgrelid = 'auth.users'::regclass and tgname in ('sadira_on_auth_user_created', 'edu_setuju_sekolah', 'edu_ev_signup', 'edu_tolak_email_blokir', 'edu_email_tunggal') order by 1;
 select case when (i ->> 'paid_without_subscription')::int = 0 and (i ->> 'items_total_mismatch')::int = 0 and (i ->> 'total_mismatch')::int = 0
   and (i ->> 'subs_bad_range')::int = 0 and (i ->> 'open_duplicate_totals')::int = 0
   and exists (select 1 from pg_proc where proname = 'server_edu') and exists (select 1 from pg_trigger where tgname = 'edu_orders_audit')
-  and (select count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and tgname in ('sadira_on_auth_user_created', 'edu_setuju_sekolah', 'edu_ev_signup')) = 3
+  and (select count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and tgname in ('sadira_on_auth_user_created', 'edu_setuju_sekolah', 'edu_ev_signup', 'edu_tolak_email_blokir', 'edu_email_tunggal')) = 4 + (to_regprocedure('edu.email_tunggal()') is not null)::int
   and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'edu', 'sadira') and c.relkind = 'r' and not c.relrowsecurity)
   and has_function_privilege('authenticated', 'public.edu_checkout(jsonb,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.server_edu(text,text,jsonb)', 'execute')
