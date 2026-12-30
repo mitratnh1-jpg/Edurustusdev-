@@ -27,7 +27,7 @@ export function friendly(msg: string): string {
   if (/email rate limit|only request this after/.test(m)) return 'Email terlalu sering diminta. Periksa kotak masuk dan folder spam, lalu coba lagi beberapa menit lagi.';
   if (/rate limit|too many requests/.test(m)) return RAMAI;
   if (/^\{\}$|^http 5\d\d|timed out|timeout|gateway|service unavailable/.test(m)) return 'Server sedang sibuk. Tunggu sebentar lalu coba lagi.';
-  if (m.includes('database error saving new user')) return 'Email ini tidak bisa dipakai mendaftar. Hubungi admin Rutusdev Edu.';
+  if (/database error (saving new|updating) user|error (confirming|updating) user/.test(m)) return 'Email ini tidak bisa dipakai. Bila Anda sudah punya akun dengan email yang sama dalam penulisan lain (beda titik atau tanda +), masuk dengan akun itu. Bila belum, hubungi admin Rutusdev Edu.';
   if (m.includes('invalid login')) return 'Email atau kata sandi salah.';
   if (m.includes('email not confirmed')) return 'Email belum dikonfirmasi. Buka tautan konfirmasi di kotak masuk Anda.';
   if (m.includes('already registered')) return 'Email sudah terdaftar. Silakan masuk.';

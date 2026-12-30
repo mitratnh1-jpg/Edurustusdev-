@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+### Email sch.id dan belajar.id langsung aktif, satu email satu akun
+
+- **Jalankan dulu di SQL editor database cloud:** `supabase/migrations/20270114000000_edu_email_tunggal.sql` (aman diulang). Tanpa itu, belajar.id masih menunggu admin.
+- Email terverifikasi berakhiran `.sch.id` atau `belajar.id` langsung mendapat PRO Gratis. Email lain menunggu persetujuan di `/admin` → Edu PRO → PRO Gratis.
+- Inbox yang sama tidak bisa punya dua akun, termasuk lewat titik Gmail, tanda `+`, atau `googlemail.com`.
+- Antrean admin hanya memuat email yang sudah diverifikasi.
+- Tanpa migrasi D1. Beban: satu pencarian kunci utama saat email diverifikasi atau diganti. Pembatalan ada di `docs/EDU-PRO.md`.
+
 ### Uji beranda tidak lagi kadang gagal di "tombol putar"
 
 - Uji mengetuk nama aplikasi saat deretnya masih bergeser. Alat uji lalu menggulir halaman sampai video keluar layar, sehingga video dijeda dan uji menganggap tombol Putar rusak.

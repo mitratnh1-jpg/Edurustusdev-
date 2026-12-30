@@ -20,7 +20,7 @@ const KEYS: [string, string, number][] = [
   ['trial_month_finances', 'Catatan kas per bulan', 100000],
 ];
 
-type Stats = { configured?: boolean; cfg: Record<string, number>; accounts: number; with_students: number; students_full: number; students_total: number; sessions_month: number; records_total: number; pending: number; converted: number; submit_accounts: number; submit_total: number };
+type Stats = { configured?: boolean; cfg: Record<string, number>; accounts: number; with_students: number; students_full: number; students_total: number; sessions_month: number; records_total: number; pending: number; unverified?: number; converted: number; submit_accounts: number; submit_total: number };
 
 export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const d = useLoad<Stats>(() => api('edu/trial'), []);
@@ -28,12 +28,13 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const s = d.data, cfg = s?.cfg || {};
   const kpi = (label: string, v: number | string) => <div key={label}><dt>{label}</dt><dd className="mono">{typeof v === 'number' ? v.toLocaleString('id-ID') : v}</dd></div>;
   return (<section className="box" id="edu-trial"><h3><Icon n="users" />PRO Gratis</h3>
-    <p className="dim">Akun baru tanpa riwayat langganan mendapat PRO Gratis setelah disetujui admin. Kuota murid berlaku sekali untuk seluruh akun: menghapus murid tidak mengembalikan kuota. Kiriman, sesi presensi, jurnal, dan kas dibatasi per bulan kalender WIB. Bila penuh, guru tetap bisa membuka, mengubah, dan mengekspor data lama; menambah data baru dikunci sampai membayar. Setiap perubahan pengaturan dicatat di audit.</p>
+    <p className="dim">Akun baru tanpa riwayat langganan mendapat PRO Gratis: langsung untuk email sch.id dan belajar.id yang terverifikasi, setelah disetujui admin untuk email lain. Satu alamat email hanya untuk satu akun. Kuota murid berlaku sekali untuk seluruh akun: menghapus murid tidak mengembalikan kuota. Kiriman, sesi presensi, jurnal, dan kas dibatasi per bulan kalender WIB. Bila penuh, guru tetap bisa membuka, mengubah, dan mengekspor data lama; menambah data baru dikunci sampai membayar. Setiap perubahan pengaturan dicatat di audit.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!s && !d.err && <SkelTable cols={3} rows={2} />}
     {s && <>
       <dl className="sp-info">
         {kpi('Menunggu persetujuan', s.pending)}
+        {s.unverified !== undefined && kpi('Belum verifikasi email', s.unverified)}
         {kpi('Akun tanpa langganan', s.accounts)}
         {kpi('PRO Gratis memakai Hadir', s.with_students)}
         {kpi('Kuota murid penuh', s.students_full)}
