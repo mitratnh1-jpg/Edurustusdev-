@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { api, errMsg, type Row } from './api';
 import { useLoad, fmt } from './util';
 import { SkelTable } from './Skel';
-import { Icon } from './icons';
 
 export const aturan = (action: string, args: Row) => api('edu/aturan', { method: 'POST', json: { action, args } });
 
@@ -32,8 +31,8 @@ export function DaftarBlokir({ onDone }: { onDone: (m: string) => void }) {
       onDone(`Blokir ${b.email} dibuka.`);
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   };
-  return (<section className="box" id="edu-blokir"><h3><Icon n="shield" />Email yang diblokir</h3>
-    <p className="dim">Pemblokiran dipakai bila ada indikasi kecurangan. Email tidak bisa masuk, mendaftar ulang, atau dipakai sebagai email baru akun lain, termasuk variasi titik dan tanda tambah di Gmail. Data akun tidak dihapus. Untuk memblokir, buka detail pelanggan atau centang pilihan blokir saat menolak pembayaran.</p>
+  return (<>
+    <p className="dim">Email di sini tidak bisa masuk atau mendaftar lagi, termasuk variasi titik dan tanda tambah di Gmail. Data akun tidak dihapus. Untuk memblokir, buka detail akun atau centang pilihan blokir saat menolak.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!d.data && !d.err && <SkelTable cols={4} rows={2} />}
     {d.data && (rows.length ? <div className="tbl"><table><thead><tr><th>Email</th><th>Alasan</th><th>Oleh</th><th>Waktu</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
@@ -46,5 +45,5 @@ export function DaftarBlokir({ onDone }: { onDone: (m: string) => void }) {
       <div className="foot"><button className="btn pri" disabled={busy}>Izinkan email ini lagi</button></div>
     </form>}
     {err && <p className="err" role="alert">{err}</p>}
-  </section>);
+  </>);
 }

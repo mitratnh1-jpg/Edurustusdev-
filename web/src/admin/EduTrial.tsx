@@ -3,7 +3,6 @@ import { api, errMsg, type Row } from './api';
 import { useLoad } from './util';
 import { SkelTable } from './Skel';
 import { Icon } from './icons';
-import { blokir, CentangBlokir } from './Blokir';
 
 const trial = (action: string, args: Row) => api('edu/trial', { method: 'POST', json: { action, args } });
 
@@ -27,25 +26,11 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const [k, setK] = useState(''), [val, setVal] = useState(''), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const s = d.data, cfg = s?.cfg || {};
   const kpi = (label: string, v: number | string) => <div key={label}><dt>{label}</dt><dd className="mono">{typeof v === 'number' ? v.toLocaleString('id-ID') : v}</dd></div>;
-  return (<section className="box" id="edu-trial"><h3><Icon n="users" />PRO Gratis</h3>
-    <p className="dim">Akun baru tanpa riwayat langganan mendapat PRO Gratis: langsung untuk email sch.id dan belajar.id yang terverifikasi, setelah disetujui admin untuk email lain. Satu alamat email hanya untuk satu akun. Kuota murid berlaku sekali untuk seluruh akun: menghapus murid tidak mengembalikan kuota. Kiriman, sesi presensi, jurnal, dan kas dibatasi per bulan kalender WIB. Bila penuh, guru tetap bisa membuka, mengubah, dan mengekspor data lama; menambah data baru dikunci sampai membayar. Setiap perubahan pengaturan dicatat di audit.</p>
+  return (<section className="box" id="edu-trial"><h3><Icon n="users" />Batas PRO Gratis</h3>
+    <p className="dim">Langsung aktif untuk email sch.id dan belajar.id yang terverifikasi, setelah disetujui admin untuk email lain. Kuota murid berlaku sekali untuk seluruh akun; batas lain diulang tiap awal bulan (WIB). Bila penuh, data lama tetap bisa dibuka dan diekspor.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!s && !d.err && <SkelTable cols={3} rows={2} />}
     {s && <>
-      <dl className="sp-info">
-        {kpi('Menunggu persetujuan', s.pending)}
-        {s.unverified !== undefined && kpi('Belum verifikasi email', s.unverified)}
-        {kpi('Akun tanpa langganan', s.accounts)}
-        {kpi('PRO Gratis memakai Hadir', s.with_students)}
-        {kpi('Kuota murid penuh', s.students_full)}
-        {kpi('Total murid PRO Gratis', s.students_total)}
-        {kpi('Sesi presensi bulan ini', s.sessions_month)}
-        {kpi('Baris presensi tersimpan', s.records_total)}
-        {kpi('Akun dengan kiriman murid', s.submit_accounts)}
-        {kpi('Total kiriman tercatat', s.submit_total)}
-        {kpi('Pernah PRO Gratis lalu membayar', s.converted)}
-      </dl>
-      <Pending onDone={m => { d.reload(); onDone(m); }} />
       <div className="tbl"><table><thead><tr><th>Pengaturan</th><th>Nilai</th><th><span className="sr-only">Ubah</span></th></tr></thead><tbody>
         {KEYS.map(([key, label]) => <tr key={key}><td>{label}</td><td className="mono">{cfg[key] ?? '—'}</td><td><button type="button" className="btn danger" onClick={() => { setK(key); setVal(String(cfg[key] ?? '')); setWhy(''); setErr(''); }}>Ubah</button></td></tr>)}
       </tbody></table></div>
@@ -64,38 +49,23 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
         {err && <p className="err" role="alert">{err}</p>}
         <div className="foot"><button className="btn danger" disabled={busy}>Simpan perubahan</button><button type="button" className="btn" onClick={() => setK('')}>Batal</button></div>
       </form>}
+      <details className="sp-add"><summary>Pemakaian PRO Gratis</summary>
+      <dl className="sp-info">
+        {kpi('Menunggu persetujuan', s.pending)}
+        {s.unverified !== undefined && kpi('Belum verifikasi email', s.unverified)}
+        {kpi('Akun tanpa langganan', s.accounts)}
+        {kpi('PRO Gratis memakai Hadir', s.with_students)}
+        {kpi('Kuota murid penuh', s.students_full)}
+        {kpi('Total murid PRO Gratis', s.students_total)}
+        {kpi('Sesi presensi bulan ini', s.sessions_month)}
+        {kpi('Baris presensi tersimpan', s.records_total)}
+        {kpi('Akun dengan kiriman murid', s.submit_accounts)}
+        {kpi('Total kiriman tercatat', s.submit_total)}
+        {kpi('Pernah PRO Gratis lalu membayar', s.converted)}
+      </dl>
+      </details>
     </>}
   </section>);
-}
-
-type Wait = { user_id: string; email: string; name: string; created_at: string; last_sign_in_at: string | null };
-
-function Pending({ onDone }: { onDone: (m: string) => void }) {
-  const d = useLoad<{ users: Wait[] }>(() => trial('pending', {}), []);
-  const [curang, setCurang] = useState(false), [rej, setRej] = useState(''), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const list = d.data?.users || [];
-  const act = async (kind: 'approve' | 'reject', w: Wait) => {
-    setErr('');
-    if (kind === 'reject' && why.trim().length < 5) { setErr('Isi alasan penolakan minimal 5 karakter.'); return; }
-    if (kind === 'reject' && !confirm(curang ? `Tolak dan blokir ${w.email}? Email ini tidak bisa masuk atau mendaftar lagi sampai blokirnya dibuka admin.` : `Tolak PRO Gratis untuk ${w.email}? Akun masih bisa masuk dan membeli paket berbayar.`)) return;
-    setBusy(true);
-    try { await trial(kind, { user_id: w.user_id, reason: why.trim() }); const pesan = kind === 'reject' && curang ? await blokir({ user_id: w.user_id }, why.trim()) : ''; setRej(''); setCurang(false); setWhy(''); d.reload(); onDone(pesan || (kind === 'approve' ? `PRO Gratis ${w.email} disetujui.` : `PRO Gratis ${w.email} ditolak.`)); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
-  };
-  if (d.err) return <p className="err" role="alert">{d.err}</p>;
-  if (!d.data) return <SkelTable cols={3} rows={2} />;
-  return (<div className="sp-add">
-    <h4>Menunggu persetujuan ({list.length.toLocaleString('id-ID')}{list.length >= 100 ? '+' : ''})</h4>
-    {!list.length ? <p className="dim">Tidak ada pendaftar yang menunggu.</p> : <div className="tbl"><table><thead><tr><th>Akun</th><th>Daftar</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
-      {list.map(w => <tr key={w.user_id}><td><b>{w.email}</b>{w.name && <span className="dim"> · {w.name}</span>}</td><td className="mono">{new Date(w.created_at).toLocaleDateString('id-ID')}</td>
-        <td><div className="acts"><button type="button" className="btn pri" disabled={busy} onClick={() => void act('approve', w)}>Setujui</button><button type="button" className="btn danger" disabled={busy} onClick={() => { setRej(rej === w.user_id ? '' : w.user_id); setWhy(''); setCurang(false); setErr(''); }}>Tolak</button></div>
-          {rej === w.user_id && <form className="form" onSubmit={e => { e.preventDefault(); void act('reject', w); }}>
-            <div className="fld wide"><label htmlFor={'rj-' + w.user_id}>Alasan penolakan (wajib, tercatat di audit)</label><input id={'rj-' + w.user_id} maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /></div>
-            <CentangBlokir id={'cb-' + w.user_id} nilai={curang} ubah={setCurang} />
-            <div className="foot"><button className="btn danger" disabled={busy}>{curang ? 'Tolak dan blokir' : 'Tolak PRO Gratis'}</button></div>
-          </form>}</td></tr>)}
-    </tbody></table></div>}
-    {err && <p className="err" role="alert">{err}</p>}
-  </div>);
 }
 
 type Act = { classes: number; attendance_sessions: number; journals: number; finances: number; attendance_sessions_total: number; attendance_records_total: number; grades_total: number; journals_total: number; finances_total: number };

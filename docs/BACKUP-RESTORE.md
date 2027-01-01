@@ -20,7 +20,7 @@ STAGING_URL='postgresql://…staging…' PROD_REF='<ref-proyek-produksi>' \
   bash scripts/cloud-restore-check.sh backup/app-<waktu>.dump backup/auth-<waktu>.dump
 ```
 Skrip menolak jalan bila `STAGING_URL` memuat ref produksi. Urutannya: data akun, skema aplikasi, lima pemicu akun baru (`scripts/pemicu-akun.sql`, karena tabel akun milik penyedia tidak ikut dicadangkan), lalu `supabase/tests/restore_check.sql`. Hasil yang diharapkan: `PULIH: integritas lulus`. Bila ada baris `ADA MASALAH`, skrip berhenti dengan galat dan cadangan itu belum boleh dianggap bisa dipulihkan. Pemeriksaan:
-- jumlah baris per tabel (bandingkan dengan produksi: `/admin` → Edu PRO → **Cek integritas database**);
+- jumlah baris per tabel (bandingkan dengan produksi: `/admin` → Edu PRO → Laporan → Pendapatan dan retensi → **Cek integritas database**);
 - tagihan lunas tanpa langganan, selisih total tagihan vs item, nominal = harga + kode unik, nominal terbuka ganda, rentang langganan;
 - fungsi `server_edu` dan trigger audit ada; `authenticated` boleh `edu_checkout` tetapi tidak `server_edu` dan tidak membaca tabel `edu`.
 

@@ -1,6 +1,6 @@
 # Evaluasi harga dan biaya infrastruktur
 
-Angka di bawah memakai harga paket yang aktif dan kuota di kode saat dokumen ini ditulis. Tarif dan kurs adalah asumsi; ubah di `/admin` → Edu PRO → Biaya operasional → Asumsi tarif. Panel admin menghitung ulang biaya dari pemakaian nyata, jadi angka di panel lebih akurat daripada dokumen ini.
+Angka di bawah memakai harga paket yang aktif dan kuota di kode saat dokumen ini ditulis. Tarif dan kurs adalah asumsi; ubah di `/admin` → Edu PRO → Laporan → Biaya operasional → Asumsi tarif. Panel admin menghitung ulang biaya dari pemakaian nyata, jadi angka di panel lebih akurat daripada dokumen ini.
 
 ## Asumsi
 

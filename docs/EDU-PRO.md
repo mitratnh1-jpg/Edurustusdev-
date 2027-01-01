@@ -45,9 +45,9 @@ Berlaku di layar sampai 720 px, di web dan di aplikasi Android (`luncur()` di `w
   - Cadangan dan berkas: batas `docs_limit`/`storage_mb` biasa, dengan pesan ajakan paket berbayar.
 - **Saat kuota habis:** hanya penambahan data yang dikunci. Data lama tetap bisa dibuka, diubah, dan diekspor.
 - **Dasbor guru:** panel **Kuota dan pemakaian** (`web/src/akun/Kuota.tsx`) di atas tab, berisi terpakai, sisa, dan status (Tersedia, Hampir penuh, Terkunci). `edu_me()` mengembalikan `hadir_students` dan objek `trial` (`students_used`, `students_cap`, pemakaian kelas/sesi/jurnal/kas bulan ini, dan `caps`), `null` di luar PRO Gratis. Harga, durasi, dan checkout ada di tab Paket & tagihan.
-- **Admin** (`/admin` → Edu PRO → **PRO Gratis**, `GET/POST /api/admin/edu/trial`, fungsi `public.server_edu_trial`): statistik (akun tanpa langganan, kuota penuh, total murid, konversi), ubah batas (`edu.meta` `trial_*`, alasan wajib, tercatat di `edu.audit`, tembolok hak akses dihapus), dan di detail pelanggan: pemakaian murid dan aktivitas Hadir (bulan ini dan total), log kuota murid, serta tombol kembalikan kuota murid (alasan wajib, tercatat). Kiriman bulanan tidak dipulihkan manual karena terisi ulang tiap bulan. `trial_on = 0` mematikan PRO Gratis untuk akun baru maupun lama.
+- **Admin** (`/admin` → Edu PRO → Paket dan kuota → **Batas PRO Gratis**, `GET/POST /api/admin/edu/trial`, fungsi `public.server_edu_trial`): statistik (akun tanpa langganan, kuota penuh, total murid, konversi), ubah batas (`edu.meta` `trial_*`, alasan wajib, tercatat di `edu.audit`, tembolok hak akses dihapus), dan di detail pelanggan: pemakaian murid dan aktivitas Hadir (bulan ini dan total), log kuota murid, serta tombol kembalikan kuota murid (alasan wajib, tercatat). Kiriman bulanan tidak dipulihkan manual karena terisi ulang tiap bulan. `trial_on = 0` mematikan PRO Gratis untuk akun baru maupun lama.
 - **Retensi:** akun PRO Gratis berstatus aktif, jadi datanya tidak ikut dihapus cron retensi. Ukurannya kecil karena batas di atas. Egress per akun tidak terukur dari aplikasi; pantau di dasbor penyedia.
-- **Persetujuan admin** (migrasi `20261226000000_edu_harga_persetujuan.sql`, `edu.meta.trial_approval = 1`): akun baru berstatus `trial_pending` (hak akses `none`) sampai admin menekan **Setujui** di `/admin` → Edu PRO → PRO Gratis → Menunggu persetujuan. **Tolak** wajib alasan; akun yang ditolak (`trial_rejected`) tetap bisa membeli paket berbayar. Keputusan disimpan di `edu.trial_reviews` dan dicatat di `edu.audit` (`trial_approve`, `trial_reject`); tembolok hak akses akun itu langsung dihapus. Selama menunggu, trigger `hadir_trial_pending` dan `hadir_student_limit` menolak data Hadir baru. Akun yang sudah memakai PRO Gratis sebelum migrasi (punya ledger kuota atau kelas) otomatis disetujui. Matikan kewajiban ini dengan `trial_approval = 0`.
+- **Persetujuan admin** (migrasi `20261226000000_edu_harga_persetujuan.sql`, `edu.meta.trial_approval = 1`): akun baru berstatus `trial_pending` (hak akses `none`) sampai admin menekan **Setujui** di `/admin` → Edu PRO → Perlu tindakan → Pendaftar baru. **Tolak** wajib alasan; akun yang ditolak (`trial_rejected`) tetap bisa membeli paket berbayar. Keputusan disimpan di `edu.trial_reviews` dan dicatat di `edu.audit` (`trial_approve`, `trial_reject`); tembolok hak akses akun itu langsung dihapus. Selama menunggu, trigger `hadir_trial_pending` dan `hadir_student_limit` menolak data Hadir baru. Akun yang sudah memakai PRO Gratis sebelum migrasi (punya ledger kuota atau kelas) otomatis disetujui. Matikan kewajiban ini dengan `trial_approval = 0`.
 - **Persetujuan otomatis email sekolah** (migrasi `20261230000000_edu_setuju_sekolah.sql`): trigger `edu_setuju_sekolah` pada `auth.users` (insert, atau update `email`/`email_confirmed_at`) menulis `approved` dengan pelaku `otomatis` bila email terverifikasi berakhiran `.sch.id`, dan sejak migrasi `20270114000000_edu_email_tunggal.sql` juga `belajar.id` beserta semua subdomainnya (`guru.sma.belajar.id`, dan seterusnya). `on conflict do nothing`, jadi penolakan admin tidak tertimpa. Daftar "Menunggu persetujuan" otomatis tidak memuat akun itu karena sudah punya baris di `edu.trial_reviews`.
 - **Satu email satu akun** (migrasi `20270114000000_edu_email_tunggal.sql`): trigger `edu_email_tunggal` pada `auth.users` mencatat sidik SHA-256 email terverifikasi di `edu.email_pemilik` (kunci utama, jadi dua pendaftaran bersamaan pun hanya satu yang masuk).
   - Yang dianggap sama: huruf besar kecil, `+tag`, titik di Gmail, dan `googlemail.com`. Aturannya `edu.email_sidik`, sama dengan blokir email.
@@ -128,12 +128,12 @@ Dijual sejak migrasi `20261226000000_edu_harga_persetujuan.sql`:
 | `school20` | PRO Sekolah 20 | Rp249.000 | Rp747.000 | Rp1.494.000 | Rp2.988.000, pembayaran tahunan pertama Rp2.739.000 | 20 | 20/guru | 1 GB/guru | 1.200/guru | Kelas tanpa batas, maks. 200 murid terdaftar per guru |
 
 - **Harga 12 bulan = 12 × harga bulanan**, sejak migrasi `20270106000000_edu_blokir_diskon_tahun.sql`. Kolom lama `edu.plans.year_price` tidak dibaca lagi, jadi mengubah harga bulanan otomatis mengubah harga tahunan.
-- **Potongan pembayaran tahunan:** bawaan 1 × harga bulanan, **satu kali per akun**. Disimpan di `edu.meta` (`tahun_diskon_bulan` 0–6, `tahun_diskon_sekali` 0/1) dan diubah di `/admin` → Edu PRO → **Produk dan harga** → **Potongan pembayaran 12 bulan**. Potongan dianggap terpakai bila akun punya tagihan tahunan berpotongan yang masih berjalan atau sudah lunas; tagihan yang ditolak, dibatalkan, atau kedaluwarsa mengembalikan haknya. Nilainya dicatat di `edu.order_items.discount`. `edu_checkout` memakai kunci per akun, sehingga dua checkout bersamaan tidak memakai potongan dua kali.
+- **Potongan pembayaran tahunan:** bawaan 1 × harga bulanan, **satu kali per akun**. Disimpan di `edu.meta` (`tahun_diskon_bulan` 0–6, `tahun_diskon_sekali` 0/1) dan diubah di `/admin` → Edu PRO → Paket dan kuota → **Produk dan harga** → **Potongan pembayaran 12 bulan**. Potongan dianggap terpakai bila akun punya tagihan tahunan berpotongan yang masih berjalan atau sudah lunas; tagihan yang ditolak, dibatalkan, atau kedaluwarsa mengembalikan haknya. Nilainya dicatat di `edu.order_items.discount`. `edu_checkout` memakai kunci per akun, sehingga dua checkout bersamaan tidak memakai potongan dua kali.
 - `edu.plans_json()` mengembalikan `year_price` (12 ×), `year_first_price`, `year_discount_months`, dan `year_discount_once`. `edu_me` mengembalikan `year_discount_months` milik akun itu (0 bila sudah dipakai). Halaman Akun selalu memakai angka dari server, jadi tetap benar sebelum migrasi dipasang.
 - `edu.plans.students_cap` (opsional) membatasi murid **terdaftar** di Hadir untuk paket berbayar (`edu.paid_students_cap`, dicek trigger `hadir_student_limit` dengan advisory lock). Berbeda dari PRO Gratis, murid yang dihapus membuka slot lagi. Bila salah satu paket aktif yang mencakup Hadir tidak punya batas (misalnya Lisensi PRO Hadir), murid tanpa batas.
 - Paket lama `studio`, `complete`, `school10`, `school30` dinonaktifkan dari katalog (tercatat di `edu.price_log`). Langganan yang sudah berjalan tetap memakai batas paket lamanya sampai berakhir, tetapi tidak bisa dibeli atau diperpanjang lagi.
 
-- Harga ada di tabel `edu.plans`. Ubah lewat `/admin` → Edu PRO → **Produk dan harga** (aksi `plan_update`: wajib alasan, memeriksa harga lama, mencatat sebelum/sesudah di `edu.price_log` dan `edu.audit`, menaikkan versi katalog `edu.meta`). Jangan ubah harga langsung dengan SQL kecuali darurat.
+- Harga ada di tabel `edu.plans`. Ubah lewat `/admin` → Edu PRO → Paket dan kuota → **Produk dan harga** (aksi `plan_update`: wajib alasan, memeriksa harga lama, mencatat sebelum/sesudah di `edu.price_log` dan `edu.audit`, menaikkan versi katalog `edu.meta`). Jangan ubah harga langsung dengan SQL kecuali darurat.
 - Periode 3, 6, dan 12 bulan (12 × bulanan, dikurangi potongan pembayaran tahunan). Ada juga Lisensi PRO per Aplikasi, lihat di atas.
 - SADIRA PRO tetap terpisah: Rp20.000 per sesi antrean rapor (`sadira.price_per_use()`, diubah dari Rp50.000 oleh migrasi `20261223000000_sadira_harga.sql`; tagihan yang sudah dibuat tetap memakai harga lamanya).
 - Tanpa paket aktif, Hadir memakai batas PRO Gratis (`edu.batas_gratis`). Paket aktif tanpa Hadir dan masa tenggang tetap maksimal 2 kelas. Kelas yang sudah ada tidak pernah dihapus.
@@ -277,6 +277,25 @@ Tombol **Unduh ekspor data** membuat satu ZIP di peramban (`web/src/akun/ekspor.
 
 ## Panel admin Edu PRO
 
+Panel dibagi lima menu di atas halaman. Alamatnya `/admin/#/edu_pro/<menu>`, jadi tombol kembali peramban dan notifikasi lonceng langsung menuju menu yang benar.
+
+| Menu | Alamat | Isi |
+|---|---|---|
+| Perlu tindakan (bawaan) | `tindakan` | Pendaftar baru (yang menunggu selalu paling atas, lalu lima akun terbaru), pembayaran menunggu, laporan halaman murid |
+| Pengguna | `pengguna` | Cari dan saring akun, detail akun, email yang diblokir, ekspor CSV |
+| Pembayaran | `pembayaran` | Tagihan terbuka, tagihan kedaluwarsa yang sudah dilapor, beri paket tanpa pembayaran, riwayat, langganan terbaru |
+| Paket dan kuota | `paket` | Produk dan harga, potongan 12 bulan, batas dan pemakaian PRO Gratis |
+| Laporan | `laporan` | Ringkasan bisnis, pendapatan, biaya, kesehatan server (`laporan/server`), audit |
+
+- **Angka tindakan** (menu dan bilah samping) = `signups_waiting + payments_waiting + reports_new` dari `GET /api/admin/edu/summary`. `signups_waiting` memakai aksi `pending` (paling banyak 100). `reports_new` menghitung Pesan masuk berawalan `[Laporan konten]` yang statusnya masih `baru`. Beban tambahan per pemuatan ringkasan: satu panggilan RPC dan satu hitungan D1.
+- **Data dimuat per menu.** Pendapatan, biaya, kesehatan server, dan daftar blokir baru diminta saat bagiannya dibuka.
+- **Label "Aktif otomatis"** ditentukan di panel dari akhiran email (`sch.id`, `belajar.id`) pada akun berstatus PRO Gratis. Ini penanda tampilan; pencatatan resminya tetap di audit dengan pelaku `otomatis`.
+- **"Belum verifikasi email"** tampil untuk akun berstatus menunggu yang belum ada di antrean persetujuan.
+- Detail akun dibuka sebagai dialog, jadi posisi daftar tidak hilang.
+- Berkas: `EduPro.tsx` (kerangka, pengguna, paket, laporan), `EduTindakan.tsx`, `EduTagihan.tsx`, `EduBagian.tsx` (kotak, lipatan, baris).
+
+Rincian tiap bagian:
+
 1. **Ringkasan bisnis** (`overview.metrics`): pelanggan aktif, kontrak aktif (pemegang × paket), guru ber-PRO, kursi sekolah terpakai/kapasitas/sisa, pelanggan baru 30 hari, pendapatan 30 hari dan bulan berjalan, perpanjangan 30 hari, kontrak berakhir ≤14 hari, tagihan menunggu, akun ditangguhkan.
 2. **Pelanggan dan pengguna:** daftar semua akun dari `server_edu_users` (`POST /api/admin/edu/users`, aksi `list` dengan `q`, `state` ∈ all/pending/trial/paid/ended/rejected/free/suspended/sadira, `page` 0–1000, 50 per halaman; aksi `export` maks. 10.000 baris CSV). Status dihitung `edu.user_state` langsung dari tabel tanpa memanggil `edu.entitlement` per akun. Kolom: email, nama, cara masuk, tanggal daftar, masuk terakhir, status, paket, kelas/murid Hadir, status SADIRA PRO, sesi SADIRA gratis, total bayar, sekolah. Cari email, nama, atau nama sekolah (pola `like` di-escape), buka detail (`user_detail` + pemakaian penyimpanan D1), lalu:
    - **Perpanjang** guru atau kontrak sekolah (`extend`: paket, hari 1–400, alasan wajib, kunci idempoten: kunci dibuat saat formulir dibuka dan baru diganti setelah berhasil, jadi menekan ulang sesudah koneksi putus tidak menambah masa aktif dua kali).
@@ -308,7 +327,7 @@ Semua aksi tulis butuh alasan minimal 5 karakter dan dicatat atas email admin da
 **Daftar periksa operasional (di luar repo):**
 - Cloudflare: aktifkan notifikasi tagihan/pemakaian (Billing → Notifications) untuk Workers, R2, dan D1.
 - Database cloud: aktifkan spend cap di pengaturan billing proyek (aktif bawaan pada paket Pro).
-- Tarif R2 Standard naik ke US$0,0185/GB-bulan untuk langganan baru mulai 1 Januari 2027 (asumsi bawaan `edu-cost.ts`); 10 GB pertama tetap gratis. Bila asumsi sudah disimpan di panel admin, ubah nilainya di Edu PRO → Biaya.
+- Tarif R2 Standard naik ke US$0,0185/GB-bulan untuk langganan baru mulai 1 Januari 2027 (asumsi bawaan `edu-cost.ts`); 10 GB pertama tetap gratis. Bila asumsi sudah disimpan di panel admin, ubah nilainya di Edu PRO → Laporan → Biaya operasional.
 - Pantau mingguan: R2 GB-bulan dan operasi kelas B, request/CPU Worker, egress database cloud.
 
 ## Biaya, laporan, dan pemeliharaan (P2)
@@ -509,7 +528,7 @@ Uji: `npm run test:notif` (Worker) dan `supabase/tests/edu_notif_otomatis.sql` (
 
 ## Panel Kesehatan server
 
-- `GET /api/admin/edu/health` (`worker/health.ts`), tampil di bagian atas laporan Edu PRO (`web/src/admin/EduHealth.tsx`).
+- `GET /api/admin/edu/health` (`worker/health.ts`), tampil di Edu PRO → Laporan → Kesehatan server (`web/src/admin/EduHealth.tsx`).
 - **D1:** ukuran database (dari `meta.size_after` atau analitik Cloudflare) terhadap batas paket (`D1_LIMIT_MB` di `vars`, bawaan 500 MB), jumlah jawaban, sesi game, cadangan yang masih di D1, tautan murid, dan aktivitas 24 jam.
 - **Database cloud:** ukuran database, 12 tabel terbesar, koneksi terhadap `max_connections`, kueri aktif terlama, rasio cache, jumlah akun dan pendaftar 24 jam, lewat `server_edu_report('health')` (hanya service_role).
 - **Cloudflare (opsional):** permintaan dan galat Worker, CPU p99, kueri dan baris D1, ukuran D1, serta isi R2 selama 24 jam lewat GraphQL Analytics, disimpan 5 menit per isolate. Aktifkan dengan API token berizin **Account Analytics: Read** saja: `npx wrangler secret put CF_ANALYTICS_TOKEN` dan `npx wrangler secret put CF_ACCOUNT_ID`. `D1_DATABASE_ID` dan `R2_BUCKET` ada di `vars`.
