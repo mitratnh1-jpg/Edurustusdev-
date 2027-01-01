@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { api, errMsg, type Row } from './api';
 import { tglPanjang } from '../lib/tanggal';
-import { Icon } from './icons';
 
 const call = (action: string, args: Row) => api('edu/pages', { method: 'POST', json: { action, args } });
 
-export function EduLapor({ onDone }: { onDone: (m: string) => void }) {
+export function EduLapor({ baru, onDone }: { baru: number; onDone: (m: string) => void }) {
   const [page, setPage] = useState(''), [row, setRow] = useState<Row | null | undefined>(undefined), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const cek = async () => {
     setErr(''); setRow(undefined); setBusy(true);
@@ -19,8 +18,8 @@ export function EduLapor({ onDone }: { onDone: (m: string) => void }) {
     setBusy(true);
     try { await call('takedown', { page: row.id, reason: why.trim() }); setRow(undefined); setPage(''); setWhy(''); onDone(`Halaman ${row.id} diturunkan.`); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   };
-  return (<section className="box" id="edu-lapor"><h3><Icon n="shield" />Laporan halaman murid</h3>
-    <p className="dim">Laporan dari tautan <b>Laporkan halaman ini</b> masuk ke Pesan kontak dengan awalan [Laporan konten]. Tempel alamat halamannya di sini untuk memeriksa pemilik, lalu turunkan bila melanggar aturan konten di Syarat penggunaan. Penurunan dicatat di log aktivitas.</p>
+  return (<>
+    <p className="dim">{baru ? `${baru} laporan belum dibaca. ` : 'Tidak ada laporan baru. '}Isi laporannya ada di <a href="#/contact_messages">Pesan masuk</a>, berawalan [Laporan konten]; ubah statusnya ke dibaca setelah diperiksa. Tempel alamat halamannya di sini untuk memeriksa pemilik, lalu turunkan bila melanggar Syarat penggunaan.</p>
     <form className="form" onSubmit={e => { e.preventDefault(); void cek(); }}>
       <div className="fld wide"><label htmlFor="lp-page">Alamat halaman atau kode</label><input id="lp-page" maxLength={200} placeholder="https://edu.rutusdev.com/s/abcdef123456" value={page} onChange={e => setPage(e.target.value)} /></div>
       <div className="foot"><button className="btn pri" disabled={busy || !page.trim()}>Periksa</button></div>
@@ -38,5 +37,5 @@ export function EduLapor({ onDone }: { onDone: (m: string) => void }) {
       <div className="foot"><button className="btn danger" disabled={busy}>Turunkan halaman</button></div>
     </form>}
     {err && <p className="err" role="alert">{err}</p>}
-  </section>);
+  </>);
 }

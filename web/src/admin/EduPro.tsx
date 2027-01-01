@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, errMsg, type Row } from './api';
 import { useLoad, fmt } from './util';
 import { SkelStats, SkelTable } from './Skel';
@@ -6,10 +6,11 @@ import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
 import { EduHealth } from './EduHealth';
 import { EduTrial, TrialUser } from './EduTrial';
-import { EduLapor } from './EduLapor';
-import { aturan, blokir, CentangBlokir, DaftarBlokir } from './Blokir';
+import { aturan, blokir, DaftarBlokir } from './Blokir';
+import { Baris, Kotak, Lipat } from './EduBagian';
+import { EduTindakan, type UserList, type UserRow } from './EduTindakan';
+import { act, Grant, newKey, ORDER, OrderCard, rp, type Order } from './EduTagihan';
 
-type Order = { order_id: string; reference: string; plan_name: string; email: string; school_name: string | null; base_amount: number; unique_code: number; total_amount: number; status: string; sender_name: string | null; transfer_date: string | null; review_note: string | null; created_at: string; expires_at: string; verified_at: string | null; submitted_at?: string | null; klaim_lama?: number };
 type Sub = { plan: string; email: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; note: string | null };
 type PlanRow = { code: string; name: string; seats: number; kind: string; active: boolean; monthly_price: number; docs_limit: number; storage_mb: number; submissions_month: number; year_price?: number; year_first_price?: number; year_discount_months?: number; year_discount_once?: boolean };
 type Audit = { at: string; actor: string; action: string; email?: string | null; school_name?: string | null; detail: Row };
@@ -19,68 +20,6 @@ type Detail = { user_id: string; email: string; created_at: string; last_sign_in
   subscriptions: { id: number; plan: string; name: string; school_id: string | null; school_name: string | null; starts_at: string; ends_at: string; source: string; actor: string | null; note: string | null }[];
   orders: (Order & { items: { name: string; months: number }[] })[]; schools: { school_id: string; name: string; owner: boolean; capacity: number; seats: string[] | null; invites: string[] | null }[];
   audit: Audit[]; usage?: { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number }; collectors?: number };
-
-const ORDER: Record<string, string> = { pending: 'Menunggu transfer', submitted: 'Menunggu verifikasi', paid: 'Lunas', rejected: 'Ditolak', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
-const rp = (n: number) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
-const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-const act = (action: string, args: Row) => api('edu', { method: 'POST', json: { action, args } });
-
-function OrderCard({ o, onDone }: { o: Order; onDone: (m: string) => void }) {
-  const [curang, setCurang] = useState(false), [note, setNote] = useState(''), [amt, setAmt] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const run = async (action: 'payment_confirm' | 'payment_reject') => {
-    const typed = Number(amt.replace(/\D/g, ''));
-    if (action === 'payment_confirm' && !typed) { setErr('Ketik nominal yang tertera di mutasi Bank Mandiri.'); return; }
-    if (action === 'payment_confirm' && typed !== o.total_amount) { setErr(`Nominal mutasi ${rp(typed)} tidak sama dengan tagihan ${rp(o.total_amount)}. Periksa lagi mutasi atau cari tagihan dengan nominal itu.`); return; }
-    if (action === 'payment_confirm' && !confirm(`Konfirmasi ${o.reference} lunas sebesar ${rp(typed)}?`)) return;
-    if (action === 'payment_reject' && note.trim().length < 3) { setErr('Isi alasan penolakan agar guru tahu yang perlu diperbaiki.'); return; }
-    if (action === 'payment_reject' && curang && note.trim().length < 5) { setErr('Isi alasan minimal 5 karakter untuk memblokir email.'); return; }
-    if (action === 'payment_reject' && curang && !confirm(`Tolak ${o.reference} dan blokir ${o.email}? Email ini tidak bisa masuk atau mendaftar lagi sampai blokirnya dibuka admin.`)) return;
-    setBusy(true); setErr('');
-    try {
-      const r = await act(action, action === 'payment_confirm' ? { order_id: o.order_id, expected_total: typed, note } : { order_id: o.order_id, note });
-      const pesan = action === 'payment_reject' && curang ? await blokir({ order_id: o.order_id }, note.trim()) : '';
-      onDone(action === 'payment_confirm' ? (r?.result?.replayed ? `${o.reference} sudah lunas sebelumnya; masa aktif tidak ditambah dua kali.` : `${o.reference} lunas. ${o.plan_name} aktif untuk ${o.school_name || o.email}.`) : `${o.reference} ditolak. ` + (pesan || 'Akun ini kini hanya memakai batas PRO Gratis, kecuali masih punya paket lain yang aktif.'));
-    } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
-  };
-  return (<article className="sp-card sp-order">
-    <div className="sp-head"><div className="sp-who"><b className="mono">{rp(o.total_amount)}</b><span className={'sp-badge sp-' + o.status}>{ORDER[o.status] || o.status}</span>{o.status === 'submitted' && o.submitted_at && Date.now() - Date.parse(o.submitted_at) > 3 * 864e5 && <span className="sp-badge sp-expired">Usang · lapor {fmt(o.submitted_at)}</span>}</div><small className="dim">Dibuat {fmt(o.created_at)}</small></div>
-    <dl className="sp-info">
-      <div><dt>Kode tagihan</dt><dd className="mono">{o.reference}</dd></div>
-      <div><dt>Paket</dt><dd>{o.plan_name}</dd></div>
-      <div><dt>Akun</dt><dd>{o.email}{o.school_name ? ` · ${o.school_name}` : ''}</dd></div>
-      <div><dt>Isi</dt><dd>{rp(o.base_amount)} + kode unik {o.unique_code}</dd></div>
-      <div><dt>Pengirim</dt><dd>{o.sender_name ? `${o.sender_name} · ${o.transfer_date || '—'}` : 'Belum dilaporkan'}</dd></div>
-      {o.status === 'pending' && <div><dt>Batas bayar</dt><dd>{fmt(o.expires_at)}</dd></div>}
-    </dl>
-    {o.status === 'submitted' && !!o.klaim_lama && <p className="err">Akun ini pernah melapor transfer {o.klaim_lama} kali tanpa pembayaran yang disetujui, jadi akses sementara tidak diberikan untuk tagihan ini. Cocokkan mutasi dengan teliti.</p>}
-    {o.status === 'expired' && <p className="dim">Tagihan ini kedaluwarsa otomatis 14 hari setelah guru melapor transfer. Kode unik sudah dibebaskan; konfirmasi hanya bila mutasi benar-benar ada.</p>}
-    <div className="fld"><label htmlFor={'ea-' + o.order_id}>Nominal di mutasi bank (wajib saat konfirmasi)</label><input id={'ea-' + o.order_id} inputMode="numeric" maxLength={14} value={amt} onChange={e => setAmt(e.target.value)} placeholder="Ketik dari mutasi, contoh 690777" /></div>
-    <div className="fld"><label htmlFor={'en-' + o.order_id}>Catatan (wajib saat menolak)</label><input id={'en-' + o.order_id} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: mutasi 15/12 pukul 09.12" /></div>
-    <CentangBlokir id={'ec-' + o.order_id} nilai={curang} ubah={setCurang} />
-    {err && <p className="err" role="alert">{err}</p>}
-    <div className="foot"><button className="btn pri" disabled={busy || curang} onClick={() => void run('payment_confirm')}><Icon n="check" s={14} />Konfirmasi lunas</button><button className="btn danger" disabled={busy} onClick={() => void run('payment_reject')}>{curang ? 'Tolak dan blokir' : 'Tolak'}</button></div>
-  </article>);
-}
-
-function Grant({ onDone, plans }: { onDone: (m: string) => void; plans: { code: string; name: string; seats: number }[] }) {
-  const [email, setEmail] = useState(''), [plan, setPlan] = useState('guru'), [days, setDays] = useState(30), [note, setNote] = useState(''), [key, setKey] = useState(newKey), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  return (<details className="sp-add"><summary>Beri paket berbayar tanpa pembayaran (akses admin)</summary>
-    <p className="sp-warn">Formulir ini memasang paket berbayar seperti PRO Guru, bukan PRO Gratis. Akun yang pernah memakai paket berbayar tidak bisa kembali ke PRO Gratis. Untuk menyetujui PRO Gratis (free tier), pakai daftar persetujuan di bagian PRO Gratis.</p>
-    <form className="form" onSubmit={async e => {
-      e.preventDefault(); setBusy(true); setErr('');
-      try { const r = await act('grant', { email, plan, days, grant_key: key, note }); onDone(r?.result?.replayed ? 'Permintaan ini sudah diproses sebelumnya.' : `Paket ${plans.find(p => p.code === plan)?.name || plan} (akses admin) ${days} hari diberikan ke ${email}.`); setKey(newKey()); setNote(''); setEmail(''); }
-      catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
-    }}>
-      <div className="fld"><label htmlFor="eg-mail">Email akun guru</label><input id="eg-mail" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
-      <div className="fld"><label htmlFor="eg-plan">Paket</label><select id="eg-plan" value={plan} onChange={e => setPlan(e.target.value)}>{plans.filter(p => p.seats === 1).map(p => <option key={p.code} value={p.code}>{p.name} · {p.code === 'guru' ? 'paket berbayar' : 'lisensi aplikasi'}</option>)}</select></div>
-      <div className="fld"><label htmlFor="eg-days">Lama (hari)</label><input id="eg-days" type="number" min={1} max={400} value={days} onChange={e => setDays(Number(e.target.value))} /></div>
-      <div className="fld wide"><label htmlFor="eg-note">Alasan</label><input id="eg-note" maxLength={300} minLength={5} required value={note} onChange={e => setNote(e.target.value)} placeholder="Contoh: pilot SMPN 1, Januari" /></div>
-      {err && <p className="err" role="alert">{err}</p>}
-      <div className="foot"><button className="btn pri" disabled={busy}>Berikan akses</button></div>
-      <p className="dim">Guru harus sudah pernah masuk sekali di halaman Akun. Kunci permintaan mencegah akses ganda bila tombol ditekan dua kali.</p>
-    </form>
-  </details>);
-}
 
 const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', trial_cfg: 'Atur PRO Gratis', trial_restore: 'Pulihkan kuota murid', trial_approve: 'PRO Gratis disetujui', trial_reject: 'PRO Gratis ditolak', blokir: 'Email diblokir', buka_blokir: 'Blokir dibuka', diskon_tahun: 'Atur potongan tahunan', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
 const STATUS: Record<string, string> = { active: 'Aktif', grace: 'Masa tenggang', none: 'Free' };
@@ -122,7 +61,9 @@ function Act({ label, danger, fields, run }: { label: string; danger?: boolean; 
   </details>);
 }
 
-function Customer({ id, plans, onDone, close, row }: { id: string; plans: PlanRow[]; onDone: (m: string) => void; close: () => void; row?: UserRow }) {
+function Customer({ id, plans, onDone, close, row, kabar }: { id: string; plans: PlanRow[]; onDone: (m: string) => void; close: () => void; row?: UserRow; kabar: string }) {
+  const lembar = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const el = lembar.current; if (el && !el.open) el.showModal(); }, []);
   const d = useLoad<{ result: Detail }>(() => act('user_detail', { user_id: id }), [id]);
   const u = d.data?.result, e = u?.entitlement || {};
   const fin = (m: string) => { onDone(m); d.reload(); return m; };
@@ -131,8 +72,9 @@ function Customer({ id, plans, onDone, close, row }: { id: string; plans: PlanRo
     <div className="fld"><label htmlFor={'p-' + id}>Paket</label><select id={'p-' + id} value={String(v.plan || list[0]?.code || '')} onChange={x => set('plan', x.target.value)}>{list.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></div>
     <div className="fld"><label htmlFor={'d-' + id}>Lama (hari)</label><input id={'d-' + id} type="number" min={1} max={400} value={Number(v.days || 30)} onChange={x => set('days', Number(x.target.value))} /></div>
   </>;
-  return (<section className="box" aria-live="polite">
-    <div className="bar"><h3><Icon n="users" />{u?.email || 'Memuat…'}</h3><button type="button" className="btn" onClick={close} aria-label="Tutup detail"><Icon n="x" s={14} /></button></div>
+  return (<dialog ref={lembar} className="pro-lembar" aria-labelledby="pro-lembar-j" onClose={close}>
+    <div className="pro-kepala"><h2 id="pro-lembar-j">{u?.email || row?.email || 'Memuat…'}</h2><button type="button" className="btn keluar" onClick={() => lembar.current?.close()}><Icon n="x" s={14} />Tutup</button></div>
+    {kabar && <p className="ok" role="status">{kabar}</p>}
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!u && !d.err && <SkelTable cols={3} rows={3} />}
     {u && <>
@@ -145,6 +87,9 @@ function Customer({ id, plans, onDone, close, row }: { id: string; plans: PlanRo
         <div><dt>Aplikasi</dt><dd>{(e.features as string[] || []).filter(f => f !== 'studio').join(', ') || '—'}</dd></div>
         {u.usage && <div><dt>Penyimpanan</dt><dd>{mb(u.usage.doc_bytes + u.usage.file_bytes)} dari {e.storage_mb ? Number(e.storage_mb) / 1024 + ' GB' : '—'} · {u.usage.docs}/{String(e.docs_limit ?? 0)} cadangan · {u.usage.files} berkas</dd></div>}
         {u.usage && <div><dt>Kiriman murid bulan ini</dt><dd>{u.usage.submissions_month} dari {String(e.submissions_month ?? 0)} · {u.collectors || 0} pengumpul</dd></div>}
+        {row && <div><dt>Hadir</dt><dd>{row.classes} kelas · {row.students} murid</dd></div>}
+        {row && <div><dt>SADIRA PRO</dt><dd>{SADIRA[row.sadira] || row.sadira}{row.sadira_free_used > 0 ? ' · sesi gratis terpakai' : ''}</dd></div>}
+        {row && <div><dt>Total bayar</dt><dd>{rp(row.paid_total)}</dd></div>}
         <div><dt>Akun dibuat / masuk terakhir</dt><dd>{fmt(u.created_at)} · {u.last_sign_in_at ? fmt(u.last_sign_in_at) : '—'}</dd></div>
       </dl>
       {(e.trial || !u.subscriptions.length) && <TrialUser id={u.user_id} onDone={onDone} />}
@@ -188,16 +133,14 @@ function Customer({ id, plans, onDone, close, row }: { id: string; plans: PlanRo
           {u.audit.map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}
         </tbody></table></div></details>}
     </>}
-  </section>);
+  </dialog>);
 }
 
-type UserRow = { user_id: string; email: string; name: string; provider: string; created_at: string; last_sign_in_at: string | null; state: string; plan_name: string | null; valid_until: string | null; classes: number; students: number; paid_total: number; schools: string | null; sadira: string; sadira_free_used: number; tier?: string | null; source?: string | null };
-type UserList = { total: number; page: number; limit: number; all: number; counts: Record<string, number>; tiers?: Record<string, number>; rows: UserRow[] };
 const STATE: Record<string, string> = { all: 'Semua', pending: 'Menunggu persetujuan', trial: 'PRO Gratis (free tier)', paid: 'Semua paket aktif', guru: 'PRO Guru', sekolah: 'PRO Sekolah', lisensi: 'Lisensi per aplikasi', akses_admin: 'Paket dari admin (tanpa bayar)', ended: 'Paket berakhir', rejected: 'PRO Gratis ditolak', free: 'Free', suspended: 'Ditangguhkan', sadira: 'Guru SADIRA PRO' };
 const TIER: Record<string, string> = { gratis: 'PRO Gratis · free tier', guru: 'PRO Guru', sekolah: 'PRO Sekolah', lisensi: 'Lisensi aplikasi' };
 const TIERS = ['guru', 'sekolah', 'lisensi', 'akses_admin'];
 function Jenis({ u }: { u: UserRow }) {
-  if (!u.tier) return <>{STATE[u.state] || u.state}</>;
+  if (!u.tier) return <span className={u.state === 'pending' ? 'tunggu' : undefined}>{STATE[u.state] || u.state}</span>;
   return (<span className="sp-chips sp-jenis">
     <span className={'sp-badge sp-tier-' + u.tier}>{TIER[u.tier] || u.tier}</span>
     {u.source === 'bayar' && <span className="sp-badge sp-paid">Berbayar</span>}
@@ -207,9 +150,9 @@ function Jenis({ u }: { u: UserRow }) {
 const SADIRA: Record<string, string> = { active: 'Aktif', pending: 'Menunggu verifikasi', rejected: 'Ditolak', suspended: 'Ditangguhkan', admin: 'Admin Pusat', none: '—' };
 const users = (action: 'list' | 'export', args: Row) => api('edu/users', { method: 'POST', json: { action, args } });
 
-function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => void }) {
+function Customers({ segar, lihat }: { segar: number; lihat: (u: UserRow) => void }) {
   const [q, setQ] = useState(''), [state, setState] = useState('all'), [page, setPage] = useState(0), [data, setData] = useState<UserList | null>(null);
-  const [sel, setSel] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const load = async (st = state, pg = page, text = q) => {
     setErr(''); setBusy(true);
     try { const r = await users('list', { q: text.trim(), state: st, page: pg }); setData(r?.result || null); setState(st); setPage(pg); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
@@ -223,36 +166,25 @@ function Customers({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) =>
       else save(`${kind === 'users' ? 'pengguna' : 'pelanggan'}-edu-${new Date().toISOString().slice(0, 10)}.csv`, '\ufeff' + csv(rows), 'text/csv');
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   };
-  useEffect(() => { void load('all', 0, ''); }, []);
+  useEffect(() => { void load(); }, [segar]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
-  return (<section className="box" id="edu-customers"><h3><Icon n="users" />Pelanggan dan pengguna</h3>
-    <p className="dim">Semua akun yang pernah masuk. Kolom Jenis membedakan PRO Gratis (free tier), PRO Guru, PRO Sekolah, dan lisensi per aplikasi, beserta sumbernya: Berbayar (lunas lewat tagihan) atau Akses admin (diberikan admin tanpa bayar). Buka Detail untuk riwayat tagihan, kontrak, kuota, persetujuan, dan tindakan admin.</p>
-    <form className="form" onSubmit={e => { e.preventDefault(); void load(state, 0); }}>
-      <div className="fld wide"><label htmlFor="cu-q">Cari email, nama guru, atau nama sekolah</label><input id="cu-q" inputMode="search" maxLength={100} value={q} onChange={e => setQ(e.target.value)} placeholder="Kosongkan untuk menampilkan semua" /></div>
+  return (<Kotak id="edu-customers" judul="Semua pengguna">
+    <form className="pro-cari" onSubmit={e => { e.preventDefault(); void load(state, 0); }}>
+      <div className="fld"><label htmlFor="cu-q">Cari email, nama, atau sekolah</label><input id="cu-q" type="search" maxLength={100} value={q} onChange={e => setQ(e.target.value)} /></div>
       <div className="fld"><label htmlFor="cu-st">Status</label><select id="cu-st" value={state} onChange={e => void load(e.target.value, 0)}>{Object.entries(STATE).map(([k, v]) => <option key={k} value={k}>{TIERS.includes(k) ? '\u00a0\u00a0· ' : ''}{v}{data && k === 'all' ? ` (${data.all})` : data && TIERS.includes(k) ? ` (${data.tiers?.[k] || 0})` : data && k !== 'sadira' ? ` (${data.counts[k] || 0})` : ''}</option>)}</select></div>
-      <div className="foot"><button className="btn pri" disabled={busy}>Cari</button>
-        <button type="button" className="btn" disabled={busy} onClick={() => void exp('users')}>Ekspor semua pengguna (CSV)</button>
-        <button type="button" className="btn" disabled={busy} onClick={() => void exp('customers')}>Ekspor pelanggan berbayar (CSV)</button></div>
+      <button className="btn pri" disabled={busy}>Cari</button>
     </form>
-    {err && <p className="err" role="alert">{err}</p>}
+    {err && <p className="err pro-pesan" role="alert">{err}</p>}
+    {!data && !err && <div className="pro-pesan"><SkelTable cols={3} rows={4} /></div>}
     {data && (data.rows.length ? <>
-      <p className="dim" aria-live="polite">{data.total} akun · halaman {data.page + 1} dari {pages}</p>
-      <div className="tbl"><table><thead><tr><th>Akun</th><th>Jenis</th><th>Paket</th><th>Hadir</th><th>SADIRA PRO</th><th>Bayar</th><th>Masuk terakhir</th><th><span className="sr-only">Buka</span></th></tr></thead><tbody>
-        {data.rows.map(u => <tr key={u.user_id}>
-          <td><b>{u.email}</b>{u.name && <><br /><span className="dim">{u.name}</span></>}<br /><span className="dim">{u.provider === 'google' ? 'Google' : 'Email'} · daftar {fmt(u.created_at)}{u.schools ? ' · ' + u.schools : ''}</span></td>
-          <td><Jenis u={u} /></td>
-          <td>{u.plan_name || '—'}{u.valid_until && <><br /><span className="dim">sampai {fmt(u.valid_until)}</span></>}</td>
-          <td className="mono">{u.classes} kelas · {u.students} murid</td>
-          <td>{SADIRA[u.sadira] || u.sadira}{u.sadira_free_used > 0 && <><br /><span className="dim">sesi gratis terpakai</span></>}</td>
-          <td className="mono">{rp(u.paid_total)}</td>
-          <td>{u.last_sign_in_at ? fmt(u.last_sign_in_at) : '—'}</td>
-          <td><button type="button" className="btn" onClick={() => setSel(u.user_id)}>Detail</button></td>
-        </tr>)}
-      </tbody></table></div>
-      {pages > 1 && <div className="foot"><button type="button" className="btn" disabled={busy || page === 0} onClick={() => void load(state, page - 1)}>Sebelumnya</button><button type="button" className="btn" disabled={busy || page + 1 >= pages} onClick={() => void load(state, page + 1)}>Berikutnya</button></div>}
-    </> : <p className="dim">Tidak ada akun yang cocok.</p>)}
-    {sel && <Customer key={sel} id={sel} row={data?.rows.find(r => r.user_id === sel)} plans={plans} onDone={m => { onDone(m); void load(); }} close={() => setSel('')} />}
-  </section>);
+      <p className="dim pro-pesan" aria-live="polite">{data.total} akun, terbaru lebih dulu{pages > 1 ? `. Halaman ${data.page + 1} dari ${pages}` : ''}</p>
+      <ul className="pro-daftar">{data.rows.map(u => <Baris key={u.user_id} judul={u.name || u.email} rinci={[u.name ? u.email : '', `${u.provider === 'google' ? 'Google' : 'Tautan email'}, daftar ${fmt(u.created_at)}${u.schools ? `. ${u.schools}` : ''}`, `Masuk terakhir ${u.last_sign_in_at ? fmt(u.last_sign_in_at) : 'belum pernah'}. Hadir ${u.classes} kelas, ${u.students} murid`]}
+        status={<><Jenis u={u} />{u.plan_name && u.valid_until && <small>{u.plan_name} sampai {fmt(u.valid_until)}</small>}</>}
+        aksi={<button type="button" className="btn" aria-label={'Detail ' + u.email} onClick={() => lihat(u)}>Detail</button>} />)}</ul>
+      {pages > 1 && <div className="foot pro-pesan"><button type="button" className="btn" disabled={busy || page === 0} onClick={() => void load(state, page - 1)}>Sebelumnya</button><button type="button" className="btn" disabled={busy || page + 1 >= pages} onClick={() => void load(state, page + 1)}>Berikutnya</button></div>}
+    </> : <p className="dim pro-pesan">Tidak ada akun yang cocok.</p>)}
+    <div className="pro-pesan pro-ekspor"><span className="dim">Ekspor CSV:</span><button type="button" className="btn" disabled={busy} onClick={() => void exp('users')}>Semua pengguna</button><button type="button" className="btn" disabled={busy} onClick={() => void exp('customers')}>Pelanggan berbayar</button></div>
+  </Kotak>);
 }
 
 type Tahun = { bulan: number; sekali: number };
@@ -285,7 +217,7 @@ function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => voi
   useEffect(() => { void fetch('/api/edu/plans', { cache: 'no-store' }).then(r => r.json()).then(d => { const x = d?.plans?.[0]; if (x && x.year_discount_months !== undefined) setTahun({ bulan: Number(x.year_discount_months), sekali: x.year_discount_once ? 1 : 0 }); }).catch(() => undefined); }, []);
   const num = (k: keyof PlanRow, label: string, min: number, max: number, step = 1) => <div className="fld"><label htmlFor={'pe-' + k}>{label}</label><input id={'pe-' + k} type="number" min={min} max={max} step={step} value={Number(v[k] ?? p?.[k] ?? 0)} onChange={e => setV(o => ({ ...o, [k]: Number(e.target.value) }))} /></div>;
   return (<section className="box" id="edu-plans"><h3><Icon n="tag" />Produk dan harga</h3>
-    <p className="dim">Harga di katalog tersimpan di cache paling lama 5 menit; checkout selalu memakai harga database saat itu. Tagihan yang sudah dibuat tidak berubah. Setiap perubahan dicatat sebelum/sesudah.</p>
+    <p className="dim">Harga baru tampil di katalog paling lama 5 menit. Tagihan yang sudah dibuat tidak berubah.</p>
     <div className="tbl"><table><thead><tr><th>Paket</th><th>Jenis</th><th>Bulanan</th><th>12 bulan</th><th>Kuota</th><th>Dijual</th><th><span className="sr-only">Ubah</span></th></tr></thead><tbody>
       {plans.map(x => <tr key={x.code}><td>{x.name}</td><td>{x.kind === 'app' ? 'Lisensi aplikasi' : x.seats > 1 ? `Terintegrasi · ${x.seats} kursi` : 'Terintegrasi'}</td><td className="mono">{rp(x.monthly_price)}</td><td className="mono">{tahun ? rp(x.monthly_price * (12 - tahun.bulan)) : '—'}{tahun && tahun.bulan > 0 && tahun.sekali === 1 && <><br /><span className="dim">lalu {rp(x.monthly_price * 12)}</span></>}</td><td>{x.docs_limit} cadangan · {x.storage_mb} MB · {x.submissions_month} kiriman</td><td>{x.active ? 'Ya' : 'Tidak'}</td><td><button type="button" className="btn danger" onClick={() => { setEd(x.code); setV({}); setErr(''); }}>Ubah</button></td></tr>)}
     </tbody></table></div>
@@ -312,59 +244,79 @@ function Plans({ plans, onDone }: { plans: PlanRow[]; onDone: (m: string) => voi
   </section>);
 }
 
-export default function EduPro({ onChange }: { onChange: () => void }) {
-  const d = useLoad<Overview>(() => api('edu'), []);
-  const [msg, setMsg] = useState(''), [q, setQ] = useState(''), [who, setWho] = useState('');
-  const done = (m: string) => { setMsg(m); d.reload(); onChange(); };
-  const data = d.data;
-  const open = (data?.orders || []).filter(o => o.status === 'pending' || o.status === 'submitted');
-  const usang = (data?.stale || []).filter(o => o.status === 'expired');
-  const past = (data?.orders || []).filter(o => o.status !== 'pending' && o.status !== 'submitted' && !usang.some(u => u.order_id === o.order_id));
+const MENU: [string, string][] = [['tindakan', 'Perlu tindakan'], ['pengguna', 'Pengguna'], ['pembayaran', 'Pembayaran'], ['paket', 'Paket dan kuota'], ['laporan', 'Laporan']];
+const baca = () => { const [, , a = '', b = ''] = location.hash.split('/'); return [MENU.some(m => m[0] === a) ? a : 'tindakan', b]; };
+
+function Pembayaran({ data, usang, onDone }: { data: Overview; usang: Order[]; onDone: (m: string) => void }) {
+  const [q, setQ] = useState('');
+  const semua = data.orders || [], open = semua.filter(o => o.status === 'pending' || o.status === 'submitted').sort((a, b) => Number(b.status === 'submitted') - Number(a.status === 'submitted'));
+  const past = semua.filter(o => o.status !== 'pending' && o.status !== 'submitted' && !usang.some(u => u.order_id === o.order_id)), recent = data.recent || [];
   const digits = q.replace(/\D/g, ''), key = q.trim().toUpperCase();
-  const shown = q.trim() ? open.filter(o => (digits && String(o.total_amount).includes(digits)) || o.reference.includes(key) || o.email.includes(q.trim().toLowerCase())) : open;
+  const cocok = (o: Order) => !q.trim() || (!!digits && String(o.total_amount).includes(digits)) || o.reference.includes(key) || o.email.includes(q.trim().toLowerCase());
+  const shown = open.filter(cocok), lama = usang.filter(cocok);
   return (<>
-    <div className="bar"><h1>Edu PRO</h1><a className="btn" href="/akun/" target="_blank" rel="noopener noreferrer">Lihat halaman Akun<Icon n="ext" s={14} /></a></div>
-    <p className="dim">Paket langganan Rutusdev Edu (Paket PRO Terintegrasi, Lisensi PRO per Aplikasi, dan paket sekolah). Satu tagihan bisa berisi beberapa paket. Akun guru sama dengan Hadir dan SADIRA PRO. Setiap konfirmasi dicatat atas email Anda dan langsung mengaktifkan paket.</p>
+    <section className="box" id="edu-payments"><h3><Icon n="wallet" />Tagihan terbuka</h3>
+      <div className="fld sp-find"><label htmlFor="edu-find">Cari nominal mutasi, kode tagihan, atau email</label><input id="edu-find" type="search" placeholder="Contoh: 690777 atau EDU-ABC123" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <p className="dim note">Transfer ke rekening Bank Mandiri. Kode unik Edu 500–999, SADIRA 1–499.</p>
+      {shown.length ? shown.map(o => <OrderCard key={o.order_id} o={o} onDone={onDone} />) : <p className="dim">{open.length ? 'Tidak ada tagihan yang cocok.' : 'Tidak ada tagihan terbuka.'}</p>}
+    </section>
+    {lama.length > 0 && <Lipat ikon="alert" judul="Dilapor transfer, tetapi kedaluwarsa" jumlah={lama.length} buka>
+      <p className="dim">Guru sudah melapor transfer, tetapi tagihan tidak diverifikasi dalam 14 hari. Cocokkan dengan mutasi, lalu konfirmasi atau tolak.</p>
+      {lama.map(o => <OrderCard key={'st-' + o.order_id} o={o} onDone={onDone} />)}</Lipat>}
+    <Grant onDone={onDone} plans={(data.plans || []).filter(p => p.active)} />
+    <Lipat ikon="history" judul="Riwayat 60 hari">
+      {past.length ? <div className="tbl"><table><thead><tr><th>Kode</th><th>Akun</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>
+        {past.map(o => <tr key={o.order_id}><td className="mono">{o.reference}</td><td>{o.email}</td><td>{o.plan_name}</td><td className="mono">{rp(o.total_amount)}</td><td>{ORDER[o.status] || o.status}{o.review_note ? ' · ' + o.review_note : ''}</td></tr>)}
+      </tbody></table></div> : <p className="dim">Belum ada riwayat.</p>}</Lipat>
+    <Lipat ikon="doc" judul="Langganan terbaru">
+      {recent.length ? <div className="tbl"><table><thead><tr><th>Akun</th><th>Paket</th><th>Mulai</th><th>Berakhir</th><th>Sumber</th></tr></thead><tbody>
+        {recent.map((s, i) => <tr key={i}><td>{s.school_name || s.email}</td><td>{s.plan}</td><td>{fmt(s.starts_at)}</td><td>{fmt(s.ends_at)}</td><td>{s.source === 'grant' ? 'Pilot' + (s.note ? ' · ' + s.note : '') : 'Pembayaran'}</td></tr>)}
+      </tbody></table></div> : <p className="dim">Belum ada langganan.</p>}</Lipat>
+  </>);
+}
+
+function Laporan({ data, bagian, lihat }: { data: Overview; bagian: string; lihat: (id: string) => void }) {
+  const audit = data.audit || [];
+  return (<>
+    <section className="box"><h3><Icon n="trend" />Ringkasan bisnis</h3>
+      {data.metrics && <Kpis m={data.metrics} />}
+      <details className="sp-add"><summary>Kontrak aktif per paket</summary>
+        <dl className="sp-info">{(data.plans || []).map(p => <div key={p.code}><dt>{p.name}</dt><dd className="mono">{data.active?.[p.code] || 0}</dd></div>)}</dl></details>
+    </section>
+    <Lipat ikon="trend" judul="Pendapatan dan retensi"><EduReports /></Lipat>
+    <Lipat ikon="wallet" judul="Biaya operasional"><EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={lihat} /></Lipat>
+    <Lipat ikon="cpu" judul="Kesehatan server" buka={bagian === 'server'}><EduHealth /></Lipat>
+    <Lipat ikon="shield" judul="Audit terbaru">
+      {audit.length ? <div className="tbl"><table><thead><tr><th>Waktu</th><th>Tindakan</th><th>Akun</th><th>Oleh</th><th>Rincian</th></tr></thead><tbody>
+        {audit.map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.school_name || a.email || '—'}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}
+      </tbody></table></div> : <p className="dim">Belum ada catatan.</p>}</Lipat>
+  </>);
+}
+
+export default function EduPro({ onChange, tunggu, laporan }: { onChange: () => void; tunggu: number; laporan: number }) {
+  const d = useLoad<Overview>(() => api('edu'), []);
+  const [[tab, bagian], setTab] = useState(baca), [segar, setSegar] = useState(0), [msg, setMsg] = useState(''), [who, setWho] = useState<{ id: string; row?: UserRow } | null>(null);
+  const muat = () => { d.reload(); setSegar(n => n + 1); };
+  const done = (m: string) => { setMsg(m); muat(); onChange(); };
+  const buka = (x: { id: string; row?: UserRow }) => { setMsg(''); setWho(x); };
+  useEffect(() => { const f = () => { if (!/^#\/edu_pro(\/|$)/.test(location.hash)) return; setTab(baca()); setMsg(''); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  useEffect(() => { window.addEventListener('adm-kabar', muat); return () => window.removeEventListener('adm-kabar', muat); }, []);
+  useEffect(() => { if (!msg || who) return; const t = window.setTimeout(() => setMsg(''), 8000); return () => window.clearTimeout(t); }, [msg, who]);
+  const data = d.data, usang = (data?.stale || []).filter(o => o.status === 'expired');
+  return (<>
+    <div className="bar"><h1>Edu PRO</h1><a className="btn" href="/akun/" target="_blank" rel="noopener noreferrer">Halaman Akun<Icon n="ext" s={14} /></a></div>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!data && !d.err && <><SkelStats n={4} /><SkelTable cols={4} rows={4} /></>}
     {data && !data.configured && <div className="banner sp-setup"><b>Database akun belum dihubungkan.</b> Simpan <code>SADIRA_DB_URL</code> dan <code>SADIRA_DB_SECRET</code> sebagai secret Worker, lalu jalankan migrasi <code>20261219000000_edu_pro.sql</code>. Langkah lengkap ada di <code>docs/EDU-PRO.md</code>.</div>}
-    {msg && <p className="ok" role="status">{msg}</p>}
     {data?.configured && <>
-      <section className="box"><h3><Icon n="trend" />Ringkasan bisnis</h3>
-        {data.metrics && <Kpis m={data.metrics} />}
-        <details className="sp-add"><summary>Kontrak aktif per paket</summary>
-          <div className="sp-info">{(data.plans || []).map(p => <div key={p.code}><dt>{p.name}</dt><dd className="mono">{data.active?.[p.code] || 0}</dd></div>)}</div></details>
-      </section>
-      <section className="box" id="edu-payments"><h3><Icon n="wallet" />Pembayaran Bank Mandiri ({open.filter(o => o.status === 'submitted').length} menunggu verifikasi)</h3>
-        <p className="dim">Kode unik Edu 500–999 dan SADIRA 1–499, sehingga nominal kedua produk tidak tertukar di rekening yang sama.</p>
-        {open.length > 0 && <div className="fld sp-find"><label htmlFor="edu-find">Cari nominal mutasi, kode tagihan, atau email</label><input id="edu-find" inputMode="search" placeholder="Contoh: 690777 atau EDU-ABC123" value={q} onChange={e => setQ(e.target.value)} /></div>}
-        {shown.length ? shown.map(o => <OrderCard key={o.order_id} o={o} onDone={done} />) : <p className="dim">{open.length ? 'Tidak ada tagihan yang cocok.' : 'Tidak ada tagihan terbuka.'}</p>}
-        {usang.length > 0 && <details className="sp-add" open><summary>Tagihan usang: dilapor transfer, kedaluwarsa otomatis ({usang.length})</summary>
-          <p className="dim">Guru sudah melapor transfer, tetapi tagihan tidak diverifikasi dalam 14 hari sehingga kedaluwarsa dan kode unik dibebaskan. Cocokkan dengan mutasi lalu konfirmasi atau tolak. Tagihan yang belum diverifikasi lebih dari 3 hari ditandai "Usang" di daftar atas.</p>
-          {usang.map(o => <OrderCard key={'st-' + o.order_id} o={o} onDone={done} />)}</details>}
-        {past.length > 0 && <details className="sp-add"><summary>Riwayat 60 hari ({past.length})</summary>
-          <div className="tbl"><table><thead><tr><th>Kode</th><th>Akun</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>
-            {past.map(o => <tr key={o.order_id}><td className="mono">{o.reference}</td><td>{o.email}</td><td>{o.plan_name}</td><td className="mono">{rp(o.total_amount)}</td><td>{ORDER[o.status] || o.status}{o.review_note ? ' · ' + o.review_note : ''}</td></tr>)}
-          </tbody></table></div></details>}
-        <Grant onDone={done} plans={(data.plans || []).filter(p => p.active)} />
-      </section>
-      <Customers plans={data.plans || []} onDone={done} />
-      <Plans plans={data.plans || []} onDone={done} />
-      <EduTrial onDone={done} />
-      <DaftarBlokir onDone={done} />
-      <EduLapor onDone={done} />
-      <EduHealth />
-      <EduReports />
-      <EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={setWho} />
-      {who && <Customer key={who} id={who} plans={data.plans || []} onDone={done} close={() => setWho('')} />}
-      {(data.audit || []).length > 0 && <section className="box"><h3><Icon n="shield" />Audit terbaru</h3>
-        <div className="tbl"><table><thead><tr><th>Waktu</th><th>Tindakan</th><th>Akun</th><th>Oleh</th><th>Rincian</th></tr></thead><tbody>
-          {(data.audit || []).map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.school_name || a.email || '—'}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}
-        </tbody></table></div></section>}
-      {(data.recent || []).length > 0 && <section className="box"><h3><Icon n="doc" />Langganan terbaru</h3>
-        <div className="tbl"><table><thead><tr><th>Akun</th><th>Paket</th><th>Mulai</th><th>Berakhir</th><th>Sumber</th></tr></thead><tbody>
-          {(data.recent || []).map((s, i) => <tr key={i}><td>{s.school_name || s.email}</td><td>{s.plan}</td><td>{fmt(s.starts_at)}</td><td>{fmt(s.ends_at)}</td><td>{s.source === 'grant' ? 'Pilot' + (s.note ? ' · ' + s.note : '') : 'Pembayaran'}</td></tr>)}
-        </tbody></table></div></section>}
+      <nav className="pro-nav" aria-label="Bagian Edu PRO">{MENU.map(([k, l]) => <a key={k} href={'#/edu_pro/' + k} className={k === tab ? 'on' : undefined} aria-current={k === tab ? 'page' : undefined}>{l}{k === 'tindakan' && tunggu > 0 && <span className="pro-n">{tunggu.toLocaleString('id-ID')}<span className="sr-only"> perlu tindakan</span></span>}</a>)}</nav>
+      {tab === 'tindakan' && <EduTindakan segar={segar} orders={(data.orders || []).filter(o => o.status === 'submitted')} usang={usang.length} laporan={laporan} onDone={done} lihat={u => buka({ id: u.user_id, row: u })} />}
+      {tab === 'pengguna' && <><Customers segar={segar} lihat={u => buka({ id: u.user_id, row: u })} /><Lipat id="edu-blokir" ikon="shield" judul="Email yang diblokir"><DaftarBlokir key={segar} onDone={done} /></Lipat></>}
+      {tab === 'pembayaran' && <Pembayaran data={data} usang={usang} onDone={done} />}
+      {tab === 'paket' && <><Plans plans={data.plans || []} onDone={done} /><EduTrial onDone={done} /></>}
+      {tab === 'laporan' && <Laporan key={bagian} data={data} bagian={bagian} lihat={id => buka({ id })} />}
+      {who && <Customer key={who.id} id={who.id} row={who.row} kabar={msg} plans={data.plans || []} onDone={done} close={() => { setWho(null); setMsg(''); }} />}
     </>}
+    <div role="status" aria-live="polite">{msg && !who && <div className="nt-toast pro-kabar"><span>{msg}</span><button type="button" className="ib nt-x" onClick={() => setMsg('')} aria-label="Tutup pesan"><Icon n="x" s={16} /></button></div>}</div>
   </>);
 }

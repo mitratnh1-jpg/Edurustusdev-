@@ -320,6 +320,17 @@ ok(r.status === 200 && j.result.usage && typeof j.result.collectors === 'number'
   ok((await (await at('blokir_daftar')).json()).result.rows.length === 1, 'daftar email diblokir');
   delete env.ADMIN_EMAILS; globalThis.fetch = lama;
 }
+{ const lama = globalThis.fetch; let antre = 200;
+  globalThis.fetch = async (u, init) => { const b = JSON.parse(init.body);
+    if (b.p_action === 'pending') return antre === 200 ? Response.json({ users: [{ user_id: U1 }, { user_id: U2 }] }) : Response.json({ message: 'gagal' }, { status: 500 });
+    return Response.json({ payments_waiting: 1, payments_open: 3 }); };
+  db.exec(fs.readFileSync(MIG + '/0006_kontak.sql', 'utf8').match(/CREATE TABLE[^;]+;/)[0]);
+  const isi = db.prepare("INSERT INTO contact_messages (id, name, email, service, message, state) VALUES (?, 'Uji', 'uji@uji.invalid', 'lainnya', ?, ?)");
+  isi.run('lap-1', '[Laporan konten] /s/abc', 'baru'); isi.run('lap-2', '[Laporan konten] /s/def', 'dibaca'); isi.run('lap-3', 'Pertanyaan biasa', 'baru');
+  const ring = async () => (await E.handleEduAdmin(env, 'admin@x.id', 'GET', 'summary', null)).json();
+  let x = await ring(); ok(x.payments_waiting === 1 && x.signups_waiting === 2 && x.reports_new === 1, 'ringkasan admin: pembayaran, pendaftar, dan laporan yang belum dibaca');
+  antre = 500; x = await ring(); ok(x.payments_waiting === 1 && x.signups_waiting === 0, 'ringkasan admin: tetap tampil bila antrean pendaftar gagal dimuat');
+  db.prepare("DELETE FROM contact_messages WHERE id LIKE 'lap-%'").run(); globalThis.fetch = lama; }
 fetchUsers = null;
 ents[U2] = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0, suspended: true };
 await call('/api/edu/me?fresh=1', { headers: auth(T2) });

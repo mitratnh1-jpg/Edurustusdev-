@@ -2,10 +2,18 @@
 
 ## Ringkasan
 
+### Panel admin Edu PRO dengan navigasi atas
+
+- Lima menu di atas halaman: **Perlu tindakan, Pengguna, Pembayaran, Paket dan kuota, Laporan**. Pendaftar baru tampil paling atas dengan tombol **Setujui** dan **Tolak**.
+- Angka merah di menu dan bilah samping menghitung pendaftar, pembayaran, dan laporan halaman murid yang menunggu. Notifikasi lonceng langsung membuka menu yang sesuai.
+- Data berat (pendapatan, biaya, kesehatan server) dimuat hanya saat bagiannya dibuka.
+- Aturan lama tetap: alasan wajib saat menolak, nominal mutasi wajib saat mengonfirmasi lunas.
+- Tanpa migrasi SQL. Membatalkan: kembalikan (revert) commit ini. Rincian di `docs/EDU-PRO.md`, bagian Panel admin Edu PRO.
+
 ### Email sch.id dan belajar.id langsung aktif, satu email satu akun
 
 - **Jalankan dulu di SQL editor database cloud:** `supabase/migrations/20270114000000_edu_email_tunggal.sql` (aman diulang). Tanpa itu, belajar.id masih menunggu admin.
-- Email terverifikasi berakhiran `.sch.id` atau `belajar.id` langsung mendapat PRO Gratis. Email lain menunggu persetujuan di `/admin` → Edu PRO → PRO Gratis.
+- Email terverifikasi berakhiran `.sch.id` atau `belajar.id` langsung mendapat PRO Gratis. Email lain menunggu persetujuan di `/admin` → Edu PRO → Perlu tindakan.
 - Inbox yang sama tidak bisa punya dua akun, termasuk lewat titik Gmail, tanda `+`, atau `googlemail.com`.
 - Antrean admin hanya memuat email yang sudah diverifikasi.
 - Tanpa migrasi D1. Beban: satu pencarian kunci utama saat email diverifikasi atau diganti. Pembatalan ada di `docs/EDU-PRO.md`.

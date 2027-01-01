@@ -830,8 +830,13 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
   await ensurePages(env);
   if (method === 'GET' && (sub === 'summary' || sub === undefined)) {
     if (!sadiraConfig(env)) return json({ configured: false });
-    const r = await sadiraCall(env, actor, sub === 'summary' ? 'summary' : 'overview', {}, 'server_edu');
-    return r.ok ? json({ configured: true, ...r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
+    if (sub === undefined) {
+      const r = await sadiraCall(env, actor, 'overview', {}, 'server_edu');
+      return r.ok ? json({ configured: true, ...r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
+    }
+    const [r, p, l] = await Promise.all([sadiraCall(env, actor, 'summary', {}, 'server_edu'), sadiraCall(env, actor, 'pending', {}, 'server_edu_trial'),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM contact_messages WHERE state = 'baru' AND message LIKE '[Laporan konten]%'").first<Row>().catch(() => null)]);
+    return r.ok ? json({ configured: true, ...r.data, signups_waiting: p.ok && Array.isArray(p.data.users) ? p.data.users.length : 0, reports_new: Number(l?.n) || 0 }) : json({ error: 'upstream', detail: r.detail }, r.status);
   }
   if (method === 'GET' && (sub === 'reports' || sub === 'integrity')) {
     if (!sadiraConfig(env)) return json({ configured: false });
