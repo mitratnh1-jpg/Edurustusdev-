@@ -5,7 +5,9 @@
 ### Panel admin Edu PRO dengan navigasi atas
 
 - Lima menu di atas halaman: **Perlu tindakan, Pengguna, Pembayaran, Paket dan kuota, Laporan**. Pendaftar baru tampil paling atas dengan tombol **Setujui** dan **Tolak**.
+- Pendaftar yang belum membuka tautan verifikasi juga punya tombol **Setujui** dan **Tolak**. Aksesnya aktif setelah tautan di emailnya dibuka.
 - Angka merah di menu dan bilah samping menghitung pendaftar, pembayaran, dan laporan halaman murid yang menunggu. Notifikasi lonceng langsung membuka menu yang sesuai.
+- Kepala halaman admin tidak lagi melebar di layar 320 px, juga saat peramban memakai huruf cadangan.
 - Data berat (pendapatan, biaya, kesehatan server) dimuat hanya saat bagiannya dibuka.
 - Aturan lama tetap: alasan wajib saat menolak, nominal mutasi wajib saat mengonfirmasi lunas.
 - Tanpa migrasi SQL. Membatalkan: kembalikan (revert) commit ini. Rincian di `docs/EDU-PRO.md`, bagian Panel admin Edu PRO.
