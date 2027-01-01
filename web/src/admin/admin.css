@@ -247,3 +247,4 @@ details.box.sp-add>summary{margin-top:0;font:500 18px var(--head);color:var(--tx
 .pro-cari .btn{justify-content:center}.box p+.tbl,.pro-isi p+.tbl{margin-top:10px}
 @media(max-width:760px){#edu-customers .pro-baris{grid-template-columns:minmax(0,1fr)}#edu-customers .pro-st{max-width:none;text-align:left}#edu-customers .pro-st .sp-chips{justify-content:flex-start}}
 @media(max-width:360px){.pro-baris{grid-template-columns:minmax(0,1fr)}.pro-st{max-width:none;text-align:left}}
+@media(max-width:400px){.top{gap:4px;padding:0 6px}.top>.tl{flex:1 1 0;min-width:0;gap:4px}.top>.tr{flex:none;gap:2px}.top .brand{min-width:0;gap:6px}.top .brand img{flex:none}.top .brand b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.15}.top .soft{min-height:36px;padding:0 9px}}

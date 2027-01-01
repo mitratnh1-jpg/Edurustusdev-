@@ -92,7 +92,7 @@ for (const lebar of [1280, 320]) {
   p.on('pageerror', e => galat.push(e.message)); p.on('dialog', d => d.accept());
   await c.route(u => !u.href.startsWith(ORIGIN), r => r.fulfill({ body: '' }));
   const O = '66666666-6666-4666-8666-666666666666', S = 'a'.repeat(64);
-  let hilang = 1, menunggu = true; const minta = [];
+  let hilang = 1, menunggu = true, belum = true; const minta = [];
   const order = { order_id: O, reference: 'EDU-UJI-9', plan_name: 'PRO Guru', email: 'guru9@uji.invalid', school_name: null, base_amount: 319000, unique_code: 700, total_amount: 319700, status: 'submitted', sender_name: 'Guru', transfer_date: '2026-12-20', review_note: null, created_at: '2026-12-20T00:00:00Z', expires_at: '2026-12-27T00:00:00Z', verified_at: null, submitted_at: '2026-12-23T00:00:00Z' };
   const W = '77777777-7777-4777-8777-777777777777', akun = (id, email, state, menit, lain = {}) => ({ user_id: id, email, name: '', provider: 'google', created_at: new Date(Date.now() - menit * 6e4).toISOString(), last_sign_in_at: null, state, plan_name: null, valid_until: null, classes: 0, students: 0, paid_total: 0, schools: null, sadira: 'none', sadira_free_used: 0, tier: null, source: null, ...lain });
   const pendaftar = [akun(W.replace(/7$/, '1'), 'guru.otomatis@guru.smp.belajar.id', 'trial', 2, { tier: 'gratis', source: 'gratis' }), akun(W, 'baru@uji.invalid', 'pending', 95, { name: 'Guru Baru' }), akun(W.replace(/7$/, '2'), 'belum@uji.invalid', 'pending', 200, { provider: 'email' })];
@@ -104,24 +104,28 @@ for (const lebar of [1280, 320]) {
     if (u.endsWith('/admin/me')) return J({ email: 'admin@uji.invalid', role: 'admin' });
     if (u.endsWith('/admin/meta')) return J({ entities: [], settings: [], statuses: [], editorStatuses: [] });
     if (u.endsWith('/edu/aturan')) return J({ ok: true, result: d.action === 'blokir_daftar' ? { rows: [{ sidik: S, email: 'curang@uji.invalid', user_id: null, actor: 'admin@uji.invalid', reason: 'akun ganda', at: '2026-12-20T00:00:00Z' }] } : { email: 'guru9@uji.invalid' } });
-    if (u.endsWith('/edu/users')) return J({ result: { ...kosong, total: 4, all: 4, rows: [...pendaftar.filter(x => !(x.user_id === W && !menunggu)), ...(menunggu ? [] : [{ ...pendaftar[1], state: 'trial', tier: 'gratis', source: 'gratis' }]), { user_id: UID, email: 'guru@uji.invalid', name: 'Guru', provider: 'email', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, state: 'guru', plan_name: 'PRO Guru', valid_until: null, classes: 1, students: 1, paid_total: 0, schools: null, sadira: 'none', sadira_free_used: 0, tier: 'guru', source: 'bayar' }] } });
+    if (u.endsWith('/edu/users')) return J({ result: { ...kosong, total: 4, all: 4, rows: [...pendaftar.filter(x => !(x.user_id === W && !menunggu)).map(x => x.email === 'belum@uji.invalid' && !belum ? { ...x, state: 'trial', tier: 'gratis', source: 'gratis' } : x), ...(menunggu ? [] : [{ ...pendaftar[1], state: 'trial', tier: 'gratis', source: 'gratis' }]), { user_id: UID, email: 'guru@uji.invalid', name: 'Guru', provider: 'email', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, state: 'guru', plan_name: 'PRO Guru', valid_until: null, classes: 1, students: 1, paid_total: 0, schools: null, sadira: 'none', sadira_free_used: 0, tier: 'guru', source: 'bayar' }] } });
     if (u.endsWith('/admin/notif')) return J({ items: [{ id: 'kabar-1', kind: 'signup', title: 'Pendaftar baru', body: 'baru@uji.invalid', created_at: new Date().toISOString() }], unread: 1, last_read: '', live: false });
     if (u.endsWith('/admin/edu/summary')) return J({ configured: true, payments_waiting: 1, signups_waiting: menunggu ? 1 : 0, reports_new: 1 });
     if (u.endsWith('/admin/edu') && d?.action === 'user_detail') return J({ result: { user_id: UID, email: 'guru@uji.invalid', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, entitlement: ME.entitlement, account: null, subscriptions: [{ id: 1, plan: 'guru', name: 'PRO Guru', school_id: null, school_name: null, starts_at: '2026-01-01T00:00:00Z', ends_at: '2027-01-01T00:00:00Z', source: 'payment', actor: null, note: null }], orders: [], schools: [], audit: [] } });
     if (u.endsWith('/admin/edu') && d?.action === 'extend') { if (hilang-- > 0) return r.abort('connectionreset'); return J({ ok: true, result: { ok: true, replayed: true } }); }
     if (u.endsWith('/admin/edu') && d) return J({ ok: true, result: { ok: true } });
     if (u.endsWith('/admin/edu')) return J({ configured: true, orders: [order], plans: [paket(1)].map(x => ({ ...x, active: true })), metrics: null, audit: [], recent: [], active: {} });
-    if (u.endsWith('/edu/trial')) { if (d?.action === 'approve') menunggu = false; return J(d ? { users: menunggu ? [{ user_id: W, email: 'baru@uji.invalid', name: 'Guru Baru', created_at: new Date(Date.now() - 95 * 6e4).toISOString(), last_sign_in_at: null }] : [] } : { configured: true, cfg: {}, accounts: 0, with_students: 0, students_full: 0, students_total: 0, sessions_month: 0, records_total: 0, pending: 1, converted: 0, submit_accounts: 0, submit_total: 0 }); }
+    if (u.endsWith('/edu/trial')) { if (d?.action === 'approve') { if (d.args.user_id === W) menunggu = false; else belum = false; } return J(d ? { users: menunggu ? [{ user_id: W, email: 'baru@uji.invalid', name: 'Guru Baru', created_at: new Date(Date.now() - 95 * 6e4).toISOString(), last_sign_in_at: null }] : [] } : { configured: true, cfg: {}, accounts: 0, with_students: 0, students_full: 0, students_total: 0, sessions_month: 0, records_total: 0, pending: 1, converted: 0, submit_accounts: 0, submit_total: 0 }); }
     return r.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"tidak dipakai di uji ini"}' });
   });
   await p.goto(ORIGIN + '/admin/#/edu_pro');
   const daftar = p.locator('#edu-pendaftar .pro-baris'), menu = n => p.locator('.pro-nav').getByRole('link', { name: n });
   await daftar.nth(3).waitFor({ timeout: 15000 });
   const baris = await daftar.allInnerTexts(), atas = await daftar.first().evaluate(e => e.getBoundingClientRect().top + scrollY);
-  ok(/baru@uji\.invalid/.test(baris[0]) && /Menunggu/.test(baris[0]) && /1 jam lalu/.test(baris[0]) && /belajar\.id/.test(baris[1]) && /Aktif otomatis/.test(baris[1]) && /Belum verifikasi email/.test(baris[2]), `admin ${lebar} px: pendaftar menunggu paling atas, lalu yang terbaru dengan status yang benar`);
+  ok(/baru@uji\.invalid/.test(baris[0]) && /Menunggu/.test(baris[0]) && /1 jam lalu/.test(baris[0]) && /Belum verifikasi email/.test(baris[1]) && /Aktif setelah guru membuka tautan/.test(baris[1]) && /belajar\.id/.test(baris[2]) && /Aktif otomatis/.test(baris[2]), `admin ${lebar} px: pendaftar menunggu paling atas, lalu yang terbaru dengan status yang benar`);
   ok(atas < 850 && !minta.some(x => /\/(health|reports|costs)$|blokir_daftar|\/edu\/trial$/.test(x)), `admin ${lebar} px: pendaftar tampil di layar pertama (${Math.round(atas)} px), laporan berat tidak dimuat`);
   ok(/3/.test(await menu('Perlu tindakan').innerText()) && await p.locator('.pro-nav a').evaluateAll(a => a.length === 5 && a.every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44 && e.scrollWidth <= e.clientWidth + 1; })) && await lebarAman(p), `admin ${lebar} px: lima menu terlihat utuh dengan jumlah tindakan`);
   await foto(p, `admin-tindakan-${lebar}`, { fullPage: true });
+  const melebar = async () => p.evaluate(() => { const t = document.querySelector('.top').getBoundingClientRect(), k = document.querySelector('.top .out').getBoundingClientRect(); return [k.right > t.right + 1, document.documentElement.scrollWidth > innerWidth + 1, ...[...document.querySelectorAll('.content *, main *')].filter(e => !e.closest('.sr-only,.tbl') && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.className || e.tagName)].filter(Boolean); });
+  const biasa = await melebar(), gaya = await p.addStyleTag({ content: '*{font-family:"DejaVu Sans","Liberation Sans",Verdana,sans-serif!important;letter-spacing:.03em!important}' });
+  const lebih = await melebar(); await foto(p, `admin-huruf-lebar-${lebar}`, { fullPage: true }); await gaya.evaluate(e => e.remove());
+  ok(!biasa.length && !lebih.length, `admin ${lebar} px: kepala halaman dan isi tidak melebar, juga dengan huruf cadangan yang lebih lebar ${[...biasa, ...lebih].join()}`);
   await daftar.first().getByRole('button', { name: 'Tolak' }).click();
   await daftar.first().getByRole('button', { name: 'Tolak PRO Gratis' }).click();
   ok(await p.getByText('Isi alasan penolakan minimal 5 karakter.').isVisible() && !kirim.some(x => x.action === 'reject'), `admin ${lebar} px: menolak pendaftar wajib memberi alasan`);
@@ -129,6 +133,10 @@ for (const lebar of [1280, 320]) {
   await p.getByText('PRO Gratis baru@uji.invalid disetujui.').waitFor({ timeout: 10000 });
   await p.waitForFunction(() => !document.querySelector('#edu-pendaftar .tanda') && /^Perlu tindakan\s*2/.test(document.querySelector('.pro-nav a').innerText), null, { timeout: 10000 });
   ok(kirim.some(x => x.action === 'approve' && x.args.user_id === W), `admin ${lebar} px: disetujui sekali ketuk, antrean dan angka menu ikut berkurang`);
+  await daftar.first().getByRole('button', { name: 'Setujui belum@uji.invalid' }).click();
+  await p.getByText('PRO Gratis belum@uji.invalid disetujui. Aktif setelah guru membuka tautan di emailnya.').waitFor({ timeout: 10000 });
+  await daftar.filter({ hasText: 'Disetujui, belum masuk' }).filter({ hasText: 'belum@uji.invalid' }).waitFor({ timeout: 10000 });
+  ok(kirim.some(x => x.action === 'approve' && x.args.user_id === W.replace(/7$/, '2')), `admin ${lebar} px: pendaftar yang belum verifikasi email bisa disetujui lebih dulu`);
   await p.locator('#edu-bayar').getByRole('button', { name: 'Periksa' }).click();
   const kartu = p.locator('.sp-order').first();
   await kartu.waitFor({ timeout: 15000 });

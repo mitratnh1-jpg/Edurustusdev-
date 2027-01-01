@@ -290,7 +290,7 @@ Panel dibagi lima menu di atas halaman. Alamatnya `/admin/#/edu_pro/<menu>`, jad
 - **Angka tindakan** (menu dan bilah samping) = `signups_waiting + payments_waiting + reports_new` dari `GET /api/admin/edu/summary`. `signups_waiting` memakai aksi `pending` (paling banyak 100). `reports_new` menghitung Pesan masuk berawalan `[Laporan konten]` yang statusnya masih `baru`. Beban tambahan per pemuatan ringkasan: satu panggilan RPC dan satu hitungan D1.
 - **Data dimuat per menu.** Pendapatan, biaya, kesehatan server, dan daftar blokir baru diminta saat bagiannya dibuka.
 - **Label "Aktif otomatis"** ditentukan di panel dari akhiran email (`sch.id`, `belajar.id`) pada akun berstatus PRO Gratis. Ini penanda tampilan; pencatatan resminya tetap di audit dengan pelaku `otomatis`.
-- **"Belum verifikasi email"** tampil untuk akun berstatus menunggu yang belum ada di antrean persetujuan.
+- **"Belum verifikasi email"** tampil di bawah antrean untuk akun berstatus menunggu yang belum membuka tautan verifikasi. Akun ini bisa disetujui atau ditolak lebih dulu, tetapi tidak menambah angka tindakan. Persetujuan berlaku setelah guru membuka tautannya, karena tanpa itu akun tidak bisa masuk.
 - Detail akun dibuka sebagai dialog, jadi posisi daftar tidak hilang.
 - Berkas: `EduPro.tsx` (kerangka, pengguna, paket, laporan), `EduTindakan.tsx`, `EduTagihan.tsx`, `EduBagian.tsx` (kotak, lipatan, baris).
 
