@@ -289,7 +289,7 @@ Panel dibagi lima menu di atas halaman. Alamatnya `/admin/#/edu_pro/<menu>`, jad
 | Menu | Alamat | Isi |
 |---|---|---|
 | Perlu tindakan (bawaan) | `tindakan` | Pendaftar baru (yang menunggu selalu paling atas, lalu lima akun terbaru), pembayaran menunggu, laporan halaman murid |
-| Pengguna | `pengguna` | Cari dan saring akun, detail akun, email yang diblokir, ekspor CSV |
+| Pengguna | `pengguna` | Cari dan saring akun, detail akun, keaktifan dan email ajakan (`docs/KEAKTIFAN.md`), email yang diblokir, ekspor CSV |
 | Pembayaran | `pembayaran` | Tagihan terbuka, tagihan kedaluwarsa yang sudah dilapor, beri paket tanpa pembayaran, riwayat, langganan terbaru |
 | Paket dan kuota | `paket` | Produk dan harga, potongan 12 bulan, batas dan pemakaian PRO Gratis |
 | Laporan | `laporan` | Ringkasan bisnis, pendapatan, biaya, kesehatan server (`laporan/server`), audit |

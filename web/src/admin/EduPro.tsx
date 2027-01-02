@@ -6,6 +6,7 @@ import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
 import { EduHealth } from './EduHealth';
 import { EduKeamanan } from './EduKeamanan';
+import { EduKeaktifan } from './EduKeaktifan';
 import { EduTrial, TrialUser } from './EduTrial';
 import { aturan, blokir, DaftarBlokir } from './Blokir';
 import { Baris, Kotak, Lipat } from './EduBagian';
@@ -22,7 +23,7 @@ type Detail = { user_id: string; email: string; created_at: string; last_sign_in
   orders: (Order & { items: { name: string; months: number }[] })[]; schools: { school_id: string; name: string; owner: boolean; capacity: number; seats: string[] | null; invites: string[] | null }[];
   audit: Audit[]; usage?: { docs: number; doc_bytes: number; files: number; file_bytes: number; submissions_month: number }; collectors?: number };
 
-const ACT: Record<string, string> = { order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', trial_cfg: 'Atur PRO Gratis', trial_restore: 'Pulihkan kuota murid', trial_approve: 'PRO Gratis disetujui', trial_reject: 'PRO Gratis ditolak', blokir: 'Email diblokir', buka_blokir: 'Blokir dibuka', diskon_tahun: 'Atur potongan tahunan', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
+const ACT: Record<string, string> = { email_tandai: 'Tandai email ajakan', email_batal: 'Batalkan tanda email', email_tolak: 'Jangan dikirimi email', email_terima: 'Boleh dikirimi email', order_pending: 'Tagihan dibuat', order_submitted: 'Transfer dilaporkan', order_paid: 'Lunas', order_rejected: 'Ditolak', order_cancelled: 'Dibatalkan', order_expired: 'Kedaluwarsa', grant: 'Akses pilot', extend: 'Perpanjang', revoke: 'Cabut akses', suspend: 'Tangguhkan', unsuspend: 'Buka tangguh', plan_update: 'Ubah paket', trial_cfg: 'Atur PRO Gratis', trial_restore: 'Pulihkan kuota murid', trial_approve: 'PRO Gratis disetujui', trial_reject: 'PRO Gratis ditolak', blokir: 'Email diblokir', buka_blokir: 'Blokir dibuka', diskon_tahun: 'Atur potongan tahunan', seat_add: 'Kursi ditambah', seat_remove: 'Kursi dilepas' };
 const STATUS: Record<string, string> = { active: 'Aktif', grace: 'Masa tenggang', none: 'Free' };
 const mb = (n: number) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
 const save = (name: string, text: string, type: string) => { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
@@ -313,7 +314,7 @@ export default function EduPro({ onChange, tunggu, laporan }: { onChange: () => 
     {data?.configured && <>
       <nav className="pro-nav" aria-label="Bagian Edu PRO">{MENU.map(([k, l]) => <a key={k} href={'#/edu_pro/' + k} className={k === tab ? 'on' : undefined} aria-current={k === tab ? 'page' : undefined}>{l}{k === 'tindakan' && tunggu > 0 && <span className="pro-n">{tunggu.toLocaleString('id-ID')}<span className="sr-only"> perlu tindakan</span></span>}</a>)}</nav>
       {tab === 'tindakan' && <EduTindakan segar={segar} orders={(data.orders || []).filter(o => o.status === 'submitted')} usang={usang.length} laporan={laporan} onDone={done} lihat={u => buka({ id: u.user_id, row: u })} />}
-      {tab === 'pengguna' && <><Customers segar={segar} lihat={u => buka({ id: u.user_id, row: u })} /><Lipat id="edu-blokir" ikon="shield" judul="Email yang diblokir"><DaftarBlokir key={segar} onDone={done} /></Lipat></>}
+      {tab === 'pengguna' && <><Customers segar={segar} lihat={u => buka({ id: u.user_id, row: u })} /><Lipat id="edu-keaktifan" ikon="trend" judul="Keaktifan dan email ajakan"><EduKeaktifan lihat={id => buka({ id })} /></Lipat><Lipat id="edu-blokir" ikon="shield" judul="Email yang diblokir"><DaftarBlokir key={segar} onDone={done} /></Lipat></>}
       {tab === 'pembayaran' && <Pembayaran data={data} usang={usang} onDone={done} />}
       {tab === 'paket' && <><Plans plans={data.plans || []} onDone={done} /><EduTrial onDone={done} /></>}
       {tab === 'laporan' && <Laporan key={bagian} data={data} bagian={bagian} lihat={id => buka({ id })} />}

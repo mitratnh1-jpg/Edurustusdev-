@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Admin: keaktifan guru dan email ajakan
+
+- Edu PRO, Pengguna, **Keaktifan dan email ajakan**: guru dikelompokkan menjadi sering aktif, sesekali, mulai pasif, belum mulai, dan baru daftar. Rincian: `docs/KEAKTIFAN.md`.
+- Email dibuka di Gmail admin dengan alamat di BCC, paling banyak 50 per kiriman. Server tidak mengirim email.
+- Migrasi database cloud wajib: `supabase/migrations/20270116000000_edu_keaktifan.sql`. Sebelum dijalankan, panel menampilkan pesan galat dan bagian lain tetap berjalan.
+- Beban server: satu kali baca D1 dan beberapa panggilan database cloud per malam.
+
 ### Admin: bagian Keamanan
 
 - Edu PRO, Laporan, **Keamanan**: jumlah permintaan yang ditolak per jam dan daftar jaringan mencurigakan (IP, negara, alasan, alamat terakhir). Rincian: `docs/KEAMANAN-PANTAU.md`.
