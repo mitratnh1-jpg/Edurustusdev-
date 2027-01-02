@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+### Akun Gmail biasa wajib mengisi sekolah, lalu aktif otomatis
+
+- **Jalankan dulu di SQL editor database cloud, sebelum merge:** `supabase/migrations/20270115000000_edu_asal_sekolah.sql` (aman diulang, setelah `20270114000000_edu_email_tunggal.sql`). Tanpa itu, isian sekolah tidak muncul dan akun tetap menunggu admin seperti sebelumnya.
+- Setelah masuk, akun selain sch.id dan belajar.id diminta nama sekolah tempat mengajar. Setelah dikirim, PRO Gratis aktif otomatis, paling banyak 50 akun per hari; sisanya menunggu admin.
+- Panel admin menampilkan "Mengajar di ..." pada pendaftar dan daftar pengguna. Saklar dan jatah harian ada di Edu PRO → Paket dan kuota → Batas PRO Gratis.
+- Kebijakan privasi dan `docs/data-safety.md` ikut diperbarui.
+- Beban: satu baris kecil per akun dan satu panggilan saat mengisi. Tanpa migrasi D1. Pembatalan: ubah saklar menjadi 0, atau kembalikan PR ini.
+
 ### Panel admin Edu PRO dengan navigasi atas
 
 - Lima menu di atas halaman: **Perlu tindakan, Pengguna, Pembayaran, Paket dan kuota, Laporan**. Pendaftar baru tampil paling atas dengan tombol **Setujui** dan **Tolak**.

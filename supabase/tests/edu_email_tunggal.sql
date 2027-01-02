@@ -2,6 +2,7 @@
 create temp table hasil (uji text, ok boolean);
 grant all on hasil to authenticated, service_role;
 update edu.meta set v = 1 where k in ('trial_on', 'trial_approval');
+update edu.meta set v = 0 where k = 'trial_school_auto';
 
 create function pg_temp.daftar(p_email text, p_sah boolean default true) returns text language plpgsql as $$
 begin

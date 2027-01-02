@@ -9,13 +9,13 @@ type Mode = 'masuk' | 'daftar' | 'lupa';
 
 const TEXT: Record<Mode, { title: string; sub: string; submit: string; side: string; sideText: string; sideBtn: string; sideMode: Mode }> = {
   masuk: { title: 'Masuk ke Akun Rutusdev Edu', sub: 'Satu akun untuk PRO Gratis, paket berbayar, ruang kerja aplikasi, Hadir, dan SADIRA PRO.', submit: 'Masuk', side: 'Belum punya akun?', sideText: 'Daftar sekali; PRO Gratis langsung aktif untuk email sch.id dan belajar.id. Upgrade ke paket berbayar kapan saja dari dasbor.', sideBtn: 'Daftar sekarang', sideMode: 'daftar' },
-  daftar: { title: 'Buat akun guru', sub: 'PRO Gratis langsung aktif untuk email sch.id dan belajar.id yang terverifikasi. Email lain aktif setelah disetujui admin. Paket berbayar bisa langsung dipilih dan dibayar di dasbor setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja, melihat kuota, dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
+  daftar: { title: 'Buat akun guru', sub: 'PRO Gratis langsung aktif untuk email sch.id dan belajar.id yang terverifikasi. Email lain aktif setelah mengisi nama sekolah. Paket berbayar bisa langsung dipilih dan dibayar di dasbor setelah masuk.', submit: 'Daftar', side: 'Sudah punya akun?', sideText: 'Masuk untuk membuka ruang kerja, melihat kuota, dan melanjutkan pembayaran paket.', sideBtn: 'Masuk', sideMode: 'masuk' },
   lupa: { title: 'Pulihkan kata sandi', sub: 'Masukkan email akun. Tautan untuk membuat kata sandi baru dikirim bila email terdaftar.', submit: 'Kirim tautan pemulihan', side: 'Ingat kata sandi?', sideText: 'Kembali ke halaman masuk dan lanjutkan ke ruang kerja.', sideBtn: 'Masuk', sideMode: 'masuk' },
 };
 
 const APP_TEXT: Partial<Record<Mode, { sub: string; sideText: string }>> = {
   masuk: { sub: 'Satu akun untuk Hadir dan modul mengajar Rutusdev Edu.', sideText: 'Daftar sekali dengan email sekolah atau email lain; akses mengikuti hak akses akun.' },
-  daftar: { sub: 'Akses gratis langsung aktif untuk email sch.id dan belajar.id yang terverifikasi. Email lain aktif setelah disetujui admin.', sideText: 'Masuk untuk membuka Hadir dan melihat kuota akun.' },
+  daftar: { sub: 'Akses gratis langsung aktif untuk email sch.id dan belajar.id yang terverifikasi. Email lain aktif setelah mengisi nama sekolah.', sideText: 'Masuk untuk membuka Hadir dan melihat kuota akun.' },
 };
 
 const LUNCUR = { duration: 1400, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both' as const };

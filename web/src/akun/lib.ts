@@ -100,7 +100,7 @@ export const APP_NAMES: Record<string, string> = {
 };
 
 export type EntItem = { plan: string; name: string; kind: 'bundle' | 'app'; features: string[]; ends_at: string; provisional: boolean };
-export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; blocked?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_pending?: boolean; trial_rejected?: boolean; students_cap?: number | null };
+export type Ent = { status: 'active' | 'grace' | 'none'; plan?: string | null; plan_name?: string; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; valid_until?: string; grace_until?: string; provisional?: boolean; suspended?: boolean; blocked?: boolean; delete_at?: string; items?: EntItem[]; trial?: boolean; trial_students?: number; trial_pending?: boolean; minta_sekolah?: boolean; trial_rejected?: boolean; students_cap?: number | null };
 export type Plan = { code: string; name: string; kind: 'bundle' | 'app'; seats: number; monthly_price: number; quarter_price?: number; semester_price: number; year_price: number; year_first_price?: number; year_discount_months?: number; year_discount_once?: boolean; features: string[]; docs_limit: number; storage_mb: number; submissions_month: number; students_cap?: number | null };
 export type Period = 'quarter' | 'semester' | 'year';
 export type OrderItem = { plan: string; name: string; period: Period | 'month'; months: number; amount: number; discount?: number; school_id: string | null; school_name: string | null };

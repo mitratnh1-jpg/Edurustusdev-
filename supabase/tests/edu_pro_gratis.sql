@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP 1
+update edu.meta set v = 0 where k = 'trial_school_auto';
 update edu.meta set v = 1 where k = 'trial_on';
 update edu.plans set active = false where code in ('studio', 'complete', 'school10', 'school30');
 insert into auth.users (id, email, email_confirmed_at) values
