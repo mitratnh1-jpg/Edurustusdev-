@@ -92,7 +92,10 @@ jobs:
           DATABASE_URL: '${{ secrets.CLOUD_DATABASE_URL }}'
         run: |
           mkdir -p "$RUNNER_TEMP/c"
-          docker run --rm -e DATABASE_URL -v "$PWD/scripts:/s:ro" -v "$RUNNER_TEMP/c:/keluar" postgres:17 bash /s/cloud-backup.sh /keluar > /dev/null 2> "$RUNNER_TEMP/galat" || { echo "::error::Cadangan database cloud gagal. Jalankan scripts/cloud-backup.sh dari komputer admin untuk melihat sebabnya."; exit 1; }
+          DATABASE_URL="$(printf %s "$DATABASE_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          export DATABASE_URL
+          node scripts/cek-alamat-db.mjs alamat
+          docker run --rm -e DATABASE_URL -v "$PWD/scripts:/s:ro" -v "$RUNNER_TEMP/c:/keluar" postgres:17 bash /s/cloud-backup.sh /keluar > /dev/null 2> "$RUNNER_TEMP/galat" || { node scripts/cek-alamat-db.mjs galat "$RUNNER_TEMP/galat"; echo "::error::Cadangan database cloud gagal."; exit 1; }
           docker run --rm -v "$RUNNER_TEMP/c:/keluar:ro" postgres:17 bash -c 'for f in /keluar/*.dump; do pg_restore --list "$f" > /dev/null || exit 1; done'
       - name: Enkripsi dan simpan ke bucket privat
         env:

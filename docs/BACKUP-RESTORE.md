@@ -70,6 +70,8 @@ Pasang sekali:
    | `BACKUP_PASSPHRASE` | Kata sandi enkripsi, minimal 20 karakter |
    | `CLOUD_DATABASE_URL` | Alamat koneksi *session pooler* database cloud (port 5432). Alamat langsung tidak bisa dipakai karena server GitHub tidak punya IPv6. |
 
+Bila pencadangan database cloud gagal, catatan di tab Actions menyebut jenis kesalahannya (misalnya kata sandi ditolak atau alamat bukan Session pooler) tanpa menampilkan alamat atau kata sandi. Pemeriksanya `scripts/cek-alamat-db.mjs`.
+
 3. Simpan `BACKUP_PASSPHRASE` juga di pengelola kata sandi. Tanpa kata sandi itu, cadangan tidak bisa dibuka oleh siapa pun.
 4. Jalankan workflow sekali secara manual dan pastikan kedua pekerjaan hijau.
 
