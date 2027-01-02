@@ -37,6 +37,12 @@
   .au-eye[aria-pressed="true"] { color: #0369a1; }
   .au-help { margin: 6px 0 0; color: #57534e; font-size: 12px; }
   .au-help.center { text-align: center; margin-top: 10px; }
+  .au-konfirmasi { margin: auto; width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 28px clamp(18px, 5vw, 36px); border: 0; border-top: 8px solid #d97706; border-radius: 20px; background: #fff; color: #0d0d0e; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+  .au-konfirmasi::backdrop { background: rgba(0, 0, 0, .65); }
+  .au-konfirmasi b { overflow-wrap: anywhere; }
+  .au-amplop { display: block; margin: 0 auto 12px; padding: 12px; border-radius: 999px; background: #fffbeb; color: #78350f; }
+  .au-langkah { margin: 6px 0 4px; padding: 12px 14px 12px 34px; list-style: decimal; border: 1px solid #fde68a; border-radius: 12px; background: #fffbeb; color: #78350f; font-size: 14px; line-height: 1.5; }
+  .au-langkah li + li { margin-top: 6px; }
   .au-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; }
   .au-check input { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 2px; accent-color: #0369a1; }
   .au-check a, .au-help a, .au-link button { color: #075985; text-decoration: underline; }

@@ -4,6 +4,7 @@ import { db, friendly, GOOGLE_ID, SITE_KEY } from './lib';
 import { GoogleButton } from './Google';
 import { TurnstileWidget, type TurnstileHandle } from './Turnstile';
 import { isApp } from '../lib/appMode';
+import { KonfirmasiEmail } from './KonfirmasiEmail';
 
 type Mode = 'masuk' | 'daftar' | 'lupa';
 
@@ -49,6 +50,7 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
   const [msg, setMsg] = useState<{ t: 'ok' | 'err'; s: string } | null>(notice ? { t: 'err', s: notice } : info ? { t: 'ok', s: info } : null);
   const [gis, setGis] = useState(!!GOOGLE_ID);
   const [gisKey, setGisKey] = useState(0);
+  const [tunggu, setTunggu] = useState<string | null>(null);
   const ts = useRef<TurnstileHandle>(null);
   const back = window.location.origin + '/akun/';
   useEffect(() => { if (notice) setMsg({ t: 'err', s: notice }); }, [notice]);
@@ -82,7 +84,7 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
     n.f?.animate([{ opacity: 0, transform: arah }, { opacity: 1, transform: 'none' }], muncul);
     if (n.top < 0) box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [mode]);
-  const ganti = (m: Mode, css = false) => { setMode(m); setSwap(css); setMsg(null); setPass(''); setPass2(''); setCap(null); };
+  const ganti = (m: Mode, css = false) => { setMode(m); setSwap(css); setTunggu(null); setMsg(null); setPass(''); setPass2(''); setCap(null); };
   const letak = () => {
     const p = box.current?.querySelector('.au-side'), f = box.current?.querySelector('.au-form');
     return p && f ? { panel: p.getBoundingClientRect(), isi: f.getBoundingClientRect(), sudut: getComputedStyle(p).borderRadius } : null;
@@ -182,14 +184,16 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
       } else if (mode === 'daftar') {
         const { data, error } = await db().auth.signUp({ email: em, password: pass, options: { ...options, emailRedirectTo: back, data: { display_name: name.trim().slice(0, 80) } } });
         if (error) throw error;
-        if (!data.session) setMsg({ t: 'ok', s: 'Periksa email Anda dan buka tautan konfirmasi, lalu masuk.' });
+        if (!data.session) { setTunggu(em); setPass(''); setPass2(''); }
       } else {
         const { error } = await db().auth.resetPasswordForEmail(em, { ...options, redirectTo: back });
         if (error) throw error;
         setMsg({ t: 'ok', s: 'Jika email terdaftar, tautan pemulihan sudah dikirim.' });
       }
     } catch (err) {
-      setMsg({ t: 'err', s: friendly(err instanceof Error ? err.message : String(err)) });
+      const s = err instanceof Error ? err.message : String(err);
+      if (mode === 'masuk' && s.toLowerCase().includes('email not confirmed')) { setTunggu(em); setPass(''); }
+      else setMsg({ t: 'err', s: friendly(s) });
     } finally {
       setBusy(false); setCap(null); ts.current?.reset();
     }
@@ -209,7 +213,7 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
           {msg && <p role={msg.t === 'err' ? 'alert' : 'status'} className={msg.t === 'err' ? 'au-msg err' : 'au-msg ok'}>{msg.s}</p>}
           {mode === 'daftar' && <>
             {gBtn}
-            <p className="au-help center">Paling cepat dengan Google, tanpa email konfirmasi. Atau daftar dengan email:</p>
+            <p className="au-help center">Paling cepat dengan Google, tanpa email konfirmasi. Daftar dengan email perlu konfirmasi lewat kotak masuk:</p>
           </>}
           <form onSubmit={submit} noValidate>
             {mode === 'daftar' && <div className="au-field"><label htmlFor="nm">Nama lengkap guru</label><input id="nm" autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></div>}
@@ -240,6 +244,7 @@ export function Login({ notice, note, info }: { notice?: string; note?: string; 
           <button type="button" className="au-ghost" onClick={() => go(t.sideMode)}>{t.sideBtn}</button>
         </div>
       </div>
+      {tunggu && <KonfirmasiEmail email={tunggu} back={back} onMasuk={() => { if (mode === 'masuk') setTunggu(null); else go('masuk'); }} onGanti={() => { setTunggu(null); setEmail(''); }} onTutup={() => setTunggu(null)} />}
     </section>
   );
 }

@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Daftar lewat email: kartu konfirmasi besar
+
+- Sesudah daftar dengan email, muncul kartu besar: langkah konfirmasi, folder Spam atau Promosi, tombol Sudah dikonfirmasi, Kirim ulang email, dan Ganti alamat email.
+- Kartu yang sama muncul bila guru mencoba masuk sebelum konfirmasi.
+- Daftar dan masuk dengan Google tidak berubah.
+- Migrasi: tidak ada. Beban server: hanya bila guru menekan Kirim ulang. Mengembalikan: batalkan commit ini.
+
 ### Cadangan mingguan: sebab gagal kini tertulis
 
 - Bila pencadangan database cloud gagal, tab Actions menyebut jenis kesalahannya tanpa menampilkan alamat atau kata sandi.
