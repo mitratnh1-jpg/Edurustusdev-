@@ -61,6 +61,8 @@ const ketukTab = async (p, t) => { await diam(p, '.pm-tab'); await t.click(); };
 const kini = async (p) => { await diam(p); return p.locator('.pm-rel').evaluate((e) => Math.round(e.scrollLeft / e.clientWidth)); };
 const pas = (p) => p.locator('.pm-rel').evaluate((e) => Math.abs(e.scrollLeft / e.clientWidth - Math.round(e.scrollLeft / e.clientWidth)) < 0.01);
 const video = (p, slug) => p.locator(`#pamer-${slug} video`).evaluate((v) => ({ jalan: !v.paused && !v.ended, bisu: v.muted, isi: !!v.currentSrc, t: v.currentTime }));
+const rekam = (p, slug) => p.locator(`#pamer-${slug} video`).evaluate((v) => { const t = performance.now(); v.rekam = []; for (const n of ['play', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended', 'error']) v.addEventListener(n, () => v.rekam.push(`${n}@${v.currentTime.toFixed(2)}/${Math.round(performance.now() - t)}ms`)); });
+const jejak = (p, slug) => p.locator(`#pamer-${slug} video`).evaluate((v) => { const f = v.getVideoPlaybackQuality(); return ' ' + JSON.stringify({ t: v.currentTime, lama: v.duration, jeda: v.paused, selesai: v.ended, siap: v.readyState, cari: v.seeking, bingkai: f.totalVideoFrames, jatuh: f.droppedVideoFrames, terlihat: document.visibilityState, rekam: v.rekam.slice(-20) }); });
 const tunggu = async (f, ms = 12000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await f()) return true; await new Promise((r) => setTimeout(r, 120)); } return false; };
 
 for (const nama of ['wajar', 'lebar']) for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360], [768, 1024], [820, 1100], [901, 560], [1000, 542], [1024, 600], [1280, 720], [1440, 900], [1920, 1000]]) {
@@ -225,8 +227,10 @@ for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360]
   const besar = () => p.locator(`#pamer-${slug} .pm-v`).evaluate((e) => { const r = e.getBoundingClientRect(), v = e.querySelector('video').getBoundingClientRect(); return document.fullscreenElement === e && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && Math.abs(v.width - innerWidth) < 2; });
   await p.locator(`#pamer-${slug} .pm-f`).click();
   ok(await tunggu(besar) && (await video(p, slug)).jalan, 'video: layar penuh memenuhi layar dan tetap berputar');
+  await rekam(p, slug);
   await p.locator(`#pamer-${slug} video`).evaluate((v) => { v.currentTime = v.duration - 0.2; });
-  ok(await tunggu(async () => !(await video(p, slug)).jalan) && await besar(), 'video: selesai di layar penuh tidak memindahkan slide');
+  const usai = await tunggu(async () => !(await video(p, slug)).jalan) && await besar();
+  ok(usai, 'video: selesai di layar penuh tidak memindahkan slide' + (usai ? '' : await jejak(p, slug)));
   await p.locator(`#pamer-${slug} .pm-k:not(.pm-f)`).click();
   ok(await tunggu(async () => (await video(p, slug)).jalan), 'video: bisa diputar ulang di layar penuh');
   await p.getByRole('button', { name: /^Keluar dari layar penuh/ }).click();
