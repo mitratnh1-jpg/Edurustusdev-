@@ -17,6 +17,7 @@ import { handlePulse } from './sadira-pulse';
 import { handleNotifyHook, notifSweep } from './notif';
 import { handleGame, gameCleanup } from './game';
 import { handleLiveWs } from './live';
+import { bersihKeamanan, catatTolakan } from './keamanan';
 import { handleEkspedisi } from './ekspedisi';
 
 export { NotifHub } from './notif';
@@ -108,7 +109,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (AKUN_HTML.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return akunPage(req, env, url);
-    try { const r = await secure(await route(req, env, ctx, url), env.CSP_REPORT_ONLY === '1', url.pathname); if (isAppHost(url) && !r.headers.has('X-Robots-Tag')) { const o = new Response(r.body, r); o.headers.set('X-Robots-Tag', 'noindex, nofollow'); return o; } return r; }
+    try { const jawab = await route(req, env, ctx, url); catatTolakan(req, env, ctx, url.pathname, jawab.status); const r = await secure(jawab, env.CSP_REPORT_ONLY === '1', url.pathname); if (isAppHost(url) && !r.headers.has('X-Robots-Tag')) { const o = new Response(r.body, r); o.headers.set('X-Robots-Tag', 'noindex, nofollow'); return o; } return r; }
     catch (e) { console.error('fatal', e instanceof Error ? e.stack : e); return await secure(new Response('Terjadi kesalahan server.', { status: 500 }), false, url.pathname); }
   },
   // Cron: terbitkan konten "scheduled" yang waktunya tiba, lalu buang cache.
@@ -131,6 +132,7 @@ export default {
     const t = new Date();
     if (t.getUTCHours() === 19 && t.getUTCMinutes() < 10) {
       ctx.waitUntil(eduCleanup(env).catch(e => console.error('edu cleanup', e instanceof Error ? e.message : e)));
+      ctx.waitUntil(bersihKeamanan(env));
       ctx.waitUntil(gameCleanup(env).catch(e => console.error('game cleanup', e instanceof Error ? e.message : 'x')));
     }
     await env.DB.prepare('DELETE FROM event_counts WHERE day < ?').bind(new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)).run();

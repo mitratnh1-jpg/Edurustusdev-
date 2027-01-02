@@ -4,6 +4,7 @@ import { bingkai, sisipDraf } from './draf-murid';
 import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
 import { handleHealth, healthReport } from './health';
+import { laporanKeamanan } from './keamanan';
 import { notifyHealth } from './notif';
 import { reportPageId } from './contact';
 import { handleLib, libPublic, libExport, purgeLibrary } from './library';
@@ -910,6 +911,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     return json({ ok: true, result: { id, uid: row.uid, title: row.title } });
   }
   if (method === 'GET' && sub === 'health') return handleHealth(env, actor);
+  if (method === 'GET' && sub === 'keamanan') return laporanKeamanan(env);
   if (method === 'GET' && (sub === 'costs' || sub === 'costs-fresh')) {
     try { return await costsReport(env, sub === 'costs-fresh'); } catch { return json({ ready: false }); }
   }

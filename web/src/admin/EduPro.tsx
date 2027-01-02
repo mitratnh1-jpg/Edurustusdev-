@@ -5,6 +5,7 @@ import { SkelStats, SkelTable } from './Skel';
 import { Icon } from './icons';
 import { EduCosts, EduReports } from './EduCost';
 import { EduHealth } from './EduHealth';
+import { EduKeamanan } from './EduKeamanan';
 import { EduTrial, TrialUser } from './EduTrial';
 import { aturan, blokir, DaftarBlokir } from './Blokir';
 import { Baris, Kotak, Lipat } from './EduBagian';
@@ -286,6 +287,7 @@ function Laporan({ data, bagian, lihat }: { data: Overview; bagian: string; liha
     <Lipat ikon="trend" judul="Pendapatan dan retensi"><EduReports /></Lipat>
     <Lipat ikon="wallet" judul="Biaya operasional"><EduCosts plans={data.plans || []} teachers={data.metrics?.teachers || 0} openUser={lihat} /></Lipat>
     <Lipat ikon="cpu" judul="Kesehatan server" buka={bagian === 'server'}><EduHealth /></Lipat>
+    <Lipat ikon="shield" judul="Keamanan" buka={bagian === 'keamanan'}><EduKeamanan /></Lipat>
     <Lipat ikon="shield" judul="Audit terbaru">
       {audit.length ? <div className="tbl"><table><thead><tr><th>Waktu</th><th>Tindakan</th><th>Akun</th><th>Oleh</th><th>Rincian</th></tr></thead><tbody>
         {audit.map((a, i) => <tr key={i}><td>{fmt(a.at)}</td><td>{ACT[a.action] || a.action}</td><td>{a.school_name || a.email || '—'}</td><td>{a.actor}</td><td>{auditText(a)}</td></tr>)}
