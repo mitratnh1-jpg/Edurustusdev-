@@ -1,0 +1,50 @@
+import { DatabaseSync } from 'node:sqlite';
+
+const A = await import(process.env.SMOKE_BUILD + '/worker/keaktifan.js');
+let gagal = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) gagal++; };
+console.error = () => undefined;
+const db = new DatabaseSync(':memory:');
+const st = (sql, a = []) => ({ bind: (...x) => st(sql, x), first: async () => db.prepare(sql).get(...a) ?? null, all: async () => ({ results: db.prepare(sql).all(...a) }), run: async () => db.prepare(sql).run(...a) });
+const env = { DB: { prepare: s => st(s) }, SADIRA_DB_URL: 'https://abcdefghijklmnopqrst.supabase.co', SADIRA_DB_SECRET: 'sb_secret_' + 'x'.repeat(30) };
+db.exec(`CREATE TABLE edu_kv (k TEXT PRIMARY KEY, v TEXT, updated_at TEXT);
+CREATE TABLE edu_docs (uid TEXT, app TEXT, updated_at TEXT); CREATE TABLE edu_files (uid TEXT, created_at TEXT); CREATE TABLE edu_live (uid TEXT, created_at INTEGER); CREATE TABLE lib_items (uid TEXT, created_at TEXT)`);
+const U = n => `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`;
+let kirim = [], putus = false;
+globalThis.fetch = async (u, init) => {
+  if (!String(u).endsWith('/rpc/server_edu_keaktifan')) return new Response('', { status: 599 });
+  const b = JSON.parse(init.body); kirim.push(b);
+  if (putus) return new Response('{}', { status: 500 });
+  return Response.json(b.p_action === 'catat' ? { ok: true, guru: 2 } : { ok: true });
+};
+const hari = n => new Date(Date.now() - n * 864e5).toISOString();
+const rows = () => kirim.flatMap(x => x.p_args.rows || []);
+
+db.prepare('INSERT INTO edu_docs VALUES (?,?,?)').run(U(1), 'quiz-studio', '2026-12-01T18:30:00.000Z');
+db.prepare('INSERT INTO edu_docs VALUES (?,?,?)').run(U(1), 'quiz-studio', '2026-12-01T19:30:00.000Z');
+db.prepare('INSERT INTO edu_docs VALUES (?,?,?)').run('bukan-uuid', 'quiz-studio', hari(1));
+db.prepare('INSERT INTO edu_docs VALUES (?,?,?)').run(U(3), 'aplikasi-lama', '2026-11-01T01:00:00.000Z');
+db.prepare('INSERT INTO edu_live VALUES (?,?)').run(U(2), Date.parse('2026-12-05T01:00:00Z'));
+db.prepare('INSERT INTO lib_items VALUES (?,?)').run(U(2), '2026-12-06T01:00:00.000Z');
+putus = true; let r = await A.hitungKeaktifan(env, 'a@x.id');
+ok(!r.ok && kirim.length === 1 && !db.prepare("SELECT 1 FROM edu_kv WHERE k = 'keaktifan'").get(), 'database cloud putus: penanda tidak maju, malam berikutnya mengulang');
+putus = false; kirim = []; r = await A.hitungKeaktifan(env, 'a@x.id');
+const isi = rows();
+ok(r.ok && isi.length === 4 && isi.some(x => x.u === U(1) && x.h === '2026-12-02' && x.a === 'quiz-studio'), 'dua simpanan di hari WIB yang sama menjadi satu catatan');
+ok(isi.some(x => x.u === U(2) && x.h === '2026-12-05' && x.a === 'kelas-langsung') && isi.some(x => x.a === 'pustaka') && isi.some(x => x.u === U(3) && x.a === 'studio'), 'kelas langsung, pustaka, dan aplikasi lain dikenali');
+ok(isi.every(x => Object.keys(x).sort().join() === 'a,h,u'), 'hanya akun, tanggal, dan nama aplikasi yang dikirim');
+const akhir = kirim.at(-1).p_args;
+ok(akhir.cloud === true && akhir.selesai === true && akhir.sejak === '2020-01-01' && kirim.slice(0, -1).every(x => !x.p_args.selesai), 'tanda selesai hanya di kiriman terakhir');
+kirim = []; db.prepare('INSERT INTO edu_files VALUES (?,?)').run(U(1), hari(0)); await A.hitungKeaktifan(env, 'a@x.id');
+ok(rows().length === 1 && rows()[0].a === 'studio' && kirim.at(-1).p_args.sejak > hari(4).slice(0, 10), 'hitungan berikutnya hanya membaca beberapa hari terakhir');
+const masuk = db.prepare('INSERT INTO edu_docs VALUES (?,?,?)'); db.exec('BEGIN'); for (let i = 10; i < 2510; i++) masuk.run(U(i), 'lesson-planner', hari(0)); db.exec('COMMIT');
+kirim = []; await A.hitungKeaktifan(env, 'a@x.id');
+ok(rows().length === 2501 && kirim.every(x => (x.p_args.rows || []).length <= 1000), 'data banyak dikirim bertahap');
+
+const minta = async (action, args) => (await A.handleKeaktifan(env, 'a@x.id', { action, args }));
+ok((await minta('hapus')).status === 400 && (await minta('daftar', { kelompok: 'x' })).status === 400 && (await minta('daftar', { page: -1 })).status === 400, 'aksi dan saringan salah ditolak');
+ok((await minta('tandai', { user_ids: [] })).status === 400 && (await minta('tandai', { user_ids: ['x'] })).status === 400 && (await minta('tandai', { user_ids: Array.from({ length: 51 }, (_, i) => U(i)) })).status === 400, 'daftar akun kosong, rusak, atau lebih dari 50 ditolak');
+kirim = []; const d = await minta('tandai', { user_ids: [U(1)], lain: 'x' });
+ok(d.status === 200 && d.headers.get('Cache-Control') === 'no-store' && JSON.stringify(kirim[0].p_args) === JSON.stringify({ user_ids: [U(1)] }), 'hanya isian yang dikenal diteruskan');
+console.log(gagal ? `\n${gagal} gagal` : '\nSemua lulus');
+process.exit(gagal ? 1 : 0);

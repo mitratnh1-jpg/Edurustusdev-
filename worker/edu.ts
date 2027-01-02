@@ -5,6 +5,7 @@ import { sadiraConfig, sadiraCall } from './sadira-admin';
 import { costsReport, eduDaily, reconcile, setCostCfg } from './edu-cost';
 import { handleHealth, healthReport } from './health';
 import { laporanKeamanan } from './keamanan';
+import { handleKeaktifan, hitungKeaktifan } from './keaktifan';
 import { notifyHealth } from './notif';
 import { reportPageId } from './contact';
 import { handleLib, libPublic, libExport, purgeLibrary } from './library';
@@ -896,6 +897,7 @@ export async function handleEduAdmin(env: Env, actor: string, method: string, su
     return r.ok ? json({ ok: true, result: r.data }) : json({ error: 'upstream', detail: r.detail }, r.status);
   }
   if (method === 'POST' && sub === 'aturan') return aturan(env, actor, payload, ctx);
+  if (method === 'POST' && sub === 'keaktifan') return handleKeaktifan(env, actor, payload);
   if (method === 'POST' && sub === 'pages') {
     const act = String(payload?.action || ''), g = (payload?.args && typeof payload.args === 'object' ? payload.args : {}) as Row, id = reportPageId(g.page), reason = clip(g.reason, 300).trim();
     if (act !== 'info' && act !== 'takedown') return json({ error: 'invalid', detail: 'Aksi tidak dikenal.' }, 400);
@@ -959,6 +961,7 @@ export async function eduCleanup(env: Env): Promise<void> {
     env.DB.prepare('DELETE FROM activity_logs WHERE id IN (SELECT id FROM activity_logs WHERE created_at < ? ORDER BY created_at LIMIT 5000)').bind(ago(730)),
   ]);
   if (!sadiraConfig(env)) return;
+  await hitungKeaktifan(env, SYSTEM).catch(e => console.error('keaktifan', e instanceof Error ? e.message : e));
   const cur = await env.DB.prepare("SELECT v FROM edu_kv WHERE k = 'purge_cursor'").first<Row>().catch(() => null);
   const from = UUID_RE.test(String(cur?.v || '').replace(/"/g, '')) ? String(cur!.v).replace(/"/g, '') : '';
   const ada = new Set(((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<Row>()).results || []).map(x => String(x.name)));

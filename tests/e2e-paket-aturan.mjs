@@ -124,7 +124,7 @@ for (const lebar of [1280, 320]) {
   p.on('pageerror', e => galat.push(e.message)); p.on('dialog', d => d.accept());
   await c.route(u => !u.href.startsWith(ORIGIN), r => r.fulfill({ body: '' }));
   const O = '66666666-6666-4666-8666-666666666666', S = 'a'.repeat(64);
-  let hilang = 1, menunggu = true, belum = true; const minta = [];
+  let hilang = 1, menunggu = true, belum = true, dihitung = false, ditandai = false; const minta = [];
   const order = { order_id: O, reference: 'EDU-UJI-9', plan_name: 'PRO Guru', email: 'guru9@uji.invalid', school_name: null, base_amount: 319000, unique_code: 700, total_amount: 319700, status: 'submitted', sender_name: 'Guru', transfer_date: '2026-12-20', review_note: null, created_at: '2026-12-20T00:00:00Z', expires_at: '2026-12-27T00:00:00Z', verified_at: null, submitted_at: '2026-12-23T00:00:00Z' };
   const W = '77777777-7777-4777-8777-777777777777', akun = (id, email, state, menit, lain = {}) => ({ user_id: id, email, name: '', provider: 'google', created_at: new Date(Date.now() - menit * 6e4).toISOString(), last_sign_in_at: null, state, plan_name: null, valid_until: null, classes: 0, students: 0, paid_total: 0, schools: null, sadira: 'none', sadira_free_used: 0, tier: null, source: null, ...lain });
   const pendaftar = [akun(W.replace(/7$/, '1'), 'guru.otomatis@guru.smp.belajar.id', 'trial', 2, { tier: 'gratis', source: 'gratis' }), akun(W, 'baru@uji.invalid', 'pending', 95, { name: 'Guru Baru' }), akun(W.replace(/7$/, '2'), 'belum@uji.invalid', 'pending', 200, { provider: 'email' })];
@@ -138,6 +138,14 @@ for (const lebar of [1280, 320]) {
     if (u.endsWith('/edu/aturan')) return J({ ok: true, result: d.action === 'blokir_daftar' ? { rows: [{ sidik: S, email: 'curang@uji.invalid', user_id: null, actor: 'admin@uji.invalid', reason: 'akun ganda', at: '2026-12-20T00:00:00Z' }] } : { email: 'guru9@uji.invalid' } });
     if (u.endsWith('/edu/users')) return J({ result: { ...kosong, total: 4, all: 4, rows: [...pendaftar.filter(x => !(x.user_id === W && !menunggu)).map(x => x.email === 'belum@uji.invalid' && !belum ? { ...x, state: 'trial', tier: 'gratis', source: 'gratis' } : x), ...(menunggu ? [] : [{ ...pendaftar[1], state: 'trial', tier: 'gratis', source: 'gratis' }]), { user_id: UID, email: 'guru@uji.invalid', name: 'Guru', provider: 'email', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, state: 'guru', plan_name: 'PRO Guru', valid_until: null, classes: 1, students: 1, paid_total: 0, schools: null, sadira: 'none', sadira_free_used: 0, tier: 'guru', source: 'bayar' }] } });
     if (u.endsWith('/admin/notif')) return J({ items: [{ id: 'kabar-1', kind: 'signup', title: 'Pendaftar baru', body: 'baru@uji.invalid', created_at: new Date().toISOString() }], unread: 1, last_read: '', live: false });
+    if (u.endsWith('/admin/edu/keaktifan')) {
+      const G = { user_id: W, email: 'belum.mulai.nama.panjang@uji.invalid', name: 'Guru Belum Mulai', created_at: '2026-11-01T00:00:00Z', hari30: 0, terakhir: null, apps: [], dikirimi_at: null, tolak: false, boleh: true };
+      if (d.action === 'hitung') { dihitung = true; return J({ ok: true, result: { ok: true, guru: 3 } }); }
+      if (d.action === 'alamat') return J({ result: ditandai ? { sisa: 0, rows: [] } : { sisa: 1, rows: [{ user_id: W, email: G.email }] } });
+      if (d.action === 'tandai' || d.action === 'batal') { ditandai = d.action === 'tandai'; return J({ result: { ok: true, jumlah: 1 } }); }
+      if (d.action !== 'daftar') return J({ result: { ok: true, jumlah: 1 } });
+      return J({ result: { dihitung: dihitung ? new Date().toISOString() : null, jumlah: { sering: 12, sesekali: 7, pasif: 3, belum: 1, baru: 2 }, belum_konfirmasi: 4, total: 1, page: 0, limit: 25, bisa_dikirimi: ditandai ? 0 : 1, rows: d.args.kelompok === 'sering' ? [{ ...G, name: '', email: 'rajin@uji.invalid', hari30: 9, terakhir: '2027-01-01', apps: ['hadir', 'quiz-studio'] }] : [{ ...G, dikirimi_at: ditandai ? new Date().toISOString() : null, boleh: !ditandai }] } });
+    }
     if (u.endsWith('/admin/edu/keamanan')) return J({ batas: 20, hari: 30, jam: [{ jam: new Date().toISOString().slice(0, 13), akses: 1200, sering: 30, tebak: 4, pindai: 60 }], ip: [{ ip: '2001:db8:0:0::/64', negara: 'ID', jumlah: 1260, akses: 1200, sering: 0, tebak: 0, pindai: 60, jalur: '/wp-login.php', terakhir: new Date().toISOString() }] });
     if (u.endsWith('/admin/edu/summary')) return J({ configured: true, payments_waiting: 1, signups_waiting: menunggu ? 1 : 0, reports_new: 1 });
     if (u.endsWith('/admin/edu') && d?.action === 'user_detail') return J({ result: { user_id: UID, email: 'guru@uji.invalid', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, entitlement: ME.entitlement, account: null, subscriptions: [{ id: 1, plan: 'guru', name: 'PRO Guru', school_id: null, school_name: null, starts_at: '2026-01-01T00:00:00Z', ends_at: '2027-01-01T00:00:00Z', source: 'payment', actor: null, note: null }], orders: [], schools: [], audit: [] } });
@@ -201,6 +209,27 @@ for (const lebar of [1280, 320]) {
   ok(e.length === 2 && e[0].args.grant_key === e[1].args.grant_key, `admin ${lebar} px: perpanjangan ulang setelah koneksi putus memakai kunci yang sama`);
   await p.keyboard.press('Escape');
   ok(await p.locator('dialog').waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false), `admin ${lebar} px: detail akun ditutup dengan Escape`);
+  ok(!minta.some(x => /keaktifan/.test(x)), `admin ${lebar} px: keaktifan dimuat hanya saat dibuka`);
+  const ak = p.locator('#edu-keaktifan'); await ak.locator('summary').click();
+  await ak.getByText(/belum pernah dihitung/).waitFor({ timeout: 10000 }); await ak.getByRole('button', { name: 'Hitung sekarang' }).click();
+  await ak.getByText('Guru Belum Mulai').waitFor({ timeout: 10000 });
+  ok(await lebarAman(p), `admin ${lebar} px: panel keaktifan tidak melebar`); await ak.scrollIntoViewIfNeeded(); await foto(p, `admin-keaktifan-${lebar}`);
+  await ak.getByRole('button', { name: /Sering aktif/ }).click(); await ak.getByText('rajin@uji.invalid').waitFor({ timeout: 10000 });
+  ok(/Terakhir aktif 1 Januari 2027, 9 hari dalam 30 hari/.test(await ak.innerText()) && /Hadir, Quiz Studio/.test(await ak.innerText()), `admin ${lebar} px: kelompok sering aktif menampilkan kegiatan terakhir dan aplikasi`);
+  await ak.getByRole('button', { name: /Belum mulai/ }).click(); await ak.getByText('Guru Belum Mulai').waitFor({ timeout: 10000 });
+  await ak.getByRole('button', { name: 'Tulis email (1)' }).click(); await ak.getByLabel('Judul').fill('Halo & selamat datang');
+  const gm = ak.getByRole('link', { name: 'Buka Gmail untuk 1 guru' }); await gm.waitFor({ timeout: 10000 });
+  const tuju = new URL(await gm.getAttribute('href'));
+  ok(tuju.hostname === 'mail.google.com' && tuju.searchParams.get('bcc') === 'belum.mulai.nama.panjang@uji.invalid' && !tuju.searchParams.get('to') && tuju.searchParams.get('su') === 'Halo & selamat datang' && /BERHENTI/.test(tuju.searchParams.get('body')), `admin ${lebar} px: alamat masuk BCC, judul dan cara berhenti ikut`);
+  const surel = await ak.getByRole('link', { name: 'Buka aplikasi email' }).getAttribute('href');
+  ok(surel.startsWith('mailto:?bcc=belum.mulai.nama.panjang%40uji.invalid&subject=Halo%20%26%20selamat%20datang&body='), `admin ${lebar} px: aplikasi email juga memakai BCC`);
+  ok(await lebarAman(p), `admin ${lebar} px: formulir email tidak melebar`); await ak.locator('#edu-ajakan').scrollIntoViewIfNeeded(); await foto(p, `admin-ajakan-${lebar}`);
+  const [tab] = await Promise.all([c.waitForEvent('page', { timeout: 10000 }), gm.click()]); await tab.waitForURL(/mail\.google\.com/, { timeout: 10000 }); await tab.close();
+  await ak.getByText(/1 guru ditandai sudah dikirimi/).waitFor({ timeout: 10000 });
+  ok(kirim.some(x => x.action === 'tandai' && x.args.user_ids.join() === W) && await ak.getByRole('button', { name: 'Tulis email (0)' }).isDisabled(), `admin ${lebar} px: Gmail terbuka dan guru ditandai`);
+  await ak.getByRole('button', { name: /batalkan tanda/ }).click(); await ak.getByText('Tanda dibatalkan.').waitFor({ timeout: 10000 });
+  await ak.getByRole('button', { name: 'Jangan dikirimi belum.mulai.nama.panjang@uji.invalid' }).click(); await p.waitForTimeout(300);
+  ok(kirim.some(x => x.action === 'batal') && kirim.some(x => x.action === 'tolak' && x.args.user_ids.join() === W), `admin ${lebar} px: tanda bisa dibatalkan, guru bisa dikecualikan`);
   const db = p.locator('#edu-blokir'); await db.locator('summary').click();
   await db.getByRole('button', { name: 'Buka blokir' }).click(); await db.getByLabel(/Alasan/).fill('sudah diperiksa'); await foto(p, `admin-blokir-${lebar}`);
   await db.getByRole('button', { name: 'Izinkan email ini lagi' }).click();
