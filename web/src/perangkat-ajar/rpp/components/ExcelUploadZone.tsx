@@ -547,13 +547,37 @@ export const ExcelUploadZone: React.FC<ExcelUploadZoneProps> = ({
                           </div>
                           <div>
                             <label className="text-[10px] font-black text-amber-950 block mb-0.5">
-                              Sintaks Inti (Meaningful & Joyful):
+                              Sintaks Inti 1 (Memahami):
                             </label>
                             <textarea
                               rows={2}
                               value={rpp.sintaksInti1 || ''}
                               onChange={(e) => handleUpdateRppRow(i, 'sintaksInti1', e.target.value)}
                               placeholder="Eksplorasi data, unjuk kerja, praktik kolaboratif..."
+                              className="w-full px-2 py-1 border border-neutral-300 rounded text-[11px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-black text-amber-950 block mb-0.5">
+                              Sintaks Inti 2 (Mengaplikasi):
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={rpp.sintaksInti2 || ''}
+                              onChange={(e) => handleUpdateRppRow(i, 'sintaksInti2', e.target.value)}
+                              placeholder="Murid memakai pengetahuan dalam situasi nyata..."
+                              className="w-full px-2 py-1 border border-neutral-300 rounded text-[11px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-black text-amber-950 block mb-0.5">
+                              Sintaks Inti 3 (Merefleksi):
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={rpp.sintaksInti3 || ''}
+                              onChange={(e) => handleUpdateRppRow(i, 'sintaksInti3', e.target.value)}
+                              placeholder="Kosong = disusun otomatis: proses, hasil, rencana belajar mandiri"
                               className="w-full px-2 py-1 border border-neutral-300 rounded text-[11px]"
                             />
                           </div>

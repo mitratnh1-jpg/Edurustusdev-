@@ -1,3 +1,4 @@
+import { JURNAL_REFLEKSI } from './standarProses';
 import {
   ExcelRawRow,
   ExcelRppRawRow,
@@ -322,13 +323,17 @@ export function pisahKesiapan(text?: string): { minat: string; gaya: string; lin
 }
 
 /** Pisahkan sel Kemitraan: "Mitra DUDI: ... Peran Ortu: ..." */
-export function pisahKemitraan(text?: string): { mitra: string; ortu: string } {
-  const t = (text || '').trim();
-  const buangLabel = (x: string) => x.replace(/^\s*mitra(?:\s+dudi|\s+industri)?\s*[:：]\s*/i, '').replace(/[\s.;|,]+$/, '').trim();
-  if (!t) return { mitra: '', ortu: '' };
-  const m = /(?:peran\s+)?(?:orang\s*tua|ortu|wali)(?:\s*\/\s*wali)?\s*[:：]/i.exec(t);
-  if (!m) return { mitra: buangLabel(t), ortu: '' };
-  return { mitra: buangLabel(t.slice(0, m.index)), ortu: t.slice(m.index + m[0].length).trim() };
+export function pisahKemitraan(text?: string): { mitra: string; ortu: string; rekan: string } {
+  const t = (text || '').trim(), out = { mitra: '', ortu: '', rekan: '' };
+  if (!t) return out;
+  const re = /(?:peran\s+)?(?:(rekan\s+guru|sesama\s+guru)|(orang\s*tua|ortu|wali)(?:\s*\/\s*wali)?)\s*[:：]/gi;
+  const temu = [...t.matchAll(re)];
+  out.mitra = t.slice(0, temu[0]?.index ?? t.length).replace(/^\s*mitra(?:\s+dudi|\s+industri)?\s*[:：]\s*/i, '').replace(/[\s.;|,]+$/, '').trim();
+  temu.forEach((m, k) => {
+    const isi = t.slice(m.index + m[0].length, temu[k + 1]?.index).trim();
+    if (m[1]) out.rekan ||= isi; else out.ortu ||= isi;
+  });
+  return out;
 }
 
 /**
@@ -480,6 +485,7 @@ export function generatePerangkatAjarFromRpp(
                     : ['Mendukung kegiatan luar kelas (pengambilan data, observasi lingkungan, wawancara, dan dokumentasi).'],
                   terkaitMetode: 'Menjadi penguat dan pendamping pembelajaran dari rumah.',
                 },
+                rekanGuru: kem.rekan || undefined,
               },
               lingkunganBelajar: {
                 ruangFisik: lingk.fisik.length > 0 ? lingk.fisik : [
@@ -528,6 +534,7 @@ export function generatePerangkatAjarFromRpp(
                 `Guru membimbing murid mengaplikasikan konsep ${materi} pada permasalahan nyata dan mengulang prosedur teknis dengan berkesadaran, bermakna, dan menggembirakan.`,
               penguatanKonsep: 'Setiap kelompok mempresentasikan cara pemecahan masalah dengan percaya diri, saling melengkapi dan mendiskusikan variasi solusi.',
             },
+            merefleksi: row.sintaksInti3 || undefined,
           },
           kegiatanPenutup: {
             refleksiIndividu321: {
@@ -624,6 +631,12 @@ export function generatePerangkatAjarFromRpp(
         deskripsiPembelajaran: row.deskripsiPembelajaran || undefined,
         kondisiKelas: row.kondisiKelas || undefined,
         saranaPrasarana: row.saranaPrasarana || undefined,
+        salingMemuliakan: row.salingMemuliakan || undefined,
+        suasanaBelajar: row.suasanaBelajar || undefined,
+        peranGuru: row.peranGuru || undefined,
+        pemanfaatanNondigital: row.pemanfaatanNondigital || undefined,
+        kaitanPkl: row.kaitanPkl || undefined,
+        keselarasanAsesmen: row.keselarasanAsesmen || undefined,
         apersepsiPemantik: row.apersepsiPemantik || undefined,
         materiLampiran: row.materiLampiran || undefined,
         lkpdIsi: row.lkpdIsi || undefined,
@@ -638,11 +651,7 @@ export function generatePerangkatAjarFromRpp(
             { no: 3, aspek: 'Efektivitas Waktu', refleksi: 'Apakah alokasi waktu yang direncanakan cukup untuk praktik dan refleksi?' },
           ],
           refleksiPesertaDidik: {
-            pertanyaanJurnal: [
-              'Bagian mana dari pelajaran hari ini yang paling kalian senangi?',
-              'Tantangan apa yang paling sulit kalian hadapi saat praktik kerja?',
-              'Apa komitmen kalian untuk meningkatkan hasil belajar pada pertemuan berikutnya?',
-            ],
+            pertanyaanJurnal: [...JURNAL_REFLEKSI],
             angketEmoticon: [
               { no: 1, kompetensi: `Pemahaman konsep ${materi}` },
               { no: 2, kompetensi: 'Keterampilan praktik dan penerapan prosedur' },
@@ -1029,10 +1038,7 @@ function generateRppForMaterial(
           { no: 3, aspek: 'Umpan Balik', refleksi: 'Apakah murid telah mencapai penguasaan tujuan pembelajaran yang ingin dicapai?' },
         ],
         refleksiPesertaDidik: {
-          pertanyaanJurnal: [
-            `Apakah saya sudah dapat memahami konsep inti ${materi} dalam berbagai bentuk representasi?`,
-            `Apakah saya dapat menerapkan dan menganalisis ${materi} dalam pemecahan masalah nyata di lingkungan saya?`,
-          ],
+          pertanyaanJurnal: [...JURNAL_REFLEKSI],
           angketEmoticon: [
             { no: 1, kompetensi: 'Bapak/Ibu guru mengajar kami dengan berbagai cara pembelajaran yang menyenangkan dan penuh perhatian.' },
             { no: 2, kompetensi: 'Bapak/Ibu guru menggunakan media dan peralatan belajar yang bermacam-macam dan interaktif.' },

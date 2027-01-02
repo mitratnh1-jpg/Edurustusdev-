@@ -17,6 +17,8 @@ import { parseApersepsi, parseMateriLampiran } from '../../materi/utils/aperseps
 import { untukCetak } from '../../materi/utils/slideKaya';
 import { adaIsiLkpd, parseLkpd } from '../../materi/utils/lkpd';
 import { LkpdCetak } from './LkpdCetak';
+import { PenilaianProses } from './PenilaianProses';
+import { standarProses, tigaPengalaman, type ButirLabel } from '../utils/standarProses';
 import { LampiranHtml } from './LampiranHtml';
 import { adaIsiHtml, normalisasiSrcGambar } from '../utils/lampiranHtml';
 import { kolomRekap, rubrikAdaTabel } from '../utils/rubrikEdit';
@@ -33,7 +35,7 @@ export interface PrintableDocumentProps {
   identity: SchoolIdentity;
   atpList: AlurTujuanPembelajaranItem[];
   modulAjarList: ModulAjarData[];
-  documentMode?: 'atp_only' | 'modul_selected' | 'lampiran_selected' | 'modul_all' | 'both_separate';
+  documentMode?: 'atp_only' | 'modul_selected' | 'lampiran_selected' | 'modul_all' | 'both_separate' | 'penilaian_proses';
   selectedModulIndex?: number;
   activeFilter?: 'all' | 'atp' | 'modul' | 'all_modul' | 'lkpd';
   activeModulIndex?: number;
@@ -650,6 +652,21 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   };
 
   // Render RPP Pendekatan Deep Learning strictly adhering to official format in Landscape F4
+  const barisStandar = (judul: string, butir: ButirLabel[]) => (
+    <tr className="border-t border-black">
+      <td className="dok-label w-56 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">{judul}</td>
+      <td className="p-2.5 text-neutral-800 space-y-1">
+        {butir.map((b) => (
+          <div key={b.label} className="rpp-kv">
+            <span className="font-bold text-neutral-800">{b.label}</span>
+            <span className="font-bold text-center text-neutral-900">:</span>
+            <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={b.isi} badgeStyle="number" badgeColor="neutral" /></div>
+          </div>
+        ))}
+      </td>
+    </tr>
+  );
+
   const renderRppDeepLearning = (modul: ModulAjarData, index: number, isMultiPrint = false) => {
     const rpp = modul.rppFormat;
     const pMendalam = rpp.perencanaanMendalam;
@@ -659,6 +676,8 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
     const langkahAwal = getLangkahKegiatanAwal(langkah, modul.judulMateri);
     const asesmen = rpp.asesmen;
     const lampiran = rpp.lampiran;
+    const sp = standarProses(modul, identity);
+    const alami = tigaPengalaman(langkah.kegiatanInti);
     // Bila guru memilih bentuk refleksi tanpa 3-2-1, blok 3-2-1 bawaan tidak dicetak
     const daftarRefleksi = parseRefleksi(rpp.bentukRefleksi);
     const pakai321 = daftarRefleksi.length === 0 || daftarRefleksi.some((rf) => /3\s*[-–]\s*2\s*[-–]\s*1/.test(rf.nama));
@@ -967,6 +986,13 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                           <li><strong>Terkait Metode Belajar:</strong> {desain.kerangkaPembelajaran.kemitraanPembelajaran.orangTuaWali.terkaitMetode}</li>
                         </ul>
                       </div>
+                      <div className="bg-neutral-50/60 p-2 rounded-lg border border-neutral-200">
+                        <div className="flex items-start gap-1.5 mb-1.5">
+                          <span className="inline-flex items-center justify-center shrink-0 mt-[1px] font-mono font-bold text-[10px] min-w-[18px] h-[18px] rounded bg-purple-100 text-purple-950 border border-purple-300 print:border-black">3</span>
+                          <strong className="text-neutral-900">Rekan Guru</strong>
+                        </div>
+                        <ul className="list-disc pl-6 space-y-0.5 text-xs text-neutral-800"><li>{sp.rekanGuru}</li></ul>
+                      </div>
                     </td>
                   </tr>
                   <tr className="border-b border-neutral-300">
@@ -1020,17 +1046,27 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                   </tr>
                   <tr>
                     <td className="dok-label w-56 py-2.5 pr-2.5 pl-7 font-semibold align-top bg-neutral-50/70 border-r border-black text-neutral-900">
-                      4) Pemanfaatan Digital
+                      4) Pemanfaatan Teknologi
                     </td>
-                    <td className="p-2.5 text-neutral-800">
-                      <ReadableColumnPoints
-                        content={desain.kerangkaPembelajaran.pemanfaatanDigital}
-                        badgeColor="blue"
-                        badgeStyle="number"
-                        className="space-y-1"
-                      />
+                    <td className="p-2.5 text-neutral-800 space-y-1.5">
+                      {([['Digital', desain.kerangkaPembelajaran.pemanfaatanDigital], ['Nondigital', sp.nondigital]] as [string, string[]][]).map(([label, isi]) => (
+                        <div key={label} className="rpp-kv">
+                          <span className="font-bold text-neutral-800">{label}</span>
+                          <span className="font-bold text-center text-neutral-900">:</span>
+                          <div className="text-neutral-900 pl-1"><ReadableColumnPoints content={isi} badgeStyle="number" badgeColor="blue" className="space-y-1" /></div>
+                        </div>
+                      ))}
                     </td>
                   </tr>
+                  {barisStandar('f. Saling Memuliakan', sp.mulia)}
+                  {barisStandar('g. Suasana Belajar', sp.suasana)}
+                  {barisStandar('h. Peran Guru', sp.peran)}
+                  {sp.pkl && (
+                    <tr className="border-t border-black">
+                      <td className="dok-label w-56 p-2.5 font-bold align-top bg-neutral-50/70 border-r border-black">i. Kaitan dengan PKL</td>
+                      <td className="p-2.5 text-neutral-800">{sp.pkl}</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1103,7 +1139,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                       <p className="font-bold text-neutral-900 mb-1">a. Memahami (bermakna-menggembirakan)</p>
                       <div className="pl-4">
                       <FormattedInstruction
-                        text={langkah.kegiatanInti.memahamiBermaknaMenggembirakan.instruksiGuru}
+                        text={alami.memahami}
                         className="mb-2"
                       />
 
@@ -1164,14 +1200,18 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
                     </div>
 
                     <div className="pt-2 border-t border-neutral-200">
-                      <p className="font-bold text-neutral-900 mb-1">b. Merefleksi (berkesadaran - bermakna)</p>
+                      <p className="font-bold text-neutral-900 mb-1">b. Mengaplikasi (bermakna-menggembirakan)</p>
                       <div className="pl-4">
-                        <FormattedInstruction text={langkah.kegiatanInti.merefleksiBerkesadaranBermakna.instruksiAplikasi} />
+                        <FormattedInstruction text={alami.mengaplikasi} />
                         <FormattedInstruction
                           text={langkah.kegiatanInti.merefleksiBerkesadaranBermakna.penguatanKonsep}
                           className="mt-1.5 !text-neutral-700"
                         />
                       </div>
+                    </div>
+                    <div className="pt-2 border-t border-neutral-200">
+                      <p className="font-bold text-neutral-900 mb-1">c. Merefleksi (berkesadaran-bermakna)</p>
+                      <div className="pl-4"><FormattedInstruction text={alami.merefleksi} /></div>
                     </div>
                   </td>
                 </tr>
@@ -1454,6 +1494,31 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
               </p>
             )}
           </div>
+          <div className="space-y-1.5 pt-2 pl-4">
+            <h5 className="font-bold text-xs text-neutral-900">d. Keselarasan Tujuan, Teknik, dan Instrumen</h5>
+            <div className="border border-black overflow-hidden rpp-table-wrap bg-white">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-neutral-100 border-b border-black font-bold">
+                    <th className="p-1.5 border-r border-black w-10 text-center">TP</th>
+                    <th className="p-1.5 border-r border-black text-left">Tujuan Pembelajaran</th>
+                    <th className="p-1.5 border-r border-black text-left w-1/4">Teknik Asesmen</th>
+                    <th className="p-1.5 text-left w-1/4">Instrumen</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {sp.selaras.map((b, i) => (
+                    <tr key={i}>
+                      <td className="p-1.5 border-r border-neutral-300 text-center font-bold align-top">{i + 1}</td>
+                      <td className="p-1.5 border-r border-neutral-300 align-top">{b.tp}</td>
+                      <td className="p-1.5 border-r border-neutral-300 align-top">{b.teknik}</td>
+                      <td className="p-1.5 align-top">{b.instrumen}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         {/* F. PENGAYAAN DAN REMEDIAL */}
@@ -1605,6 +1670,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
       )}
 
       <div className="relative z-10 space-y-10">
+        {effectiveMode === 'penilaian_proses' && <PenilaianProses identity={identity} kop={renderKopSurat} judul={renderHeaderDokumen} />}
         {/* DOKUMEN 1: ALUR TUJUAN PEMBELAJARAN (ATP) */}
         {showAtp && (
           <section className="space-y-4">

@@ -51,7 +51,8 @@ export const RPP_TEMPLATE_HEADERS: string[] = [
   'Pemanfaatan Digital',
   'Sintaks Pendahuluan (Mindful)',
   'Sintaks Inti 1 (Memahami & Eksplorasi)',
-  'Sintaks Inti 2 (Mengaplikasi & Merefleksi)',
+  'Sintaks Inti 2 (Mengaplikasi)',
+  'Sintaks Inti 3 (Merefleksi)',
   'Sintaks Penutup',
   'Asesmen Awal (Diagnostik)',
   'Asesmen Proses (Formatif)',
@@ -74,9 +75,15 @@ export const RPP_TEMPLATE_HEADERS: string[] = [
   'Deskripsi Pembelajaran',
   'Kondisi Kelas',
   'Sarana Prasarana & Lingkungan',
+  'Saling Memuliakan',
+  'Suasana Belajar',
+  'Peran Guru',
+  'Pemanfaatan Nondigital',
+  'Kaitan PKL (SMK)',
+  'Keselarasan Asesmen',
 ];
 
-export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 12, 28, 35, 35, 30, 30, 32, 30, 28, 45, 45, 45, 40, 32, 35, 35, 35, 45, 32, 40, 32, 40, 45, 50, 70, 50, 70, 35, 45, 45, 35, 50, 60, 60, 40, 32, 40, 60, 45, 40, 45];
+export const RPP_TEMPLATE_WIDTHS: number[] = [8, 28, 45, 45, 35, 35, 16, 8, 8, 12, 28, 35, 35, 30, 30, 32, 30, 28, 45, 45, 45, 45, 40, 32, 35, 35, 35, 45, 32, 40, 32, 40, 45, 50, 70, 50, 70, 35, 45, 45, 35, 50, 60, 60, 40, 32, 40, 60, 45, 40, 45, 45, 45, 45, 35, 40, 50];
 
 /**
  * Mengurai isi lembar kerja (array of arrays) menjadi baris CP/ATP/RPP.
@@ -208,6 +215,13 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         // Kolom LKPD dicek paling dulu: "LKPD Tujuan" juga mengandung "tujuan", dst.
         const kolomLkpd = LKPD_KOLOM.find((l) => normalizeKey(l.header) === key);
         if (kolomLkpd) colMap[`lkpd_${kolomLkpd.bagian}`] = idx;
+        else if (key.includes('inti3') || /^merefleksi/.test(key)) colMap['sintaksInti3'] = idx;
+        else if (key.includes('memuliakan') || key.includes('olahpikir')) colMap['salingMemuliakan'] = idx;
+        else if (key.startsWith('suasana')) colMap['suasanaBelajar'] = idx;
+        else if (key.startsWith('peranguru')) colMap['peranGuru'] = idx;
+        else if (key.includes('nondigital')) colMap['pemanfaatanNondigital'] = idx;
+        else if (key.includes('kaitanpkl') || key.includes('praktikkerjalapangan')) colMap['kaitanPkl'] = idx;
+        else if (key.includes('keselarasan')) colMap['keselarasanAsesmen'] = idx;
         // Kolom baru dicek paling awal: "Kondisi Kelas" mengandung "kelas" dan "Sarana Prasarana & Lingkungan"
         // mengandung "lingkungan", sehingga akan tertimpa kolom lama bila dicek belakangan.
         else if (key.includes('pendekatanbahasa') || key.includes('pendekatanlinguistik')) colMap['pendekatanBahasa'] = idx;
@@ -385,6 +399,7 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         sintaksPendahuluan: sintaksAwalVal,
         sintaksInti1: sintaksInti1Val,
         sintaksInti2: sintaksInti2Val,
+        sintaksInti3: teksSel('sintaksInti3'),
         sintaksPenutup: sintaksPenutupVal,
         asesmenAwal: asesmenAwalVal,
         asesmenProses: asesmenProsesVal,
@@ -407,6 +422,12 @@ export function parseWorksheetRows(rawAoA: any[][], defaults: DefaultUnggahan = 
         deskripsiPembelajaran: deskripsiPembelajaranVal,
         kondisiKelas: kondisiKelasVal,
         saranaPrasarana: saranaPrasaranaVal,
+        salingMemuliakan: teksSel('salingMemuliakan'),
+        suasanaBelajar: teksSel('suasanaBelajar'),
+        peranGuru: teksSel('peranGuru'),
+        pemanfaatanNondigital: teksSel('pemanfaatanNondigital'),
+        kaitanPkl: teksSel('kaitanPkl'),
+        keselarasanAsesmen: teksSel('keselarasanAsesmen'),
       });
     }
   }
@@ -488,12 +509,13 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['Karakteristik Materi', 'Opsional', 'Sifat materi (konseptual, prosedural, praktik, dll).'],
   ['Dimensi Profil Lulusan', 'Opsional', 'Pisahkan dengan koma, mis. Penalaran Kritis, Kreativitas, Kolaborasi.'],
   ['Metode & Model', 'Opsional', 'Mis. PBL, PjBL, Discovery Learning.'],
-  ['Kemitraan & Orang Tua', 'Opsional', 'Format: "Mitra: ... Peran Ortu: ...". Mitra bisa narasumber, komunitas, atau dunia kerja.'],
+  ['Kemitraan & Orang Tua', 'Opsional', 'Format: "Mitra: ... Peran Ortu: ... Rekan Guru: ...". Mitra bisa narasumber, komunitas, atau dunia kerja.'],
   ['Lingkungan Belajar', 'Opsional', 'Format: "Ruang Fisik: ... Ruang Virtual: ... Budaya Belajar: ... Penerapan Ruang Fisik: ... Penerapan Ruang Virtual: ... Penerapan Budaya Belajar: ...". Butir bernomor 1. 2. 3. dipisah baris baru. Bagian yang dikosongkan diisi otomatis.'],
   ['Pemanfaatan Digital', 'Opsional', 'Aplikasi/perangkat yang dipakai.'],
   ['Sintaks Pendahuluan (Mindful)', 'Opsional', 'Langkah kegiatan awal, satu langkah per baris atau bernomor.'],
   ['Sintaks Inti 1 (Memahami & Eksplorasi)', 'Opsional', 'Kegiatan inti bagian 1.'],
-  ['Sintaks Inti 2 (Mengaplikasi & Merefleksi)', 'Opsional', 'Kegiatan inti bagian 2.'],
+  ['Sintaks Inti 2 (Mengaplikasi)', 'Opsional', 'Kegiatan murid memakai pengetahuan dalam situasi nyata.'],
+  ['Sintaks Inti 3 (Merefleksi)', 'Opsional', 'Kegiatan murid menilai proses dan hasil belajarnya, lalu menyusun rencana belajar mandiri. Kosong = disusun otomatis.'],
   ['Sintaks Penutup', 'Opsional', 'Kegiatan penutup dan refleksi.'],
   ['Asesmen Awal (Diagnostik)', 'Opsional', 'Asesmen sebelum pembelajaran.'],
   ['Asesmen Proses (Formatif)', 'Opsional', 'Asesmen selama pembelajaran.'],
@@ -523,6 +545,12 @@ const PETUNJUK_KOLOM: [string, string, string][] = [
   ['Deskripsi Pembelajaran', 'Opsional', 'Gambaran pembelajaran yang diinginkan guru. Tampil di Identifikasi RPP dan slide pembuka HTML.'],
   ['Kondisi Kelas', 'Opsional', 'Jumlah murid, rentang kemampuan, dan kebiasaan belajar. Tampil di Identifikasi Kesiapan Murid RPP dan menjadi bahan penyesuaian kegiatan di HTML.'],
   ['Sarana Prasarana & Lingkungan', 'Opsional', 'Sarana, prasarana, dan lingkungan sekolah yang benar-benar tersedia. Tampil di Lingkungan Belajar RPP.'],
+  ['Saling Memuliakan', 'Opsional', 'Format: "Olah Pikir: ... Olah Hati: ... Olah Rasa: ... Olah Raga: ...", satu per baris. Bagian yang kosong disusun otomatis.'],
+  ['Suasana Belajar', 'Opsional', 'Format: "Aman dan Nyaman: ... Inklusif: ... Bakat dan Minat: ...", satu per baris.'],
+  ['Peran Guru', 'Opsional', 'Format: "Keteladanan: ... Pendampingan: ... Fasilitasi: ...", satu per baris.'],
+  ['Pemanfaatan Nondigital', 'Opsional', 'Alat, bahan, atau media bukan digital, satu per baris.'],
+  ['Kaitan PKL (SMK)', 'Opsional', 'Khusus SMK/MAK: hubungan materi dengan praktik kerja lapangan. Jenjang lain dikosongkan.'],
+  ['Keselarasan Asesmen', 'Opsional', 'Satu TP per baris, format: "TP 1 | teknik | instrumen". Kosong = disusun otomatis dari TP.'],
 ];
 
 /** Satu baris contoh terisi lengkap (netral untuk semua jenjang). Hanya tampil di lembar "Contoh". */
@@ -542,12 +570,13 @@ const CONTOH_BARIS: any[] = [
   'Materi konseptual dengan contoh konkret yang dapat diamati langsung.',
   'Penalaran Kritis, Kreativitas, Kolaborasi',
   'Problem-Based Learning (PBL)',
-  'Mitra: Petani atau pengelola sumber air di sekitar sekolah. Peran Ortu: Mendampingi pengamatan air di rumah.',
+  'Mitra: Petani atau pengelola sumber air di sekitar sekolah. Peran Ortu: Mendampingi pengamatan air di rumah. Rekan Guru: Guru seni rupa memberi masukan tentang model siklus air.',
   'Ruang Fisik:\n1. Ruang kelas dengan meja berkelompok\n2. Halaman sekolah\nRuang Virtual:\n1. Kelas daring sekolah\nBudaya Belajar:\n1. Budaya inkuiri dan berpikir kritis\n2. Budaya kolaboratif dan empatik\nPenerapan Ruang Fisik: Murid mengamati dan mencatat proses penguapan di halaman sekolah.\nPenerapan Ruang Virtual: Murid mengunggah foto hasil pengamatan ke kelas daring.\nPenerapan Budaya Belajar: Murid berdiskusi santun dan saling memberi masukan.',
   'Video pendek, gambar, dan lembar kerja digital',
   '1. Guru membuka dengan salam dan doa.\n2. Guru memeriksa kehadiran dan kesiapan murid.\n3. Guru menunjukkan video hujan dan bertanya: "Dari mana air hujan berasal?"\n4. Guru menyampaikan tujuan pembelajaran.',
   'Murid mengamati percobaan air yang dipanaskan dan didinginkan, lalu mencatat hasil pengamatan.',
   'Murid membuat model siklus air secara berkelompok dan mempresentasikannya.',
+  '1. Murid menilai bagian kerja kelompok yang berjalan baik dan yang sulit.\n2. Murid membandingkan modelnya dengan tujuan pembelajaran.\n3. Murid menulis satu hal yang akan dipelajari lagi di rumah.',
   'Murid menuliskan 3 hal yang dipelajari, 2 pertanyaan, dan 1 rencana tindak lanjut. Guru memberi penguatan.',
   'Tanya jawab lisan tentang pengalaman murid dengan hujan.',
   'Observasi diskusi kelompok dan ketepatan model yang dibuat.',
@@ -570,6 +599,12 @@ const CONTOH_BARIS: any[] = [
   'Pembelajaran berbasis percobaan sederhana yang menyenangkan; murid banyak bergerak, berdiskusi, dan mengamati langsung.',
   '28 murid dengan kemampuan beragam; 5 murid perlu pendampingan membaca; murid lebih aktif bila ada kegiatan praktik.',
   'Ruang kelas dengan proyektor, halaman sekolah yang bertaman, tidak ada laboratorium, sinyal internet terbatas.',
+  'Olah Pikir: Murid menjelaskan sebab air menguap.\nOlah Hati: Murid jujur mencatat hasil percobaan.\nOlah Rasa: Murid menghargai model buatan kelompok lain.\nOlah Raga: Murid bergerak mengamati air di halaman sekolah.',
+  'Aman dan Nyaman: Guru menjaga jarak aman dari air panas.\nInklusif: Murid yang perlu pendampingan membaca mendapat kartu bergambar.\nBakat dan Minat: Murid memilih membuat model, gambar, atau cerita.',
+  'Keteladanan: Guru menghemat air saat percobaan.\nPendampingan: Guru mendatangi tiap kelompok dengan pertanyaan penuntun.\nFasilitasi: Guru menyediakan video, gambar, dan percobaan sebagai pilihan sumber belajar.',
+  'Gelas, air, dan es batu\nKertas, pensil warna, dan karton',
+  '',
+  'TP 1 | Formatif: tes tertulis singkat | Soal latihan\nTP 2 | Sumatif: penilaian produk dan presentasi | Rubrik Presentasi Model',
 ];
 
 /** Baris keterangan (jenjang, mapel, kelas, fase, semester) di atas header, dibaca kembali saat diunggah. */
@@ -688,7 +723,7 @@ function tabelEksplorasiKeSel(t?: { judul: string; kolom: [string, string]; data
  * sehingga hasil unduhan bisa diunggah kembali tanpa kehilangan kolom (termasuk Tahapan Alur,
  * Tabel Eksplorasi, tautan, dan embed).
  */
-function bangunBarisData(
+export function bangunBarisData(
   modulList: ModulAjarData[],
   identity: SchoolIdentity,
   atpList?: AlurTujuanPembelajaranItem[]
@@ -713,7 +748,7 @@ function bangunBarisData(
     if (ident.dimensiProfilLulusan.komunikasi) profilList.push('Komunikasi');
 
     const peranOrtu = kerangka.kemitraanPembelajaran.orangTuaWali.peran.join(' ');
-    const kemitraan = `Mitra: ${kerangka.kemitraanPembelajaran.mitraIndustri.nama}${peranOrtu ? ` Peran Ortu: ${peranOrtu}` : ''}`;
+    const kemitraan = `Mitra: ${kerangka.kemitraanPembelajaran.mitraIndustri.nama}${peranOrtu ? ` Peran Ortu: ${peranOrtu}` : ''}${kerangka.kemitraanPembelajaran.rekanGuru ? ` Rekan Guru: ${kerangka.kemitraanPembelajaran.rekanGuru}` : ''}`;
 
     return [
       idx + 1,
@@ -737,6 +772,7 @@ function bangunBarisData(
       langkahToExcelCell(getLangkahKegiatanAwal(peng, m.judulMateri)),
       peng.kegiatanInti.memahamiBermaknaMenggembirakan.instruksiGuru,
       peng.kegiatanInti.merefleksiBerkesadaranBermakna.instruksiAplikasi,
+      peng.kegiatanInti.merefleksi || '',
       peng.kegiatanPenutup.kesimpulanDanPenguatan,
       ases.ringkasan.asesmenAwal,
       ases.ringkasan.asesmenProses,
@@ -759,6 +795,12 @@ function bangunBarisData(
       rpp.deskripsiPembelajaran || '',
       rpp.kondisiKelas || '',
       rpp.saranaPrasarana || '',
+      rpp.salingMemuliakan || '',
+      rpp.suasanaBelajar || '',
+      rpp.peranGuru || '',
+      rpp.pemanfaatanNondigital || '',
+      rpp.kaitanPkl || '',
+      rpp.keselarasanAsesmen || '',
     ];
   });
 }

@@ -57,7 +57,7 @@ const kontrasRendah = (p) => p.evaluate(() => {
   ok(await grup.getByRole('button', { name: 'Standar' }).getAttribute('aria-pressed') === 'true', 'bawaan tetap Standar');
   ok(await p.locator('.rt-paper[data-templat]').count() === 0, 'Standar tidak memakai gaya baru');
 
-  for (const dok of ['ATP', 'RPP + Lampiran', 'Lampiran saja', 'ATP + Semua RPP']) {
+  for (const dok of ['ATP', 'RPP + Lampiran', 'Lampiran saja', 'Penilaian Proses', 'ATP + Semua RPP']) {
     await pilih(p, 'Pilih dokumen', dok);
     await pilih(p, 'Templat cetak', 'Standar');
     const asli = await isi(p);

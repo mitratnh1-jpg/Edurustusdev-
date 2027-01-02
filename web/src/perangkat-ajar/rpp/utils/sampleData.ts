@@ -148,6 +148,8 @@ export const MAJOR_SAMPLES: MajorSample[] = [
           'Meaningful Learning: Murid berkelompok mengamati satu bundel bukti transaksi nyata perusahaan dagang, mengidentifikasi nama akun, menghitung nominal, menganalisis posisi debet/kredit, dan mengisi lembar kerja analisis.',
         sintaksInti2:
           'Joyful Learning: Setiap kelompok berlomba melakukan pencatatan ke lembar jurnal khusus berformat standar industri dengan pembagian peran terstruktur (analis bukti, pencatat jurnal, dan verifikator saldo), dilanjutkan verifikasi silang antar-kelompok.',
+        sintaksInti3:
+          '1. Murid mencatat langkah analisis bukti transaksi yang paling membantu dan yang paling sulit.\n2. Murid membandingkan jurnal kelompoknya dengan tujuan pembelajaran dan menandai salah catat.\n3. Murid menulis rencana latihan mandiri untuk akun yang masih sering tertukar.',
         sintaksPenutup:
           'Refleksi 3-2-1 & Kaizen: 3 akun yang paling sering tertukar debet/kreditnya, 2 langkah pencegahan salah catat, 1 komitmen ketelitian kerja akuntansi. Guru memberi penguatan konsep SAK EMKM.',
         asesmenAwal:
@@ -190,6 +192,8 @@ export const MAJOR_SAMPLES: MajorSample[] = [
           'Meaningful Learning: Murid membuka lembar profil usaha dagang dan mengikuti demonstrasi guru dalam membuat data baru perusahaan, menentukan periode akuntansi 13 bulan, serta menyusun struktur akun.',
         sintaksInti2:
           'Joyful Learning: Murid secara mandiri dan saling berpasangan (peer-tutoring) menyelesaikan penginputan 35 akun dan menguji saldo awal sampai Historical Balancing menunjukkan angka 0 (seimbang).',
+        sintaksInti3:
+          '1. Murid menilai cara kerjanya saat menginput akun dan langkah yang masih membingungkan.\n2. Murid memeriksa hasilnya dengan bukti Historical Balancing bernilai 0.\n3. Murid menulis rencana latihan mandiri untuk langkah yang belum dikuasai.',
         sintaksPenutup:
           'Refleksi 3-2-1: 3 menu utama yang dikuasai, 2 kendala saat import akun, 1 trik cepat mencari selisih saldo. Guru memberikan verifikasi dan file cadangan.',
         asesmenAwal:
@@ -232,6 +236,8 @@ export const MAJOR_SAMPLES: MajorSample[] = [
           'Meaningful Learning: Analisis slip gaji pegawai dengan variasi status kawin dan tanggungan anak (PTKP K/0, K/1, K/2), menghitung penghasilan neto dan PKP sesuai tarif UU HPP.',
         sintaksInti2:
           'Joyful Learning: Game simulasi "Konsultan Pajak Muda": murid bergantian memeriksa kebenaran pengisian formulir SPT rekan sekelas dan memberikan stempel validasi.',
+        sintaksInti3:
+          '1. Murid menilai bagian pengisian SPT yang mudah dan yang sulit.\n2. Murid membandingkan hasilnya dengan catatan pemeriksaan teman.\n3. Murid menulis rencana belajar mandiri tentang aturan pajak yang belum dipahami.',
         sintaksPenutup:
           'Refleksi 3-2-1: 3 aturan tarif PPh 21, 2 kendala penentuan PTKP, 1 kesadaran pentingnya taat pajak. Penguatan oleh guru.',
         asesmenAwal:
