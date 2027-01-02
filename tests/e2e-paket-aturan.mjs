@@ -138,6 +138,7 @@ for (const lebar of [1280, 320]) {
     if (u.endsWith('/edu/aturan')) return J({ ok: true, result: d.action === 'blokir_daftar' ? { rows: [{ sidik: S, email: 'curang@uji.invalid', user_id: null, actor: 'admin@uji.invalid', reason: 'akun ganda', at: '2026-12-20T00:00:00Z' }] } : { email: 'guru9@uji.invalid' } });
     if (u.endsWith('/edu/users')) return J({ result: { ...kosong, total: 4, all: 4, rows: [...pendaftar.filter(x => !(x.user_id === W && !menunggu)).map(x => x.email === 'belum@uji.invalid' && !belum ? { ...x, state: 'trial', tier: 'gratis', source: 'gratis' } : x), ...(menunggu ? [] : [{ ...pendaftar[1], state: 'trial', tier: 'gratis', source: 'gratis' }]), { user_id: UID, email: 'guru@uji.invalid', name: 'Guru', provider: 'email', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, state: 'guru', plan_name: 'PRO Guru', valid_until: null, classes: 1, students: 1, paid_total: 0, schools: null, sadira: 'none', sadira_free_used: 0, tier: 'guru', source: 'bayar' }] } });
     if (u.endsWith('/admin/notif')) return J({ items: [{ id: 'kabar-1', kind: 'signup', title: 'Pendaftar baru', body: 'baru@uji.invalid', created_at: new Date().toISOString() }], unread: 1, last_read: '', live: false });
+    if (u.endsWith('/admin/edu/keamanan')) return J({ batas: 20, hari: 30, jam: [{ jam: new Date().toISOString().slice(0, 13), akses: 1200, sering: 30, tebak: 4, pindai: 60 }], ip: [{ ip: '2001:db8:0:0::/64', negara: 'ID', jumlah: 1260, akses: 1200, sering: 0, tebak: 0, pindai: 60, jalur: '/wp-login.php', terakhir: new Date().toISOString() }] });
     if (u.endsWith('/admin/edu/summary')) return J({ configured: true, payments_waiting: 1, signups_waiting: menunggu ? 1 : 0, reports_new: 1 });
     if (u.endsWith('/admin/edu') && d?.action === 'user_detail') return J({ result: { user_id: UID, email: 'guru@uji.invalid', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: null, entitlement: ME.entitlement, account: null, subscriptions: [{ id: 1, plan: 'guru', name: 'PRO Guru', school_id: null, school_name: null, starts_at: '2026-01-01T00:00:00Z', ends_at: '2027-01-01T00:00:00Z', source: 'payment', actor: null, note: null }], orders: [], schools: [], audit: [] } });
     if (u.endsWith('/admin/edu') && d?.action === 'extend') { if (hilang-- > 0) return r.abort('connectionreset'); return J({ ok: true, result: { ok: true, replayed: true } }); }
@@ -221,6 +222,12 @@ for (const lebar of [1280, 320]) {
   await p.goBack(); ok(await p.locator('#edu-payments').waitFor({ timeout: 10000 }).then(() => true, () => false) && await menu('Pembayaran').getAttribute('aria-current') === 'page', `admin ${lebar} px: tombol kembali ke menu sebelumnya`);
   await p.goto(ORIGIN + '/admin/#/edu_pro/laporan/server'); await p.waitForFunction(() => [...document.querySelectorAll('.pro-lipat[open] > summary')].some(x => /Kesehatan server/.test(x.textContent)), null, { timeout: 10000 });
   ok(minta.some(x => x.endsWith('/health')), `admin ${lebar} px: kabar kesehatan server membuka bagiannya`);
+  ok(!minta.some(x => x.endsWith('/keamanan')), `admin ${lebar} px: keamanan dimuat hanya saat dibuka`);
+  await p.locator('.pro-lipat > summary', { hasText: 'Keamanan' }).click();
+  const aman = p.locator('#edu-keamanan'); await aman.waitFor({ timeout: 10000 });
+  const isiAman = await aman.innerText();
+  ok(/2001:db8:0:0::\/64/.test(isiAman) && /1\.200 salah akses · 60 mencari celah/.test(isiAman) && /1\.294/.test(isiAman) && await lebarAman(p), `admin ${lebar} px: jaringan mencurigakan tampil dan tidak melebar`);
+  await aman.scrollIntoViewIfNeeded(); await foto(p, `admin-keamanan-${lebar}`);
   await p.locator('.nt-bell').click(); await p.locator('.nt-item').first().click();
   ok(await p.locator('#edu-pendaftar').waitFor({ timeout: 10000 }).then(() => true, () => false) && p.url().endsWith('#/edu_pro/tindakan'), `admin ${lebar} px: notifikasi pendaftar membuka daftar pendaftar`);
   ok(!galat.length, `admin ${lebar} px: tanpa galat ${galat.join()}`);

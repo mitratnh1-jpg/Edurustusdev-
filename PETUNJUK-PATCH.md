@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+### Admin: bagian Keamanan
+
+- Edu PRO, Laporan, **Keamanan**: jumlah permintaan yang ditolak per jam dan daftar jaringan mencurigakan (IP, negara, alasan, alamat terakhir). Rincian: `docs/KEAMANAN-PANTAU.md`.
+- IP disimpan hanya setelah 20 penolakan dalam 10 menit dan dihapus setelah 30 hari. Tidak ada blokir otomatis. Kebijakan privasi sudah menyebutnya.
+- Migrasi: D1 `0049_keamanan.sql`, opsional karena Worker membuat tabelnya sendiri. Beban server: paling sering satu tulisan per menit per salinan Worker, ditambah paling banyak 20 baris IP per menit, dan hanya bila ada penolakan. Mengembalikan: `docs/migrasi/0049_keamanan.md`.
+
 ### Daftar lewat email: kartu konfirmasi besar
 
 - Sesudah daftar dengan email, muncul kartu besar: langkah konfirmasi, folder Spam atau Promosi, tombol Sudah dikonfirmasi, Kirim ulang email, dan Ganti alamat email.

@@ -1,5 +1,6 @@
 import { type Env, type Row, json, nowIso } from './util';
 import { sadiraCall, sadiraConfig } from './sadira-admin';
+import { peringatanKeamanan } from './keamanan';
 
 const MB = 1024 ** 2, DAY = 864e5;
 const batas = (v: unknown): number => (Number(v) > 0 ? Number(v) : 500) * MB;
@@ -101,13 +102,14 @@ function judge(d1: Row, db: Row, cf: Row): Alert[] {
 }
 
 export async function healthReport(env: Env, actor: string): Promise<Row> {
-  const [d1, supa, cf] = await Promise.all([
+  const [d1, supa, cf, aman] = await Promise.all([
     d1Health(env),
     sadiraConfig(env) ? sadiraCall(env, actor, 'health', {}, 'server_edu_report') : Promise.resolve(null),
     cfHealth(env),
+    peringatanKeamanan(env),
   ]);
   const db: Row = supa === null ? { configured: false } : supa.ok ? { configured: true, limit_bytes: batas(env.CLOUD_DB_LIMIT_MB), ...supa.data } : { configured: true, error: supa.detail };
-  const alerts = judge(d1, db, cf);
+  const alerts = [...judge(d1, db, cf), ...aman];
   const level: Level = alerts.some(a => a.level === 'crit') ? 'crit' : alerts.some(a => a.level === 'warn') ? 'warn' : 'ok';
   return {
     checked_at: nowIso(), level, alerts, d1, cloudflare: cf,
