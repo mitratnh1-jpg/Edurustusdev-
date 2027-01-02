@@ -2,6 +2,12 @@
 
 ## Ringkasan
 
+### Cadangan mingguan: sebab gagal kini tertulis
+
+- Bila pencadangan database cloud gagal, tab Actions menyebut jenis kesalahannya tanpa menampilkan alamat atau kata sandi.
+- Spasi dan baris baru di ujung `CLOUD_DATABASE_URL` diabaikan.
+- Migrasi: tidak ada. Beban server: tidak ada. Mengembalikan: batalkan perubahan di `.github/workflows/d1-backup.yml` dan hapus `scripts/cek-alamat-db.mjs`.
+
 ### Lesson Planner: guru memilih nama dokumen RPP
 
 - Di langkah 4 "Preview & Cetak" ada pilihan **Nama dokumen**: RPP (bawaan), Perencanaan Pembelajaran, Modul Ajar, RPM, atau Tulis sendiri.
