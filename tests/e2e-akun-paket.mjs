@@ -60,4 +60,53 @@ for (const lebar of [1280, 360, 320]) for (const [nama, orders, cap] of [['fungs
   }
   await c.close();
 }
+for (const lebar of [1280, 320]) {
+  const c = await b.newContext({ viewport: { width: lebar, height: 900 }, serviceWorkers: 'block' });
+  const kirim = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await c.route(u => !u.href.startsWith(ORIGIN), r => {
+    const q = r.request(), u = new URL(q.url()), jawab = (status, body) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    if (u.hostname === 'challenges.cloudflare.com') return r.fulfill({ contentType: 'text/javascript', body: "const w=[];window.turnstile={render(el,o){w.push(o);setTimeout(()=>o.callback('uji'),50);return String(w.length-1)},reset(i){setTimeout(()=>w[i].callback('uji'),50)},remove(){}};" });
+    if (!u.pathname.startsWith('/auth/v1/')) return r.fulfill({ headers: cors, body: '' });
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    if (u.pathname.endsWith('/signup')) return jawab(200, { id: '66666666-6666-4666-8666-666666666666', email: 'uji@contoh.test', identities: [] });
+    if (u.pathname.endsWith('/resend')) { kirim.push(q.postDataJSON()); return jawab(200, {}); }
+    return jawab(400, { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
+  });
+  const p = await c.newPage(), galat = [];
+  p.on('pageerror', e => galat.push(e.message));
+  await p.goto(ORIGIN + '/akun/');
+  await p.click('.au-ghost');
+  await p.fill('#nm', 'Guru Uji');
+  await p.fill('#em', 'uji@contoh.test');
+  await p.fill('#pw', 'SandiUji12345');
+  await p.fill('#pw2', 'SandiUji12345');
+  await p.check('#agree');
+  await p.click('button[type=submit]');
+  const judul = p.getByRole('heading', { name: 'Satu langkah lagi: konfirmasi email' });
+  await judul.waitFor({ timeout: 10000 }).catch(() => undefined);
+  ok(await judul.isVisible() && (await p.locator('.au-konfirmasi').innerText()).includes('uji@contoh.test') && await p.locator('dialog[role=alertdialog][open]').count() === 1, `kartu konfirmasi email tampil sesudah daftar (${lebar} px)`);
+  ok(await p.locator('.au-konfirmasi .au-tsw').evaluate(e => parseFloat(e.style.minHeight)) === (lebar < 400 ? 140 : 65), `ruang verifikasi di kartu sesuai lebarnya (${lebar} px)`);
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `kartu konfirmasi tidak melebar (${lebar} px)`);
+  if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/konfirmasi-${lebar}.png`, fullPage: false });
+  await p.getByRole('button', { name: 'Kirim ulang email' }).click();
+  await p.getByText('Email konfirmasi dikirim ulang.').waitFor({ timeout: 10000 }).catch(() => undefined);
+  ok(kirim.length === 1 && kirim[0].type === 'signup' && kirim[0].email === 'uji@contoh.test', `kirim ulang meminta email konfirmasi (${lebar} px)`);
+  await p.keyboard.press('Escape');
+  await judul.waitFor({ state: 'detached' }).catch(() => undefined);
+  ok(await judul.count() === 0, `Escape menutup kartu (${lebar} px)`);
+  await p.fill('#pw', 'SandiUji12345');
+  await p.fill('#pw2', 'SandiUji12345');
+  await p.click('button[type=submit]');
+  await p.getByRole('button', { name: 'Sudah dikonfirmasi, masuk' }).click();
+  await p.locator('#pw2').waitFor({ state: 'detached' });
+  await p.locator('#pw').waitFor();
+  ok(await p.inputValue('#em') === 'uji@contoh.test', `kembali ke halaman masuk dengan email terisi (${lebar} px)`);
+  await p.fill('#pw', 'SandiUji12345');
+  await p.click('button[type=submit]');
+  await judul.waitFor({ timeout: 10000 }).catch(() => undefined);
+  ok(await judul.isVisible(), `masuk sebelum konfirmasi menampilkan kartu yang sama (${lebar} px)`);
+  ok(!galat.length, `kartu konfirmasi tanpa galat (${lebar} px) ${galat.join('; ')}`);
+  await c.close();
+}
 await selesai(b);
