@@ -178,7 +178,7 @@ function Customers({ segar, lihat }: { segar: number; lihat: (u: UserRow) => voi
     {!data && !err && <div className="pro-pesan"><SkelTable cols={3} rows={4} /></div>}
     {data && (data.rows.length ? <>
       <p className="dim pro-pesan" aria-live="polite">{data.total} akun, terbaru lebih dulu{pages > 1 ? `. Halaman ${data.page + 1} dari ${pages}` : ''}</p>
-      <ul className="pro-daftar">{data.rows.map(u => <Baris key={u.user_id} judul={u.name || u.email} rinci={[u.name ? u.email : '', `${u.provider === 'google' ? 'Google' : 'Tautan email'}, daftar ${fmt(u.created_at)}${u.schools ? `. ${u.schools}` : ''}`, `Masuk terakhir ${u.last_sign_in_at ? fmt(u.last_sign_in_at) : 'belum pernah'}. Hadir ${u.classes} kelas, ${u.students} murid`]}
+      <ul className="pro-daftar">{data.rows.map(u => <Baris key={u.user_id} judul={u.name || u.email} rinci={[u.name ? u.email : '', u.sekolah ? `Mengajar di ${u.sekolah}` : '', `${u.provider === 'google' ? 'Google' : 'Tautan email'}, daftar ${fmt(u.created_at)}${u.schools ? `. ${u.schools}` : ''}`, `Masuk terakhir ${u.last_sign_in_at ? fmt(u.last_sign_in_at) : 'belum pernah'}. Hadir ${u.classes} kelas, ${u.students} murid`]}
         status={<><Jenis u={u} />{u.plan_name && u.valid_until && <small>{u.plan_name} sampai {fmt(u.valid_until)}</small>}</>}
         aksi={<button type="button" className="btn" aria-label={'Detail ' + u.email} onClick={() => lihat(u)}>Detail</button>} />)}</ul>
       {pages > 1 && <div className="foot pro-pesan"><button type="button" className="btn" disabled={busy || page === 0} onClick={() => void load(state, page - 1)}>Sebelumnya</button><button type="button" className="btn" disabled={busy || page + 1 >= pages} onClick={() => void load(state, page + 1)}>Berikutnya</button></div>}

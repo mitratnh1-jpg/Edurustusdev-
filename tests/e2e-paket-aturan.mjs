@@ -53,6 +53,38 @@ for (const lebar of [1280, 320]) for (const [nama, sisa, total] of [['pertama', 
   }
 }
 
+for (const [lebar, penuh] of [[1280, false], [320, false], [320, true]]) {
+  const { c, p, galat } = await guru(b, { lebar }), tunggu = { status: 'none', features: [], docs_limit: 0, storage_mb: 0, submissions_month: 0, items: [], trial_pending: true };
+  let isi = null, gagal = !penuh && lebar === 320;
+  const kirim = (r, x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(x) });
+  const ent = () => isi === null ? { ...tunggu, minta_sekolah: true } : penuh ? { ...tunggu, minta_sekolah: false } : { ...ME.entitlement, plan: 'trial', plan_name: 'PRO Gratis', trial: true, items: [] };
+  await c.route(API + '/rest/v1/rpc/edu_me', r => kirim(r, { ...ME, entitlement: ent() }));
+  const panggil = [];
+  await c.route(API + '/rest/v1/rpc/edu_isi_sekolah', r => {
+    if (r.request().method() === 'OPTIONS') return kirim(r, {});
+    const n = r.request().postDataJSON().p_sekolah; panggil.push(n);
+    if (gagal) { gagal = false; return kirim(r, { code: '22023', message: 'Tulis nama sekolah lengkap, misalnya SMP Negeri 1 Contoh.' }, 400); }
+    isi = n; return kirim(r, ent());
+  });
+  await p.goto(ORIGIN + '/akun/');
+  const kotak = p.getByLabel('Nama sekolah atau madrasah'), tombol = p.getByRole('button', { name: 'Kirim nama sekolah' }), n = `sekolah ${lebar} px${penuh ? ', jatah habis' : ''}`;
+  await kotak.waitFor({ timeout: 15000 });
+  ok(await p.getByText('Lengkapi data sekolah').isVisible() && !await p.getByText('Admin sedang memeriksa').count() && await lebarAman(p), `${n}: diminta setelah masuk dan muat di layar`);
+  await foto(p, `sekolah-${lebar}${penuh ? '-penuh' : ''}`, { fullPage: true });
+  await kotak.fill('SMP'); await tombol.click();
+  ok(await p.getByRole('alert').filter({ hasText: 'nama sekolah lengkap' }).isVisible() && !panggil.length, `${n}: isian terlalu pendek ditolak tanpa memanggil server`);
+  await kotak.fill('  SMP  Negeri 1 Uji '); await tombol.click();
+  if (!penuh && lebar === 320) {
+    await p.getByRole('alert').filter({ hasText: 'nama sekolah lengkap' }).waitFor({ timeout: 8000 });
+    ok(await kotak.inputValue() === '  SMP  Negeri 1 Uji ' && await tombol.isEnabled(), `${n}: galat server tampil dan isian tidak hilang`);
+    await tombol.click();
+  }
+  await kotak.waitFor({ state: 'detached', timeout: 15000 });
+  ok(isi === 'SMP Negeri 1 Uji' && (penuh ? await p.getByText('Admin sedang memeriksa').isVisible() : await p.getByRole('button', { name: /di Hadir|Buka Hadir/ }).first().isVisible()), `${n}: ${penuh ? 'masuk antrean admin' : 'Hadir langsung terbuka'}`);
+  ok(await lebarAman(p) && !galat.length, `${n}: tidak melebar, tanpa galat ${galat.join()}`);
+  await c.close();
+}
+
 for (const putus of [false, true]) {
   const { c, p } = await guru(b, { db: { classes: kelasUji(), students: muridUji(1205), grades: muridUji(2).map(m => ({ id: m.id.replace('333', '555'), user_id: UID, class_id: KID, student_id: m.id, sts: 88 })), journals: [{ id: 'j1', user_id: UID, class_id: KID, tanggal: '2026-12-01', materi_kegiatan: '=Bilangan, bulat' }] }, gangguan: (m, t) => putus && t === 'journals' ? '500' : '' });
   const gz = Buffer.from((await import('node:zlib')).gzipSync(JSON.stringify({ soal: 'Ibu kota Jawa Barat' })));
@@ -111,14 +143,14 @@ for (const lebar of [1280, 320]) {
     if (u.endsWith('/admin/edu') && d?.action === 'extend') { if (hilang-- > 0) return r.abort('connectionreset'); return J({ ok: true, result: { ok: true, replayed: true } }); }
     if (u.endsWith('/admin/edu') && d) return J({ ok: true, result: { ok: true } });
     if (u.endsWith('/admin/edu')) return J({ configured: true, orders: [order], plans: [paket(1)].map(x => ({ ...x, active: true })), metrics: null, audit: [], recent: [], active: {} });
-    if (u.endsWith('/edu/trial')) { if (d?.action === 'approve') { if (d.args.user_id === W) menunggu = false; else belum = false; } return J(d ? { users: menunggu ? [{ user_id: W, email: 'baru@uji.invalid', name: 'Guru Baru', created_at: new Date(Date.now() - 95 * 6e4).toISOString(), last_sign_in_at: null }] : [] } : { configured: true, cfg: {}, accounts: 0, with_students: 0, students_full: 0, students_total: 0, sessions_month: 0, records_total: 0, pending: 1, converted: 0, submit_accounts: 0, submit_total: 0 }); }
+    if (u.endsWith('/edu/trial')) { if (d?.action === 'approve') { if (d.args.user_id === W) menunggu = false; else belum = false; } return J(d ? { users: menunggu ? [{ user_id: W, email: 'baru@uji.invalid', name: 'Guru Baru', sekolah: 'Madrasah Tsanawiyah Swasta Uji Coba Kabupaten Contoh', created_at: new Date(Date.now() - 95 * 6e4).toISOString(), last_sign_in_at: null }] : [] } : { configured: true, cfg: {}, accounts: 0, with_students: 0, students_full: 0, students_total: 0, sessions_month: 0, records_total: 0, pending: 1, converted: 0, submit_accounts: 0, submit_total: 0 }); }
     return r.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"tidak dipakai di uji ini"}' });
   });
   await p.goto(ORIGIN + '/admin/#/edu_pro');
   const daftar = p.locator('#edu-pendaftar .pro-baris'), menu = n => p.locator('.pro-nav').getByRole('link', { name: n });
   await daftar.nth(3).waitFor({ timeout: 15000 });
   const baris = await daftar.allInnerTexts(), atas = await daftar.first().evaluate(e => e.getBoundingClientRect().top + scrollY);
-  ok(/baru@uji\.invalid/.test(baris[0]) && /Menunggu/.test(baris[0]) && /1 jam lalu/.test(baris[0]) && /Belum verifikasi email/.test(baris[1]) && /Aktif setelah guru membuka tautan/.test(baris[1]) && /belajar\.id/.test(baris[2]) && /Aktif otomatis/.test(baris[2]), `admin ${lebar} px: pendaftar menunggu paling atas, lalu yang terbaru dengan status yang benar`);
+  ok(/baru@uji\.invalid/.test(baris[0]) && /Menunggu/.test(baris[0]) && /1 jam lalu/.test(baris[0]) && /Mengajar di Madrasah Tsanawiyah Swasta Uji/.test(baris[0]) && /Belum verifikasi email/.test(baris[1]) && /Aktif setelah guru membuka tautan/.test(baris[1]) && /belajar\.id/.test(baris[2]) && /Aktif otomatis/.test(baris[2]), `admin ${lebar} px: pendaftar menunggu paling atas, lalu yang terbaru dengan status yang benar`);
   ok(atas < 850 && !minta.some(x => /\/(health|reports|costs)$|blokir_daftar|\/edu\/trial$/.test(x)), `admin ${lebar} px: pendaftar tampil di layar pertama (${Math.round(atas)} px), laporan berat tidak dimuat`);
   ok(/3/.test(await menu('Perlu tindakan').innerText()) && await p.locator('.pro-nav a').evaluateAll(a => a.length === 5 && a.every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44 && e.scrollWidth <= e.clientWidth + 1; })) && await lebarAman(p), `admin ${lebar} px: lima menu terlihat utuh dengan jumlah tindakan`);
   await foto(p, `admin-tindakan-${lebar}`, { fullPage: true });
@@ -126,6 +158,10 @@ for (const lebar of [1280, 320]) {
   const biasa = await melebar(), gaya = await p.addStyleTag({ content: '*{font-family:"DejaVu Sans","Liberation Sans",Verdana,sans-serif!important;letter-spacing:.03em!important}' });
   const lebih = await melebar(); await foto(p, `admin-huruf-lebar-${lebar}`, { fullPage: true }); await gaya.evaluate(e => e.remove());
   ok(!biasa.length && !lebih.length, `admin ${lebar} px: kepala halaman dan isi tidak melebar, juga dengan huruf cadangan yang lebih lebar ${[...biasa, ...lebih].join()}`);
+  pendaftar[2].verified = true; await p.reload(); await daftar.nth(3).waitFor({ timeout: 15000 });
+  const kosongSekolah = await daftar.nth(1).innerText();
+  ok(/Belum mengisi sekolah/.test(kosongSekolah) && /mengisi nama sekolah/.test(kosongSekolah) && /3/.test(await menu('Perlu tindakan').innerText()), `admin ${lebar} px: yang belum mengisi sekolah terlihat tanpa menambah angka tindakan`);
+  pendaftar[2].verified = false; await p.reload(); await daftar.nth(3).waitFor({ timeout: 15000 });
   await daftar.first().getByRole('button', { name: 'Tolak' }).click();
   await daftar.first().getByRole('button', { name: 'Tolak PRO Gratis' }).click();
   ok(await p.getByText('Isi alasan penolakan minimal 5 karakter.').isVisible() && !kirim.some(x => x.action === 'reject'), `admin ${lebar} px: menolak pendaftar wajib memberi alasan`);

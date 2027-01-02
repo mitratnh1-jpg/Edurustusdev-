@@ -32,7 +32,7 @@ export function ProGratis({ ringkas }: { ringkas?: boolean }) {
   if (ringkas) return (
     <details className="rt-card p-4">
       <summary className="cursor-pointer font-semibold">Tentang akses Hadir Guru</summary>
-      <p className="mt-2 text-sm text-neutral-700">Setelah mendaftar, akun mendapat PRO Gratis dengan kuota terbatas: aktif langsung untuk email sch.id dan belajar.id, atau setelah disetujui admin untuk email lain. Kelas dan murid dibuat sekali di Hadir lalu dipakai di semua modul mengajar.</p>
+      <p className="mt-2 text-sm text-neutral-700">Setelah mendaftar, akun mendapat PRO Gratis dengan kuota terbatas: aktif langsung untuk email sch.id dan belajar.id, atau setelah mengisi nama sekolah untuk email lain. Kelas dan murid dibuat sekali di Hadir lalu dipakai di semua modul mengajar.</p>
       <ul className="mt-2 list-disc pl-5 text-sm text-neutral-700">
         <li>1 kelas Hadir dan kuota 30 murid sekali per akun.</li>
         <li>Per bulan: 24 sesi presensi, 10 jurnal, 30 catatan kas, dan 60 kiriman murid.</li>
@@ -46,7 +46,7 @@ export function ProGratis({ ringkas }: { ringkas?: boolean }) {
       <span className="rt-pill">Akses PRO Gratis</span>
       <h2 id="gratis-judul" className="text-xl sm:text-2xl font-semibold mt-3">{BRAND}</h2>
       <p className="mt-1 font-semibold text-sky-800">{TAGLINE} Coba tanpa biaya.</p>
-      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu Hadir Guru aktif langsung untuk email sch.id dan belajar.id, atau setelah disetujui admin untuk email lain. Kelas dan murid dibuat sekali di Hadir, lalu dipakai Lesson Planner, Assessment, Quiz, Worksheet, dan Learning Media Studio; nilai murid masuk kembali ke Hadir. Semua dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
+      <p className="mt-2 text-sm text-neutral-700 max-w-3xl">Daftar, lalu Hadir Guru aktif langsung untuk email sch.id dan belajar.id, atau setelah mengisi nama sekolah untuk email lain. Kelas dan murid dibuat sekali di Hadir, lalu dipakai Lesson Planner, Assessment, Quiz, Worksheet, dan Learning Media Studio; nilai murid masuk kembali ke Hadir. Semua dalam satu akun, dengan kapasitas terbatas untuk mengenal Rutusdev Edu sebelum memilih paket berlangganan.</p>
       <ul className="mt-4 grid sm:grid-cols-2 gap-2 text-sm">
         {[
           ['Satu alur terintegrasi', 'Hadir sebagai modul utama, lima modul mengajar, cadangan cloud, dan pengumpul hasil dalam satu akun.'],

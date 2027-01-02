@@ -9,9 +9,9 @@ import { blokir, CentangBlokir } from './Blokir';
 import { EduLapor } from './EduLapor';
 import { OrderCard, rp, type Order } from './EduTagihan';
 
-export type UserRow = { user_id: string; email: string; name: string; provider: string; created_at: string; last_sign_in_at: string | null; state: string; plan_name: string | null; valid_until: string | null; classes: number; students: number; paid_total: number; schools: string | null; sadira: string; sadira_free_used: number; tier?: string | null; source?: string | null };
+export type UserRow = { user_id: string; email: string; name: string; sekolah?: string | null; verified?: boolean; provider: string; created_at: string; last_sign_in_at: string | null; state: string; plan_name: string | null; valid_until: string | null; classes: number; students: number; paid_total: number; schools: string | null; sadira: string; sadira_free_used: number; tier?: string | null; source?: string | null };
 export type UserList = { total: number; page: number; limit: number; all: number; counts: Record<string, number>; tiers?: Record<string, number>; rows: UserRow[] };
-type Wait = { user_id: string; email: string; name: string; created_at: string };
+type Wait = { user_id: string; email: string; name: string; created_at: string; sekolah?: string | null; verified?: boolean };
 
 const OTOMATIS = /@(([a-z0-9-]+\.)+sch\.id|([a-z0-9-]+\.)*belajar\.id)$/i;
 const KEADAAN: Record<string, string> = { trial: 'PRO Gratis', rejected: 'Ditolak', free: 'Free', suspended: 'Ditangguhkan', paid: 'Berlangganan', ended: 'Paket berakhir' };
@@ -27,7 +27,7 @@ function Pendaftar({ segar, onDone, lihat }: { segar: number; onDone: (m: string
   const cara = new Map(semua.map(u => [u.user_id, u.provider])), idTunggu = new Set(tunggu.map(w => w.user_id));
   const belum = d.data && !penuh ? semua.filter(u => u.state === 'pending' && !idTunggu.has(u.user_id)) : [], idBelum = new Set(belum.map(u => u.user_id));
   const baru = semua.filter(u => !idTunggu.has(u.user_id) && !idBelum.has(u.user_id)).slice(0, TERBARU);
-  const label = (u: UserRow) => u.state === 'pending' ? 'Menunggu' : u.state === 'trial' && OTOMATIS.test(u.email) ? 'Aktif otomatis' : u.state === 'trial' && !u.last_sign_in_at ? 'Disetujui, belum masuk' : u.plan_name && u.state !== 'trial' ? u.plan_name : KEADAAN[u.state] || u.state;
+  const label = (u: UserRow) => u.state === 'pending' ? 'Menunggu' : u.state === 'trial' && (u.sekolah || OTOMATIS.test(u.email)) ? 'Aktif otomatis' : u.state === 'trial' && !u.last_sign_in_at ? 'Disetujui, belum masuk' : u.plan_name && u.state !== 'trial' ? u.plan_name : KEADAAN[u.state] || u.state;
   const putus = async (kind: 'approve' | 'reject', w: Wait, siap: boolean) => {
     setErr('');
     if (kind === 'reject' && why.trim().length < 5) { setErr('Isi alasan penolakan minimal 5 karakter.'); return; }
@@ -37,10 +37,10 @@ function Pendaftar({ segar, onDone, lihat }: { segar: number; onDone: (m: string
       await trial(kind, { user_id: w.user_id, reason: kind === 'reject' ? why.trim() : '' });
       const pesan = kind === 'reject' && curang ? await blokir({ user_id: w.user_id }, why.trim()) : '';
       setTolak(''); setCurang(false); setWhy('');
-      onDone(pesan || (kind === 'approve' ? `PRO Gratis ${w.email} disetujui.${siap ? '' : ' Aktif setelah guru membuka tautan di emailnya.'}` : `PRO Gratis ${w.email} ditolak.`));
+      onDone(pesan || (kind === 'approve' ? `PRO Gratis ${w.email} disetujui.${siap || w.verified ? '' : ' Aktif setelah guru membuka tautan di emailnya.'}` : `PRO Gratis ${w.email} ditolak.`));
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(''); }
   };
-  const baris = (w: Wait, siap: boolean) => (<Baris key={w.user_id} tanda={siap} judul={w.name || w.email} rinci={[w.name ? w.email : '', <span title={fmt(w.created_at)}>{masuk(cara.get(w.user_id))}{lalu(w.created_at)}</span>, siap ? '' : 'Bisa disetujui sekarang. Aktif setelah guru membuka tautan di emailnya.']} status={siap ? 'Menunggu' : 'Belum verifikasi email'} warna={siap ? 'tunggu' : undefined} aksi={<>
+  const baris = (w: Wait, siap: boolean) => (<Baris key={w.user_id} tanda={siap} judul={w.name || w.email} rinci={[w.name ? w.email : '', w.sekolah ? `Mengajar di ${w.sekolah}` : '', <span title={fmt(w.created_at)}>{masuk(cara.get(w.user_id))}{lalu(w.created_at)}</span>, siap ? '' : w.verified ? 'Aktif setelah guru masuk dan mengisi nama sekolah.' : 'Bisa disetujui sekarang. Aktif setelah guru membuka tautan di emailnya.']} status={siap ? 'Menunggu' : w.verified ? 'Belum mengisi sekolah' : 'Belum verifikasi email'} warna={siap ? 'tunggu' : undefined} aksi={<>
         <button type="button" className="btn danger" disabled={!!busy} aria-expanded={tolak === w.user_id} aria-label={'Tolak ' + w.email} onClick={() => { setTolak(tolak === w.user_id ? '' : w.user_id); setWhy(''); setCurang(false); setErr(''); }}>Tolak</button>
         <button type="button" className="btn pri" disabled={!!busy} aria-label={'Setujui ' + w.email} onClick={() => void putus('approve', w, siap)}>{busy === w.user_id && tolak !== w.user_id ? 'Menyimpan…' : 'Setujui'}</button></>}>
         {tolak === w.user_id && <form className="form" onSubmit={e => { e.preventDefault(); void putus('reject', w, siap); }}>
@@ -56,7 +56,7 @@ function Pendaftar({ segar, onDone, lihat }: { segar: number; onDone: (m: string
     {d.data && <ul className="pro-daftar">
       {tunggu.map(w => baris(w, true))}
       {belum.map(w => baris(w, false))}
-      {baru.map(u => <Baris key={u.user_id} judul={u.name || u.email} rinci={[u.name ? u.email : '', <span title={fmt(u.created_at)}>{masuk(u.provider)}{lalu(u.created_at)}</span>]} status={label(u)} warna={u.state === 'trial' || u.state === 'paid' ? 'aktif' : undefined} aksi={<button type="button" className="btn" aria-label={'Detail ' + u.email} onClick={() => lihat(u)}>Detail</button>} />)}
+      {baru.map(u => <Baris key={u.user_id} judul={u.name || u.email} rinci={[u.name ? u.email : '', u.sekolah ? `Mengajar di ${u.sekolah}` : '', <span title={fmt(u.created_at)}>{masuk(u.provider)}{lalu(u.created_at)}</span>]} status={label(u)} warna={u.state === 'trial' || u.state === 'paid' ? 'aktif' : undefined} aksi={<button type="button" className="btn" aria-label={'Detail ' + u.email} onClick={() => lihat(u)}>Detail</button>} />)}
     </ul>}
     {d.data && !tunggu.length && !belum.length && !baru.length && a.data && <p className="dim pro-pesan">Belum ada pendaftar.</p>}
     {penuh && <p className="dim pro-pesan">Menampilkan 100 pendaftar terbaru yang menunggu. Sisanya muncul setelah ini diputuskan.</p>}

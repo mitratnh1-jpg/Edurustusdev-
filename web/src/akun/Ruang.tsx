@@ -3,25 +3,28 @@ import { addToCart, appStatus, APPS, BRAND, canOpen, db, gameTierLabel, rp, tgl,
 import { PlanInfo } from './Plans';
 import { APP_NOTE, isApp } from '../lib/appMode';
 import { JadwalBeranda } from './JadwalBeranda';
+import { AsalSekolah } from './AsalSekolah';
 import { pasangJembatanTemplate, punyaTemplateEditor } from './templateJembatan';
 
-function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
+function Waiting({ me, toCart, reload }: { me: Me; toCart: () => void; reload: () => Promise<void> }) {
   const [msg, setMsg] = useState('');
-  const bundles = me.plans.filter(p => p.kind === 'bundle'), apps = me.plans.filter(p => p.kind === 'app'), app = isApp();
+  const bundles = me.plans.filter(p => p.kind === 'bundle'), apps = me.plans.filter(p => p.kind === 'app'), app = isApp(), isi = !!me.entitlement.minta_sekolah;
   return (
     <div className={`grid gap-5 lg:items-start ${app ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]'}`}>
+      <div className="space-y-5 min-w-0">
+      {isi && <AsalSekolah reload={reload} />}
       <section aria-labelledby="ruang-judul" className="rt-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="ruang-judul" className="text-lg font-semibold">Beranda {BRAND}</h2>
-          <span className="text-xs border rounded px-2 py-0.5 bg-sky-50 text-sky-900 border-sky-200">Menunggu persetujuan</span>
+          <span className="text-xs border rounded px-2 py-0.5 bg-sky-50 text-sky-900 border-sky-200">{isi ? 'Menunggu data sekolah' : 'Menunggu persetujuan'}</span>
         </div>
-        <p className="mt-1 text-sm text-neutral-700">Beranda Anda masih kosong. Admin sedang memeriksa akun ini; setelah disetujui, Hadir dan kelima modul mengajar terbuka di sini sebagai PRO Gratis dengan kuota terbatas, tanpa perlu masuk ulang.</p>
+        <p className="mt-1 text-sm text-neutral-700">Beranda Anda masih kosong. {isi ? 'Isi nama sekolah di atas; setelah itu' : 'Admin sedang memeriksa akun ini; setelah disetujui,'} Hadir dan kelima modul mengajar terbuka di sini sebagai PRO Gratis dengan kuota terbatas, tanpa perlu masuk ulang.</p>
         <ol className="mt-3 space-y-1 text-sm text-neutral-700 list-decimal pl-5">
           <li>Akun dibuat <span className="text-emerald-800 font-semibold">selesai</span></li>
-          <li>Persetujuan admin PRO Gratis <span className="text-sky-900 font-semibold">sedang diproses</span></li>
+          <li>{isi ? 'Nama sekolah tempat mengajar' : 'Persetujuan admin PRO Gratis'} <span className="text-sky-900 font-semibold">{isi ? 'belum diisi' : 'sedang diproses'}</span></li>
           <li>Beranda terbuka otomatis di halaman ini</li>
         </ol>
-        <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Aplikasi yang terbuka setelah disetujui">
+        <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Aplikasi yang terbuka setelah akun aktif">
           {APPS.filter(a => !app || a.slug !== 'sadira').map((a, n) => (
             <li key={a.slug} className="rounded-lg border border-dashed border-[#d9d2c9] bg-neutral-50 p-4">
               <div className="flex items-start justify-between gap-2"><h3 className="font-semibold text-neutral-800">{a.slug === 'sadira' ? 'Modul terpisah: ' : `${n + 1}. `}{a.name}</h3><span className="text-xs border rounded px-2 py-0.5 shrink-0 bg-neutral-100 text-neutral-700 border-neutral-200">Terkunci</span></div>
@@ -29,8 +32,9 @@ function Waiting({ me, toCart }: { me: Me; toCart: () => void }) {
             </li>
           ))}
         </ul>
-        {!app && <p className="mt-4 text-sm text-neutral-700">Sambil menunggu, aplikasi versi Free di bawah tetap bisa dipakai. Butuh sekarang? Pilih paket berbayar di samping; akses terbuka setelah pembayaran diverifikasi.</p>}
+        {!app && !isi && <p className="mt-4 text-sm text-neutral-700">Sambil menunggu, aplikasi versi Free di bawah tetap bisa dipakai. Butuh sekarang? Pilih paket berbayar di samping; akses terbuka setelah pembayaran diverifikasi.</p>}
       </section>
+      </div>
       {!app && <aside aria-labelledby="harga-judul" className="rt-card p-5 lg:sticky lg:top-4">
         <h2 id="harga-judul" className="text-lg font-semibold">Harga paket</h2>
         <p className="text-sm text-neutral-700">Harga per bulan, dibeli 3, 6, atau 12 bulan.</p>
@@ -92,13 +96,13 @@ function Angka({ n, label }: { n: number | null; label: string }) {
   );
 }
 
-export function Ruang({ me, open, toCart, toPengumpul }: { me: Me; open: (slug: string) => void; toCart: () => void; toPengumpul: () => void }) {
+export function Ruang({ me, open, toCart, toPengumpul, reload }: { me: Me; open: (slug: string) => void; toCart: () => void; toPengumpul: () => void; reload: () => Promise<void> }) {
   const e = me.entitlement;
   const [msg, setMsg] = useState('');
   const hadir = APPS[0], sadira = APPS.find(a => a.slug === 'sadira')!, studio = APPS.filter(a => a !== hadir && a !== sadira && !(isApp() && a.slug === 'game-studio'));
   const okHadir = canOpen(e, hadir), app = isApp();
   const st = useHadir(okHadir);
-  if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} />;
+  if (e.status !== 'active' && e.trial_pending) return <Waiting me={me} toCart={toCart} reload={reload} />;
   const price = (a: AppDef) => me.plans.find(p => p.code === a.plan)?.monthly_price || 0;
   const items = (e.items || []).filter(i => new Date(i.ends_at).getTime() > Date.now());
   const tombol = (a: AppDef, cls = '') => canOpen(e, a)

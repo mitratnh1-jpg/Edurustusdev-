@@ -9,6 +9,8 @@ const trial = (action: string, args: Row) => api('edu/trial', { method: 'POST', 
 const KEYS: [string, string, number][] = [
   ['trial_on', 'PRO Gratis aktif (1 = ya, 0 = tidak)', 1],
   ['trial_approval', 'Wajib persetujuan admin (1 = ya, 0 = tidak)', 1],
+  ['trial_school_auto', 'Aktif otomatis setelah isi nama sekolah (1 = ya, 0 = tunggu admin)', 1],
+  ['trial_school_day', 'Jatah aktif otomatis per hari (sisanya menunggu admin)', 100000],
   ['trial_students', 'Kuota murid seluruh akun (kumulatif)', 10000],
   ['trial_submissions', 'Kiriman murid per bulan', 100000],
   ['trial_docs', 'Batas cadangan cloud', 1000],
@@ -19,7 +21,7 @@ const KEYS: [string, string, number][] = [
   ['trial_month_finances', 'Catatan kas per bulan', 100000],
 ];
 
-type Stats = { configured?: boolean; cfg: Record<string, number>; accounts: number; with_students: number; students_full: number; students_total: number; sessions_month: number; records_total: number; pending: number; unverified?: number; converted: number; submit_accounts: number; submit_total: number };
+type Stats = { configured?: boolean; cfg: Record<string, number>; accounts: number; with_students: number; students_full: number; students_total: number; sessions_month: number; records_total: number; pending: number; unverified?: number; tanpa_sekolah?: number; sekolah_hari_ini?: number; converted: number; submit_accounts: number; submit_total: number };
 
 export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const d = useLoad<Stats>(() => api('edu/trial'), []);
@@ -27,7 +29,7 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
   const s = d.data, cfg = s?.cfg || {};
   const kpi = (label: string, v: number | string) => <div key={label}><dt>{label}</dt><dd className="mono">{typeof v === 'number' ? v.toLocaleString('id-ID') : v}</dd></div>;
   return (<section className="box" id="edu-trial"><h3><Icon n="users" />Batas PRO Gratis</h3>
-    <p className="dim">Langsung aktif untuk email sch.id dan belajar.id yang terverifikasi, setelah disetujui admin untuk email lain. Kuota murid berlaku sekali untuk seluruh akun; batas lain diulang tiap awal bulan (WIB). Bila penuh, data lama tetap bisa dibuka dan diekspor.</p>
+    <p className="dim">Langsung aktif untuk email sch.id dan belajar.id yang terverifikasi. Email lain wajib mengisi nama sekolah setelah masuk, lalu aktif otomatis selama jatah harian masih ada. Kuota murid berlaku sekali untuk seluruh akun; batas lain diulang tiap awal bulan (WIB). Bila penuh, data lama tetap bisa dibuka dan diekspor.</p>
     {d.err && <p className="err" role="alert">{d.err}</p>}
     {!s && !d.err && <SkelTable cols={3} rows={2} />}
     {s && <>
@@ -53,6 +55,8 @@ export function EduTrial({ onDone }: { onDone: (m: string) => void }) {
       <dl className="sp-info">
         {kpi('Menunggu persetujuan', s.pending)}
         {s.unverified !== undefined && kpi('Belum verifikasi email', s.unverified)}
+        {s.tanpa_sekolah !== undefined && kpi('Belum mengisi sekolah', s.tanpa_sekolah)}
+        {s.sekolah_hari_ini !== undefined && kpi('Aktif lewat isian sekolah hari ini', s.sekolah_hari_ini)}
         {kpi('Akun tanpa langganan', s.accounts)}
         {kpi('PRO Gratis memakai Hadir', s.with_students)}
         {kpi('Kuota murid penuh', s.students_full)}
