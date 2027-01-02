@@ -76,6 +76,33 @@ const kontrasRendah = (p) => p.evaluate(() => {
     }
   }
 
+  const KUNCI_NAMA = 'rpp-generator:v1:nama-dokumen';
+  await pilih(p, 'Ukuran kertas', 'A4 Potret');
+  await pilih(p, 'Pilih dokumen', 'ATP');
+  ok(await p.getByRole('group', { name: 'Nama dokumen' }).count() === 0, 'nama dokumen: tidak ada di ATP');
+  await pilih(p, 'Pilih dokumen', 'RPP + Lampiran');
+  const judul = () => p.locator('.dok-judul h2').first().evaluate((e) => e.textContent);
+  ok(await judul() === 'RENCANA PELAKSANAAN PEMBELAJARAN (RPP)' && /LEMBAR PENGESAHAN RPP DEEP LEARNING: /.test(await isi(p)) && /LAMPIRAN RPP PENDEKATAN DEEP LEARNING/.test(await isi(p)), 'nama dokumen: bawaan tetap RPP');
+  for (const [n, j, s] of [['Perencanaan Pembelajaran', 'DOKUMEN PERENCANAAN PEMBELAJARAN', 'PERENCANAAN PEMBELAJARAN'], ['Modul Ajar', 'MODUL AJAR', 'MODUL AJAR'], ['RPM', 'RENCANA PEMBELAJARAN MENDALAM (RPM)', 'RPM']]) {
+    await pilih(p, 'Nama dokumen', n);
+    const t = await isi(p);
+    ok(await judul() === j && t.includes(`LEMBAR PENGESAHAN ${s} DEEP LEARNING: `) && t.includes(`LAMPIRAN ${s} PENDEKATAN DEEP LEARNING`) && !/\bRPP\b/.test(t), `nama dokumen: ${n} mengganti judul, pengesahan, dan lampiran`);
+  }
+  await pilih(p, 'Nama dokumen', 'Tulis sendiri');
+  ok(await judul() === 'RENCANA PELAKSANAAN PEMBELAJARAN (RPP)', 'nama dokumen: tulisan kosong kembali ke RPP');
+  await p.getByLabel('Tulis nama dokumen').fill('Rancangan <b>Uji</b>');
+  ok(await judul() === 'RANCANGAN <B>UJI</B>' && await p.locator('.dok-judul h2 b').count() === 0, 'nama dokumen: tulisan guru tampil apa adanya sebagai teks');
+  await p.getByLabel('Tulis nama dokumen').fill('W'.repeat(90));
+  ok((await judul()).length === 60 && await p.locator('.dok-judul h2').first().evaluate((e) => e.scrollWidth <= e.clientWidth), 'nama dokumen: dibatasi 60 huruf dan tidak keluar kotak');
+  await p.getByLabel('Tulis nama dokumen').fill('Rancangan Uji');
+  await p.reload();
+  await keCetak(p);
+  ok(await judul() === 'RANCANGAN UJI', 'nama dokumen: diingat setelah dimuat ulang');
+  await p.evaluate((k) => localStorage.setItem(k, '{"id":"x","teks":5}'), KUNCI_NAMA);
+  await p.reload();
+  await keCetak(p);
+  ok(await judul() === 'RENCANA PELAKSANAAN PEMBELAJARAN (RPP)', 'nama dokumen: simpanan rusak kembali ke RPP');
+
   await pilih(p, 'Templat cetak', 'Nusantara');
   await p.reload();
   await keCetak(p);
@@ -158,6 +185,10 @@ for (const lebar of [320, 390, 768]) {
     const n = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (n > 0) lebih.push(`${t} ${n}px`);
   }
+  await pilih(p, 'Nama dokumen', 'Tulis sendiri');
+  const lebarNama = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (lebarNama > 0) lebih.push(`nama ${lebarNama}px`);
+  if (process.env.FOTO) await p.getByRole('region', { name: 'Pengaturan cetak' }).screenshot({ path: `${process.env.FOTO}/nama-${lebar}.png` });
   const warna = await p.getByRole('group', { name: 'Warna templat' }).getByRole('button').evaluateAll((l) => l.every((e) => e.offsetHeight >= 36 && e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= document.documentElement.clientWidth));
   const kotak = warna && await p.getByRole('group', { name: 'Templat cetak' }).getByRole('button').evaluateAll((l) => l.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44 && e.scrollWidth <= e.clientWidth));
   ok(!lebih.length && kotak && !galat.length, `layar ${lebar}px: tidak melebar, tombol cukup besar ${lebih.join(', ')} ${galat.join('; ')}`);

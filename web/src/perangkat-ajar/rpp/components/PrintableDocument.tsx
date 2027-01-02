@@ -20,6 +20,7 @@ import { LkpdCetak } from './LkpdCetak';
 import { LampiranHtml } from './LampiranHtml';
 import { adaIsiHtml, normalisasiSrcGambar } from '../utils/lampiranHtml';
 import { kolomRekap, rubrikAdaTabel } from '../utils/rubrikEdit';
+import { NAMA_BAWAAN, judulDokumen, type PilihanNama } from '../utils/namaDokumen';
 import { gayaWarna, type PaletCetak, type TemplatCetak } from '../utils/templatCetak';
 
 /** Gambar media: unggahan (data URL) lebih dulu, lalu tautan (mis. Google Drive). */
@@ -39,6 +40,7 @@ export interface PrintableDocumentProps {
   watermarkOpacity?: number;
   templat?: TemplatCetak;
   warna?: PaletCetak | null;
+  nama?: PilihanNama;
   onOpenRppEditor?: (initialTab?: 'desain' | 'sintaks' | 'eksplorasi' | 'asesmen' | 'lampiran') => void;
 }
 
@@ -53,9 +55,11 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   watermarkOpacity = 0.5,
   templat = 'standar',
   warna = null,
+  nama = NAMA_BAWAAN,
   onOpenRppEditor,
 }) => {
   // Logo kop & watermark mengikuti identitas. Tanpa logo (atau alamat rusak) = dicetak tanpa gambar
+  const { judul: judulRpp, singkat: sebutanRpp } = judulDokumen(nama);
   const [brokenLogo, setBrokenLogo] = React.useState<string | null>(null);
   const customLogo = identity.logoSekolah && identity.logoSekolah !== brokenLogo ? tautanLogo(identity.logoSekolah) : '';
   const schoolLogoUrl = customLogo;
@@ -198,7 +202,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
       <span className="text-[10px] font-black tracking-widest uppercase text-amber-900 block">
         DOKUMEN PERANGKAT AJAR KURIKULUM MERDEKA
       </span>
-      <h2 className="font-display font-black text-lg sm:text-xl text-neutral-900 uppercase">{judul}</h2>
+      <h2 className="font-display font-black text-lg sm:text-xl text-neutral-900 uppercase [overflow-wrap:anywhere]">{judul}</h2>
       {subjudul && (
         <h3 className="font-black text-xs sm:text-sm text-neutral-900 uppercase tracking-wider">{subjudul}</h3>
       )}
@@ -221,7 +225,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
   // Lembar Pengesahan Resmi Dokumen (Sesuai Kurikulum Merdeka)
   const renderTandaTanganPengesahan = (contextTitle: string) => (
     <div className="mt-8 pt-4 border-t-2 border-black page-break-inside-avoid print-signature-block">
-      <div className="text-center font-bold text-xs uppercase tracking-wider text-neutral-800 mb-1">
+      <div className="text-center font-bold text-xs uppercase tracking-wider text-neutral-800 mb-1 [overflow-wrap:anywhere]">
         LEMBAR PENGESAHAN {contextTitle.toUpperCase()}
       </div>
       <p className="text-[11px] text-neutral-700 leading-relaxed text-center max-w-2xl mx-auto mb-5">
@@ -487,7 +491,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
             DOKUMEN PENDUKUNG PEMBELAJARAN
           </span>
           <h4 className="font-display font-black text-base uppercase text-neutral-950">
-            LAMPIRAN RPP PENDEKATAN DEEP LEARNING
+            LAMPIRAN {sebutanRpp.toUpperCase()} PENDEKATAN DEEP LEARNING
           </h4>
           <p className="text-xs text-neutral-600">
             Unit {index + 1}: {modul.judulMateri}{satuanPendidikan ? ` · ${satuanPendidikan}` : ''}
@@ -697,7 +701,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         )}
 
         {/* Header RPP: tata letak sama dengan ATP. Judul unit tidak diulang karena sudah ada di Lingkup Materi */}
-        {renderHeaderDokumen('RENCANA PELAKSANAAN PEMBELAJARAN (RPP)', 'PENDEKATAN DEEP LEARNING (MINDFUL, MEANINGFUL, JOYFUL LEARNING)')}
+        {renderHeaderDokumen(judulRpp.toUpperCase(), 'PENDEKATAN DEEP LEARNING (MINDFUL, MEANINGFUL, JOYFUL LEARNING)')}
 
         {/* A. IDENTITAS - 2-Kolom Landscape dengan Titik Dua yang Selaras Sempurna */}
         <div className="space-y-1.5">
@@ -1572,7 +1576,7 @@ export const PrintableDocument: React.FC<PrintableDocumentProps> = ({
         </div>
 
         {/* Lembar Pengesahan Resmi di Atas Lampiran (Sesuai Regulasi dan Permintaan) */}
-        {renderTandaTanganPengesahan(`RPP DEEP LEARNING: ${modul.judulMateri}`)}
+        {renderTandaTanganPengesahan(`${sebutanRpp} DEEP LEARNING: ${modul.judulMateri}`)}
 
         {/* LAMPIRAN-LAMPIRAN RESMI: Masuk ke Halaman Baru di Bawah Lembar Pengesahan */}
         <div className="space-y-6 pt-6 border-t-2 border-black page-break-before break-before-page">

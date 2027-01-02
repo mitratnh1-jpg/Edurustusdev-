@@ -53,6 +53,7 @@
         }, rupa);
       },
       henti: function () { v.pause(); },
+      usai: function () { return v.ended; },
       ulang: function () { if (v.readyState) v.currentTime = 0; kotak.classList.remove('jalan'); }
     };
     b.addEventListener('click', function () {
@@ -101,7 +102,7 @@
   function jalankan() {
     putar.forEach(function (o, i) {
       if (!o) return;
-      if (i !== kini || !tampak() || jeda || d.hidden) o.henti(); else if (!gulir) o.main();
+      if (i !== kini || !tampak() || jeda || d.hidden) o.henti(); else if (!gulir && !(penuh() && o.usai())) o.main();
     });
   }
   function tandai() {
