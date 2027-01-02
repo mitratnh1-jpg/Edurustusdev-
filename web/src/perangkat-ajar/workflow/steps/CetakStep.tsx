@@ -43,6 +43,7 @@ const PILIHAN: { id: Mode; judul: string; deskripsi: string; perUnit: boolean }[
   { id: 'lampiran_selected', judul: 'Lampiran saja', deskripsi: 'Hanya Lampiran 1-4 untuk satu unit.', perUnit: true },
   { id: 'modul_all', judul: 'Semua RPP', deskripsi: 'RPP lengkap seluruh unit, berurutan.', perUnit: false },
   { id: 'both_separate', judul: 'ATP + Semua RPP', deskripsi: 'ATP diikuti RPP seluruh unit dalam satu cetakan.', perUnit: false },
+  { id: 'penilaian_proses', judul: 'Penilaian Proses', deskripsi: 'Empat lembar untuk satu semester: refleksi diri guru, penilaian sesama guru, penilaian kepala sekolah, dan survei murid.', perUnit: false },
 ];
 
 /** Langkah 4: satu-satunya halaman untuk preview dan cetak. */
@@ -132,7 +133,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               ))}
             </div>
             <p className="text-xs text-neutral-600">{pilihan.deskripsi}</p>
-            {pilihan.id !== 'atp_only' && <PilihNamaDokumen nilai={nama} onPilih={pilihNama} />}
+            {pilihan.id !== 'atp_only' && pilihan.id !== 'penilaian_proses' && <PilihNamaDokumen nilai={nama} onPilih={pilihNama} />}
           </div>
 
           {pilihan.perUnit && (

@@ -42,6 +42,13 @@ export interface ExcelRppRawRow {
   sintaksPendahuluan?: string; // Kegiatan Awal (Mindful Learning): satu langkah per baris, atau bernomor 1. 2. 3.
   sintaksInti1?: string; // Kegiatan Inti 1 (Memahami & Eksplorasi - Meaningful)
   sintaksInti2?: string; // Kegiatan Inti 2 (Aplikasi & Refleksi - Joyful)
+  sintaksInti3?: string;
+  salingMemuliakan?: string;
+  suasanaBelajar?: string;
+  peranGuru?: string;
+  pemanfaatanNondigital?: string;
+  kaitanPkl?: string;
+  keselarasanAsesmen?: string;
   sintaksPenutup?: string; // Kegiatan Penutup (Refleksi 3-2-1 & Kaizen)
   asesmenAwal?: string; // Asesmen Awal / Diagnostik
   asesmenProses?: string; // Asesmen Proses / Formatif (Diskusi, Presentasi, Unjuk Kerja)
@@ -260,6 +267,7 @@ export interface ModulAjarData {
           kemitraanPembelajaran: {
             mitraIndustri: { nama: string; peran: string[]; terkaitPbl: string };
             orangTuaWali: { peran: string[]; terkaitMetode: string };
+            rekanGuru?: string;
           };
           lingkunganBelajar: {
             ruangFisik: string[];
@@ -295,6 +303,7 @@ export interface ModulAjarData {
           instruksiAplikasi: string;
           penguatanKonsep: string;
         };
+        merefleksi?: string;
       };
       kegiatanPenutup: {
         refleksiIndividu321: {
@@ -362,6 +371,12 @@ export interface ModulAjarData {
     deskripsiPembelajaran?: string;
     kondisiKelas?: string;
     saranaPrasarana?: string;
+    salingMemuliakan?: string;
+    suasanaBelajar?: string;
+    peranGuru?: string;
+    pemanfaatanNondigital?: string;
+    kaitanPkl?: string;
+    keselarasanAsesmen?: string;
     /** Apersepsi dan pertanyaan pemantik (teks mentah, satu butir per baris; lihat materi/utils/apersepsiMateri.ts). */
     apersepsiPemantik?: string;
     /** Materi lampiran (teks mentah, satu butir per baris). Dicetak di Lampiran 1 dan jadi slide Materi di HTML. */

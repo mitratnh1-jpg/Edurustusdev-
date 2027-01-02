@@ -48,9 +48,9 @@ import { beriKunci, cpDariRpp, rppDariCp, susun, susunUlang, tandai, type Sumber
 export type { DataMode, DocumentMode };
 
 type DataMode = 'cp' | 'rpp';
-type DocumentMode = 'atp_only' | 'modul_selected' | 'lampiran_selected' | 'modul_all' | 'both_separate';
+type DocumentMode = 'atp_only' | 'modul_selected' | 'lampiran_selected' | 'modul_all' | 'both_separate' | 'penilaian_proses';
 
-const DOCUMENT_MODES: DocumentMode[] = ['atp_only', 'modul_selected', 'lampiran_selected', 'modul_all', 'both_separate'];
+const DOCUMENT_MODES: DocumentMode[] = ['atp_only', 'modul_selected', 'lampiran_selected', 'modul_all', 'both_separate', 'penilaian_proses'];
 
 /** Bentuk data yang disimpan di browser (lihat utils/persistence.ts). */
 interface StoredRows {

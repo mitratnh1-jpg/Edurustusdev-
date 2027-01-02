@@ -183,7 +183,7 @@ ${bagian1Rpp}
 A. CARA KERJA
 1. Buka template Excel terlampir. Cari kolom berdasarkan TEKS HEADER di baris 10 lembar pertama (ATP_RPP), bukan huruf kolom.
 2. Jangan ubah baris 1–10 (kecuali isi baris keterangan Jenjang, Mata Pelajaran, Kelas, Fase, Semester), nama sheet, maupun header. Mulai isi unit 1 di baris 11, unit berikutnya di baris 12 dst. Lembar "Contoh" hanya rujukan, jangan diubah.
-3. Tulis dalam Bahasa Indonesia, sebut "murid". Alur: Memahami → Mengaplikasi → Merefleksi, dengan suasana Mindful, Meaningful, Joyful.
+3. Tulis dalam Bahasa Indonesia, sebut "murid". Alur: Memahami → Mengaplikasi → Merefleksi, dengan prinsip Berkesadaran (Mindful: murid tahu tujuan, termotivasi, dan mengatur diri), Bermakna (Meaningful: diterapkan di kehidupan nyata atau dikaitkan dengan bidang lain), dan Menggembirakan (Joyful: positif, menantang, memotivasi).
 4. Semua kolom harus selaras dengan Bagian 1 dan saling nyambung: TP ↔ kegiatan ↔ asesmen ↔ rubrik ↔ refleksi.
 
 A2. GURU HANYA MEMBERI KONTEKS, KAMU MENYUSUN SEMUANYA
@@ -192,10 +192,11 @@ A2. GURU HANYA MEMBERI KONTEKS, KAMU MENYUSUN SEMUANYA
 3. Hasil akhir juga menjadi SLIDE PRESENTASI otomatis di aplikasi: kolom Apersepsi dan Pemantik, Materi Lampiran, Soal Latihan, LKPD Refleksi, dan Rubrik Penilaian langsung dirender menjadi slide. Guru tidak perlu menyusun slide sendiri, jadi tulis kolom-kolom itu dalam format slide di bawah.
 
 B. ISI PER KOLOM (header → isi)
+(Ikuti Standar Proses, Permendikdasmen Nomor 1 Tahun 2026. Bila template lama belum punya salah satu kolom di bawah, lewati kolom itu.)
 - No / Unit: nomor urut (angka).
 - Elemen: dari Bagian 1.
 - CP: dari Bagian 1. Jika tertulis "${CP_OTOMATIS}" atau kosong, cari CP resmi terbaru sesuai mapel, fase, dan elemen (pakai pencarian web bila bisa), beri komentar sel "verifikasi".
-- ATP / TP: 3 TP bertingkat, bernomor, berlabel (Memahami), (Mengaplikasi), (Merefleksi), kata kerja operasional, berkonteks jurusan. Jika Bagian 1 memuat ATP / TP, susun 3 TP itu dari ATP tersebut tanpa mengubah maknanya.
+- ATP / TP: 3 TP bertingkat, bernomor, berlabel (Memahami), (Mengaplikasi), (Merefleksi), kata kerja operasional, memuat kompetensi DAN konten materi, berkonteks jurusan, serta sesuai karakteristik murid dan sumber daya sekolah. Jika Bagian 1 memuat ATP / TP, susun 3 TP itu dari ATP tersebut tanpa mengubah maknanya.
 - Tahapan Alur: Tahap 1–3 beserta menitnya (total = alokasi waktu).
 - Lingkup Materi Pokok: HANYA judul singkat dan kontekstual, maksimal 8 kata (contoh: Teks Analytical Exposition). Dilarang memuat daftar sub-topik, struktur, atau unsur kebahasaan; tulis rinciannya di Materi Lampiran.
 - Alokasi Waktu (JP): angka saja. Fase: huruf. Kelas: angka Romawi. Semester: "1 (Ganjil)" atau "2 (Genap)".
@@ -204,7 +205,7 @@ B. ISI PER KOLOM (header → isi)
 - Karakteristik Materi: konseptual / prosedural / aplikatif.
 - Dimensi Profil Lulusan: 3–4 dimensi dari 8 ini: Keimanan dan Ketakwaan, Kewargaan, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi.
 - Metode & Model: sesuai Bagian 1 (tulis pendekatan belajar lalu metode / model belajar), atau pilih yang paling cocok. Pendekatan bahasa TIDAK ditulis di sini, tetapi di kolom Pendekatan Bahasa.
-- Kemitraan & Orang Tua: sesuai Bagian 1, format "Mitra: ... Peran Ortu: ...". Jangan mengarang nama mitra.
+- Kemitraan & Orang Tua: sesuai Bagian 1, format "Mitra: ... Peran Ortu: ... Rekan Guru: ..." (Rekan Guru = kerja sama dengan guru lain). Jangan mengarang nama mitra.
 - Lingkungan Belajar: satu sel, format wajib (judul bagian persis seperti ini, butir bernomor satu per baris):
   Ruang Fisik:
   1. ...
@@ -219,7 +220,8 @@ B. ISI PER KOLOM (header → isi)
 - Pemanfaatan Digital: alat yang nyata dan bisa dipakai guru. Bila Bagian 1 memuat sarana dan prasarana, hanya pakai alat yang tersedia di sana; bila internet terbatas, sediakan alternatif tanpa internet.
 - Sintaks Pendahuluan (Mindful): 4–5 langkah bernomor: salam dan doa, cek kehadiran dan kesiapan, apersepsi dan pertanyaan pemantik (selaras kolom Apersepsi dan Pemantik), tujuan pembelajaran.
 - Sintaks Inti 1 (Memahami & Eksplorasi): 3–5 langkah bernomor, dengan contoh konkret dari jurusan.
-- Sintaks Inti 2 (Mengaplikasi & Merefleksi): 3–4 langkah bernomor, aktivitas menyenangkan (game, simulasi, proyek, roleplay) plus umpan balik teman.
+- Sintaks Inti 2 (Mengaplikasi): 3–4 langkah bernomor. Murid MEMAKAI pengetahuan dalam situasi nyata dan kontekstual (proyek, simulasi, game, roleplay, pemecahan masalah) plus umpan balik teman. Jangan menulis refleksi di sini, kecuali template lama menggabungkan keduanya dalam satu kolom.
+- Sintaks Inti 3 (Merefleksi): 3 langkah bernomor, spesifik pada materi: (1) murid menilai PROSES belajarnya (cara yang membantu dan kesulitannya), (2) murid menilai HASIL belajarnya terhadap TP dengan bukti, (3) murid menyusun rencana belajar mandiri.
 - Sintaks Penutup: kegiatan refleksi sesuai Bentuk Refleksi di Bagian 1 (bila kosong: Refleksi 3-2-1 yaitu 3 hal dipelajari, 2 hal menarik/sulit, 1 hal ingin diperbaiki, dan Kaizen), lalu kesimpulan guru.
 - Asesmen Awal (Diagnostik): pertanyaan atau kuis singkat pemetaan kesiapan.
 - Asesmen Proses (Formatif): instrumen dan indikator. Jika berupa kuis, tulis soal lengkap dengan opsi, kunci, dan pembahasan singkat.
@@ -277,6 +279,12 @@ ${aturanPemeriksa('teks').map((x) => `  ${x}`).join('\n')}
 - Deskripsi Pembelajaran: rapikan KEGIATAN PEMBELAJARAN di Bagian 1 menjadi 2-3 kalimat tanpa menambah fakta. Bila kosong, biarkan kosong.
 - Kondisi Kelas: salin isi Bagian 1 dengan rapi tanpa menambah angka atau fakta. Bila kosong, biarkan kosong. Gunakan sebagai dasar diferensiasi pada Kesiapan Murid, Jenis Kegiatan, serta Pengayaan dan Remedial.
 - Sarana Prasarana & Lingkungan: salin isi Bagian 1 dengan rapi tanpa menambah fasilitas. Bila kosong, biarkan kosong. Seluruh kegiatan dan alat harus bisa dilakukan dengan sarana yang disebut di sini.
+- Saling Memuliakan: 4 baris berlabel, tiap baris satu kegiatan nyata murid pada materi ini: "Olah Pikir: ...", "Olah Hati: ...", "Olah Rasa: ...", "Olah Raga: ...".
+- Suasana Belajar: 3 baris berlabel: "Aman dan Nyaman: ...", "Inklusif: ..." (penyesuaian bagi murid yang berbeda kebutuhan, selaras Kondisi Kelas), "Bakat dan Minat: ..." (pilihan peran, strategi, atau bentuk karya).
+- Peran Guru: 3 baris berlabel berisi tindakan nyata guru yang bisa diamati: "Keteladanan: ..." (perilaku mulia, terbuka, saling menghargai), "Pendampingan: ..." (bimbingan dan dorongan memakai berbagai sumber belajar), "Fasilitasi: ..." (akses belajar sesuai kebutuhan dan ruang bagi murid membuat strategi sendiri).
+- Pemanfaatan Nondigital: 2–4 alat, bahan, atau media bukan digital, satu per baris, hanya yang tersedia di sekolah.
+- Kaitan PKL (SMK): hanya untuk SMK/MAK, 1–2 kalimat tentang penerapan materi dalam praktik kerja lapangan. Jenjang lain: kosongkan tanpa warna kuning.
+- Keselarasan Asesmen: satu TP per baris, format "TP 1 | teknik asesmen | instrumen". Teknik harus beragam dan cocok dengan kata kerja TP. Instrumen harus yang benar-benar ada di kolom lain (Soal Latihan, LKPD, Rubrik Penilaian, atau lembar observasi).
 
 C. ATURAN FORMAT
 - Butir dalam satu sel ditulis bernomor "1. 2. 3." dipisah baris baru, bukan titik koma.
@@ -777,17 +785,17 @@ E. PEMERIKSAAN & SERAH TERIMA
                       <tr>
                         <td className="p-2 border-r border-neutral-300 text-center font-bold">15-18</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold">Metode &amp; Model, Kemitraan Industri &amp; Orang Tua, Lingkungan Belajar, Pemanfaatan Digital</td>
-                        <td className="p-2">Model (PBL / PjBL); Kemitraan: <code>Mitra: ... Peran Ortu: ...</code> (tanpa nama karangan); Lingkungan: <code>Ruang Fisik: ... Ruang Virtual: ... Budaya Belajar: ... Penerapan Ruang Fisik: ... Penerapan Ruang Virtual: ... Penerapan Budaya Belajar: ...</code> (bagian yang kosong diisi otomatis); Digital: alat yang nyata</td>
+                        <td className="p-2">Model (PBL / PjBL); Kemitraan: <code>Mitra: ... Peran Ortu: ... Rekan Guru: ...</code> (tanpa nama karangan); Lingkungan: <code>Ruang Fisik: ... Ruang Virtual: ... Budaya Belajar: ... Penerapan Ruang Fisik: ... Penerapan Ruang Virtual: ... Penerapan Budaya Belajar: ...</code> (bagian yang kosong diisi otomatis); Digital: alat yang nyata</td>
                       </tr>
                       <tr className="bg-amber-50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">19-22</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">19-23</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-amber-900">Sintaks Pembelajaran Deep Learning</td>
                         <td className="p-2">
-                          <strong>Sintaks Pendahuluan (Mindful)</strong> (langkah bernomor 1. 2. 3.), <strong>Sintaks Inti 1</strong> (Memahami &amp; Eksplorasi), <strong>Sintaks Inti 2</strong> (Mengaplikasi &amp; Merefleksi), <strong>Sintaks Penutup</strong> (Refleksi 3-2-1, Kaizen, kesimpulan)
+                          <strong>Sintaks Pendahuluan (Mindful)</strong> (langkah bernomor 1. 2. 3.), <strong>Sintaks Inti 1</strong> (Memahami &amp; Eksplorasi), <strong>Sintaks Inti 2</strong> (Mengaplikasi), <strong>Sintaks Inti 3</strong> (Merefleksi), <strong>Sintaks Penutup</strong> (Refleksi 3-2-1, Kaizen, kesimpulan)
                         </td>
                       </tr>
                       <tr className="bg-purple-50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">27</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">28</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-purple-900">Tabel Hasil Eksplorasi</td>
                         <td className="p-2">
                           Format: <code>Judul Tabel :: Kolom1 | Kolom2 :: baris1_k1 | baris1_k2 ; baris2_k1 | baris2_k2</code><br />
@@ -795,12 +803,12 @@ E. PEMERIKSAAN & SERAH TERIMA
                         </td>
                       </tr>
                       <tr className="bg-neutral-50/50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">23-26</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">24-27</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold">Asesmen Awal, Proses, Akhir, Pengayaan dan Remedial</td>
                         <td className="p-2">Diagnostik kesiapan, formatif (kuis lengkap dengan kunci), sumatif dengan KKTP 3 level (Berkembang, Cakap, Mahir), serta dua kelompok pengayaan dan remedial</td>
                       </tr>
                       <tr className="bg-blue-50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">28-32</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">29-33</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-blue-900">Tautan &amp; Kolom Embed (Materi, LKPD, Rubrik)</td>
                         <td className="p-2">
                           <strong>Tautan Materi & Tautan LKPD</strong>: URL yang aktif dibuka via hyperlink di PDF.<br />
@@ -808,7 +816,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                         </td>
                       </tr>
                       <tr className="bg-emerald-50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">37-44</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">38-45</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-emerald-900">Kolom LKPD</td>
                         <td className="p-2">
                           Lembar kerja murid untuk <strong>Lampiran 2 RPP</strong>, satu kolom per bagian: <code>LKPD Judul</code>, <code>LKPD Tujuan</code>, <code>LKPD Petunjuk</code>, <code>LKPD Alat dan Bahan</code>, <code>LKPD Langkah Kerja</code>, <code>LKPD Tabel Pengamatan</code>, <code>LKPD Tugas</code>, <code>LKPD Refleksi</code>. Butir bernomor, satu per baris.<br />
@@ -826,7 +834,7 @@ E. PEMERIKSAAN & SERAH TERIMA
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-sky-400 border border-black inline-block"></span>
                     <h5 className="font-display font-black text-sm uppercase text-neutral-900">
-                      Format 3: Kolom Tambahan (33-40)
+                      Format 3: Kolom Tambahan (34-57)
                     </h5>
                   </div>
                   <span className="text-[10px] font-mono text-sky-900 font-bold bg-sky-100 px-2 py-0.5 rounded border border-sky-300">
@@ -845,27 +853,27 @@ E. PEMERIKSAAN & SERAH TERIMA
                     </thead>
                     <tbody className="divide-y divide-neutral-200 text-[11px]">
                       <tr>
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">33</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">34</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold">Jenis Kegiatan</td>
                         <td className="p-2">Satu jenis per baris: <code>Diskusi kelompok: membahas data percobaan</code>. Tampil di slide HTML dan Lampiran 1 RPP.</td>
                       </tr>
                       <tr className="bg-neutral-50/50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">34</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">35</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold">Soal Latihan</td>
                         <td className="p-2">Satu soal per baris sesuai jenis soal (pilihan ganda, kompleks, benar/salah, menjodohkan, isian, uraian). Tampil di slide HTML dan Lampiran 1 RPP.</td>
                       </tr>
                       <tr>
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">35</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">46</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Pendekatan Bahasa</td>
                         <td className="p-2">Nama pendekatan dipisah titik koma, mis. <code>Genre-Based Approach (Teaching-Learning Cycle); Scaffolding</code>. Tampil di Praktik Pedagogik RPP dan slide Jenis Kegiatan.</td>
                       </tr>
                       <tr className="bg-neutral-50/50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">36</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">47</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Bentuk Refleksi</td>
                         <td className="p-2">Satu bentuk per baris: <code>Nama: cara pelaksanaan</code>. Tampil di Kegiatan Penutup, bagian Refleksi RPP, dan slide Refleksi. Bila tidak memuat 3-2-1, blok 3-2-1 bawaan tidak dicetak.</td>
                       </tr>
                       <tr>
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">37</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">48</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Rubrik Penilaian</td>
                         <td className="p-2">
                           Satu rubrik per baris: <code>Nama Rubrik :: Aspek | Level 4 | Level 3 | Level 2 | Level 1 ; Aspek 2 | ...</code><br />
@@ -873,19 +881,26 @@ E. PEMERIKSAAN & SERAH TERIMA
                         </td>
                       </tr>
                       <tr className="bg-neutral-50/50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">38</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">49</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Deskripsi Pembelajaran</td>
                         <td className="p-2">Gambaran pembelajaran yang diinginkan guru. Tampil di Identifikasi RPP dan slide Gambaran Pembelajaran.</td>
                       </tr>
                       <tr>
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">39</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">50</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Kondisi Kelas</td>
                         <td className="p-2">Jumlah murid, kemampuan, kebiasaan belajar. Tampil di Identifikasi Kesiapan Murid RPP dan dibawa ke prompt materi HTML.</td>
                       </tr>
                       <tr className="bg-neutral-50/50">
-                        <td className="p-2 border-r border-neutral-300 text-center font-bold">40</td>
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">51</td>
                         <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Sarana Prasarana &amp; Lingkungan</td>
                         <td className="p-2">Fasilitas dan lingkungan sekolah. Tampil di Lingkungan Belajar RPP dan dibawa ke prompt materi HTML agar aktivitas sesuai sarana.</td>
+                      </tr>
+                      <tr className="bg-neutral-50/50">
+                        <td className="p-2 border-r border-neutral-300 text-center font-bold">52-57</td>
+                        <td className="p-2 border-r border-neutral-300 font-mono font-bold text-sky-900">Saling Memuliakan, Suasana Belajar, Peran Guru, Pemanfaatan Nondigital, Kaitan PKL (SMK), Keselarasan Asesmen</td>
+                        <td className="p-2">
+                          Kolom Standar Proses (Permendikdasmen Nomor 1 Tahun 2026). Tiga kolom pertama berlabel, mis. <code>Keteladanan: ... Pendampingan: ... Fasilitasi: ...</code>. Keselarasan Asesmen satu TP per baris: <code>TP 1 | teknik | instrumen</code>. Kolom kosong disusun otomatis.
+                        </td>
                       </tr>
                     </tbody>
                   </table>

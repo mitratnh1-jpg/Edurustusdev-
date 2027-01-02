@@ -81,6 +81,9 @@ export const GuidelineModal: React.FC<GuidelineModalProps> = ({ isOpen, onClose 
             </h4>
             <ul className="space-y-1.5 list-disc pl-5">
               <li>
+                <strong>Permendikdasmen Nomor 1 Tahun 2026 (Standar Proses):</strong> perencanaan, pelaksanaan, dan penilaian proses pembelajaran. RPP di aplikasi ini memuat prinsip berkesadaran, bermakna, dan menggembirakan; pengalaman memahami, mengaplikasi, dan merefleksi; serta peran guru, suasana belajar, dan kemitraan.
+              </li>
+              <li>
                 <strong>Keputusan Kepala BSKAP No 032/H/KR/2024:</strong> Capaian Pembelajaran (CP) PAUD, Pendidikan Dasar, dan Pendidikan Menengah (SMK Fase E & F).
               </li>
               <li>

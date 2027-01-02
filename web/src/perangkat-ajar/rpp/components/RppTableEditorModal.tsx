@@ -22,6 +22,8 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { ModulAjarData, SchoolIdentity } from '../types';
+import { StandarProsesEditor } from './StandarProsesEditor';
+import { standarProses, tigaPengalaman } from '../utils/standarProses';
 import { defaultLangkahKegiatanAwal, parseLangkahList } from '../utils/kegiatanAwal';
 import {
   DEEP_LEARNING_SYNTAX_OPTIONS,
@@ -118,24 +120,19 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
     const langkahMengaplikasi = preset.langkah.filter((l) => l.alurMendalam === 'mengaplikasi');
     const langkahMerefleksi = preset.langkah.filter((l) => l.alurMendalam === 'merefleksi');
 
-    // Memahami & Mengaplikasi section
-    const instruksiGabungan = [
-      ...langkahMemahami.map((l) => `[Memahami - Langkah ${l.no}: ${l.namaLangkah}]\n${l.deskripsi}`),
-      ...langkahMengaplikasi.map((l) => `[Mengaplikasi - Langkah ${l.no}: ${l.namaLangkah}]\n${l.deskripsi}`),
-    ].join('\n\n');
+    const teksLangkah = (d: typeof preset.langkah, nama: string) => d.map((l) => `[${nama} - Langkah ${l.no}: ${l.namaLangkah}]\n${l.deskripsi}`).join('\n\n');
 
     updated.rppFormat.pengalamanBelajar.kegiatanInti.memahamiBermaknaMenggembirakan.instruksiGuru =
-      instruksiGabungan;
+      teksLangkah(langkahMemahami, 'Memahami');
 
     updated.rppFormat.pengalamanBelajar.kegiatanInti.memahamiBermaknaMenggembirakan.rangkumanTemuan =
       preset.langkah.map(
         (l) => `${l.namaLangkah} (${l.alurMendalam}): Murid menguasai konsep dan aplikasi terpadu sesuai standar kerja.`
       );
 
-    // Merefleksi section
     updated.rppFormat.pengalamanBelajar.kegiatanInti.merefleksiBerkesadaranBermakna.instruksiAplikasi =
-      langkahMerefleksi.map((l) => `[Merefleksi - Langkah ${l.no}: ${l.namaLangkah}] ${l.deskripsi}`).join('\n\n') ||
-      `Refleksi mendalam pengalaman belajar, evaluasi proses kerja mandiri/kelompok, dan tindak lanjut perbaikan kompetensi.`;
+      teksLangkah(langkahMengaplikasi, 'Mengaplikasi');
+    updated.rppFormat.pengalamanBelajar.kegiatanInti.merefleksi = teksLangkah(langkahMerefleksi, 'Merefleksi') || undefined;
 
     updated.rppFormat.pengalamanBelajar.kegiatanInti.merefleksiBerkesadaranBermakna.penguatanKonsep =
       `Guru memberikan umpan balik formatif terstruktur, penguatan konsep esensial industri, serta apresiasi atas ketuntasan belajar murid. ${preset.catatanPenerapan.asesmen}`;
@@ -568,6 +565,21 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                       />
                     </div>
 
+                    <div>
+                      <label htmlFor="mitra-rekan" className="text-xs font-bold text-neutral-800 block mb-1">
+                        Kemitraan Pembelajaran: Rekan Guru
+                      </label>
+                      <textarea
+                        id="mitra-rekan"
+                        rows={4}
+                        value={kerangka.kemitraanPembelajaran.rekanGuru || ''}
+                        placeholder={standarProses(editedModul, editedModul.identity).rekanGuru}
+                        onChange={(e) =>
+                          updateField('rppFormat.perencanaanMendalam.desainPembelajaran.kerangkaPembelajaran.kemitraanPembelajaran.rekanGuru', e.target.value)
+                        }
+                        className="w-full px-3 py-2 border border-black rounded-lg text-xs bg-white leading-relaxed"
+                      />
+                    </div>
                   </div>
 
                   {/* 6. Lingkungan Belajar: daftar satu butir per baris, sama dengan kolom Excel / keluaran AI */}
@@ -624,6 +636,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                       ))}
                     </div>
                   </div>
+                  <StandarProsesEditor modul={editedModul} identity={editedModul.identity} hanya={['salingMemuliakan', 'suasanaBelajar', 'peranGuru', 'pemanfaatanNondigital', 'kaitanPkl']} onUbah={updateField} />
                 </div>
               </div>
             </div>
@@ -730,7 +743,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                 {/* 1. Kegiatan Inti: Memahami & Mengaplikasi */}
                 <div className="border-2 border-black rounded-xl overflow-hidden bg-white shadow-[2px_2px_0px_#000]">
                   <div className="bg-blue-100 p-2.5 border-b border-black font-black text-xs flex items-center justify-between">
-                    <span className="uppercase text-blue-950">B. Kegiatan Inti: Tahap Memahami & Mengaplikasi</span>
+                    <span className="uppercase text-blue-950">B. Kegiatan Inti: Tahap Memahami</span>
                     <span className="text-[10px] font-mono">Bermakna & Menggembirakan</span>
                   </div>
                   <div className="p-3 space-y-3">
@@ -786,13 +799,13 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                 {/* 2. Kegiatan Inti: Merefleksi */}
                 <div className="border-2 border-black rounded-xl overflow-hidden bg-white shadow-[2px_2px_0px_#000]">
                   <div className="bg-purple-100 p-2.5 border-b border-black font-black text-xs flex items-center justify-between">
-                    <span className="uppercase text-purple-950">C. Kegiatan Inti: Tahap Merefleksi (Berkesadaran & Bermakna)</span>
-                    <span className="text-[10px] font-mono">Evaluasi Proses & Kemitraan DUDI</span>
+                    <span className="uppercase text-purple-950">C. Kegiatan Inti: Tahap Mengaplikasi</span>
+                    <span className="text-[10px] font-mono">Bermakna & Menggembirakan</span>
                   </div>
                   <div className="p-3 space-y-3">
                     <div>
                       <label className="text-xs font-bold text-neutral-800 block mb-1">
-                        Instruksi Refleksi & Umpan Balik Mitra/DUDI
+                        Kegiatan murid memakai pengetahuan dalam situasi nyata
                       </label>
                       <textarea
                         rows={3}
@@ -819,10 +832,30 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                   </div>
                 </div>
 
+                <div className="border-2 border-black rounded-xl overflow-hidden bg-white shadow-[2px_2px_0px_#000]">
+                  <div className="bg-sky-100 p-2.5 border-b border-black font-black text-xs flex items-center justify-between">
+                    <span className="uppercase text-sky-950">D. Kegiatan Inti: Tahap Merefleksi</span>
+                    <span className="text-[10px] font-mono">Berkesadaran & Bermakna</span>
+                  </div>
+                  <div className="p-3">
+                    <label htmlFor="inti-merefleksi" className="text-xs font-bold text-neutral-800 block mb-1">
+                      Murid menilai proses dan hasil belajarnya, lalu menyusun rencana belajar mandiri
+                    </label>
+                    <textarea
+                      id="inti-merefleksi"
+                      rows={4}
+                      value={langkah.kegiatanInti.merefleksi || ''}
+                      placeholder={tigaPengalaman(langkah.kegiatanInti).merefleksi}
+                      onChange={(e) => updateField('rppFormat.pengalamanBelajar.kegiatanInti.merefleksi', e.target.value)}
+                      className="w-full px-3 py-1.5 border border-black rounded-lg text-xs bg-white"
+                    />
+                  </div>
+                </div>
+
                 {/* 3. Kegiatan Penutup: Refleksi 3-2-1 */}
                 <div className="border-2 border-black rounded-xl overflow-hidden bg-white shadow-[2px_2px_0px_#000]">
                   <div className="bg-rose-100 p-2.5 border-b border-black font-black text-xs flex items-center justify-between">
-                    <span className="uppercase text-rose-950">D. Kegiatan Penutup: Refleksi 3-2-1 & Tindak Lanjut</span>
+                    <span className="uppercase text-rose-950">E. Kegiatan Penutup: Refleksi 3-2-1 & Tindak Lanjut</span>
                     <span className="text-[10px] font-mono">15 Menit</span>
                   </div>
                   <div className="p-3 space-y-3">
@@ -1166,6 +1199,7 @@ export const RppTableEditorModal: React.FC<RppTableEditorModalProps> = ({
                     </div>
                   </div>
 
+                  <StandarProsesEditor modul={editedModul} identity={editedModul.identity} hanya={['keselarasanAsesmen']} onUbah={updateField} />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-black/20">
                     <div>
                       <label className="text-xs font-bold text-neutral-800 block mb-1">

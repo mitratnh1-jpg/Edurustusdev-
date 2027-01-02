@@ -2,6 +2,13 @@
 
 ## Ringkasan
 
+### Lesson Planner: RPP sesuai Standar Proses (Permendikdasmen Nomor 1 Tahun 2026)
+
+- Kegiatan Inti menjadi tiga tahap: Memahami, Mengaplikasi, Merefleksi. RPP juga memuat Saling Memuliakan, Suasana Belajar, Peran Guru, Rekan Guru, alat nondigital, kaitan PKL (SMK), dan tabel keselarasan asesmen.
+- Template Excel, prompt AI, editor, dan hasil cetak berubah bersama. Excel dan RPP lama tetap bisa dipakai. Kolom kosong disusun otomatis.
+- Dokumen cetak baru **Penilaian Proses**: empat lembar per semester. Rincian: `docs/STANDAR-PROSES.md`.
+- Tanpa migrasi dan tanpa tambahan beban server.
+
 ### Admin: keaktifan guru dan email ajakan
 
 - Edu PRO, Pengguna, **Keaktifan dan email ajakan**: guru dikelompokkan menjadi sering aktif, sesekali, mulai pasif, belum mulai, dan baru daftar. Rincian: `docs/KEAKTIFAN.md`.
