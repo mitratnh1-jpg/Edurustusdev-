@@ -2,6 +2,14 @@
 
 ## Ringkasan
 
+### Lesson Planner: guru memilih nama dokumen RPP
+
+- Di langkah 4 "Preview & Cetak" ada pilihan **Nama dokumen**: RPP (bawaan), Perencanaan Pembelajaran, Modul Ajar, RPM, atau Tulis sendiri.
+- Yang berganti: judul, lembar pengesahan, dan judul lampiran. Isi dokumen tidak berubah.
+- Uji beranda kini mencatat keadaan video bila uji layar penuh gagal di GitHub.
+- Migrasi: tidak ada. Beban server: tidak ada, pilihan disimpan di perangkat.
+- Mengembalikan: lihat `docs/TEMPLAT-CETAK.md`, bagian "Nama dokumen".
+
 ### Akun Gmail biasa wajib mengisi sekolah, lalu aktif otomatis
 
 - **Jalankan dulu di SQL editor database cloud, sebelum merge:** `supabase/migrations/20270115000000_edu_asal_sekolah.sql` (aman diulang, setelah `20270114000000_edu_email_tunggal.sql`). Tanpa itu, isian sekolah tidak muncul dan akun tetap menunggu admin seperti sebelumnya.

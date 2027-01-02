@@ -6,9 +6,11 @@ import { StepNav } from '../StepNav';
 import { StepHero } from './StepHero';
 import type { Workspace } from '../useWorkspace';
 import { clearPageRule, setPageRule } from '../pageRule';
+import { PilihNamaDokumen } from '../PilihNamaDokumen';
 import { PilihTemplatCetak } from '../PilihTemplatCetak';
 import { cetakAndroid, isApp } from '../../../lib/appMode';
 import { bacaTemplat, bacaWarna, paletWarna, simpanTemplat, simpanWarna, type TemplatCetak, type WarnaCetak } from '../../rpp/utils/templatCetak';
+import { bacaNama, simpanNama, type PilihanNama } from '../../rpp/utils/namaDokumen';
 import { modePro } from '../TautanMurid';
 
 type Mode = Workspace['documentMode'];
@@ -51,6 +53,11 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
   const pilihTemplat = (id: TemplatCetak) => {
     setTemplat(id);
     simpanTemplat(id);
+  };
+  const [nama, setNama] = useState<PilihanNama>(bacaNama);
+  const pilihNama = (p: PilihanNama) => {
+    setNama(p);
+    simpanNama(p);
   };
   const pro = modePro();
   const [warna, setWarna] = useState<WarnaCetak>(bacaWarna);
@@ -125,6 +132,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
               ))}
             </div>
             <p className="text-xs text-neutral-600">{pilihan.deskripsi}</p>
+            {pilihan.id !== 'atp_only' && <PilihNamaDokumen nilai={nama} onPilih={pilihNama} />}
           </div>
 
           {pilihan.perUnit && (
@@ -243,6 +251,7 @@ export const CetakStep: React.FC<{ ws: Workspace }> = ({ ws }) => {
           documentMode={ws.documentMode}
           watermarkOpacity={ws.watermarkOpacity}
           templat={templat}
+          nama={nama}
           warna={pro ? paletWarna(warna) : null}
         />
         </div>

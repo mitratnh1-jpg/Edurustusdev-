@@ -31,6 +31,15 @@ Di ruang kerja PRO, di bawah pilihan templat ada "Warna templat": Bawaan, Biru, 
 - Menambah warna: tambah satu baris di `WARNA_CETAK`. Tulisan putih di atas `utama` dan `tegas`, serta `tegas` di atas `muda`, harus berkontras minimal 4,5:1; uji memeriksanya di layar dan di mode cetak.
 - Menghitung halaman di uji: kembalikan media dengan `emulateMedia({ media: null })`. Nilai `'screen'` membuat PDF memakai gaya layar.
 
+## Nama dokumen
+
+Di langkah 4, di bawah pilihan dokumen, guru memilih nama yang dicetak: RPP (bawaan), Perencanaan Pembelajaran, Modul Ajar, RPM, atau Tulis sendiri (paling banyak 60 huruf). Alasannya: Permendikdasmen Nomor 1 Tahun 2026 tentang Standar Proses memakai istilah dokumen perencanaan pembelajaran, sedangkan sekolah memakai nama yang berbeda-beda.
+
+- Yang berganti hanya judul dokumen, judul lembar pengesahan, dan judul lampiran. Isi, menu, dan kolom Excel tetap memakai RPP. Pilihan tidak tampil bila hanya ATP yang dicetak.
+- Daftar nama dan penyimpanannya ada di `rpp/utils/namaDokumen.ts`, kunci `rpp-generator:v1:nama-dokumen`. Nilai yang tidak dikenal kembali ke RPP. Tersedia di Free dan PRO.
+- Menambah nama: tambah satu baris di `NAMA_DOKUMEN`.
+- Mengembalikan: hapus `PilihNamaDokumen` dan `nama` di `CetakStep.tsx`; judul kembali RPP.
+
 ## Menambah templat
 
 1. Tambah nama dan keterangan di `TEMPLAT_CETAK`.
