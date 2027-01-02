@@ -231,6 +231,9 @@ for (const [l, t] of [[320, 568], [360, 600], [390, 760], [430, 860], [740, 360]
   await p.locator(`#pamer-${slug} video`).evaluate((v) => { v.currentTime = v.duration - 0.2; });
   const usai = await tunggu(async () => !(await video(p, slug)).jalan) && await besar();
   ok(usai, 'video: selesai di layar penuh tidak memindahkan slide' + (usai ? '' : await jejak(p, slug)));
+  await p.evaluate(() => { window.dispatchEvent(new Event('scroll')); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(600);
+  ok(await p.locator(`#pamer-${slug} video`).evaluate((v) => v.ended), 'video: sisa gulir di layar penuh tidak memutar ulang video yang selesai');
   await p.locator(`#pamer-${slug} .pm-k:not(.pm-f)`).click();
   ok(await tunggu(async () => (await video(p, slug)).jalan), 'video: bisa diputar ulang di layar penuh');
   await p.getByRole('button', { name: /^Keluar dari layar penuh/ }).click();

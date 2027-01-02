@@ -6,7 +6,7 @@
 
 - Di langkah 4 "Preview & Cetak" ada pilihan **Nama dokumen**: RPP (bawaan), Perencanaan Pembelajaran, Modul Ajar, RPM, atau Tulis sendiri.
 - Yang berganti: judul, lembar pengesahan, dan judul lampiran. Isi dokumen tidak berubah.
-- Uji beranda kini mencatat keadaan video bila uji layar penuh gagal di GitHub.
+- Beranda: video yang selesai di layar penuh tidak lagi mulai sendiri dari awal. Dulu sisa gulir halaman bisa memutarnya ulang, dan itu juga yang membuat uji peramban di GitHub kadang gagal.
 - Migrasi: tidak ada. Beban server: tidak ada, pilihan disimpan di perangkat.
 - Mengembalikan: lihat `docs/TEMPLAT-CETAK.md`, bagian "Nama dokumen".
 
